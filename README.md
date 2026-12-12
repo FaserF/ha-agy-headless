@@ -32,6 +32,7 @@ Universal Home Assistant integration (`agy_headless`) for monitoring and control
 All server/container events (`agy_headless_tos_alert`, `agy_headless_quota_exhausted`, `agy_headless_account_switched`, `agy_headless_account_reactivated`, `agy_headless_handoff_triggered`) fire on the HA event bus.
 
 ### 1. ToS / Verification Alert -> Telegram
+
 ```yaml
 alias: "Antigravity: ToS & Verification Alert"
 trigger:
@@ -49,6 +50,7 @@ action:
 ```
 
 ### 2. Quota Exhausted & Emergency Paseo Handoff -> Telegram
+
 ```yaml
 alias: "Antigravity: Quota Exhausted & Paseo Handoff"
 trigger:
@@ -68,6 +70,7 @@ action:
 ```
 
 ### 3. Account Switched / Reactivated -> Telegram
+
 ```yaml
 alias: "Antigravity: Account Switched or Reactivated"
 trigger:
