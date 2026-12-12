@@ -75,9 +75,7 @@ class EncodingViolation:
 
 
 def _is_utf16_or_utf32(raw: bytes) -> bool:
-    return raw.startswith(
-        (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00")
-    )
+    return raw.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00"))
 
 
 def scan_text(rel_path: str, text: str) -> list[EncodingViolation]:
@@ -94,21 +92,13 @@ def scan_text(rel_path: str, text: str) -> list[EncodingViolation]:
     }
     for idx, line in enumerate(text.splitlines(), 1):
         if MOJIBAKE_RE.search(line):
-            violations.append(
-                EncodingViolation(
-                    rel_path, idx, "mojibake-or-replacement-char", line.strip()[:100]
-                )
-            )
+            violations.append(EncodingViolation(rel_path, idx, "mojibake-or-replacement-char", line.strip()[:100]))
             continue
         if is_markup and CORRUPTED_Q_MD_RE.search(line):
             # Allow MkDocs admonition syntax: ??? info "..." or ???+ note
             if re.match(r"^\s*\?{3}\+?\s+[a-z]+", line):
                 continue
-            violations.append(
-                EncodingViolation(
-                    rel_path, idx, "corrupted-question-mark-emoji", line.strip()[:100]
-                )
-            )
+            violations.append(EncodingViolation(rel_path, idx, "corrupted-question-mark-emoji", line.strip()[:100]))
     return violations
 
 
@@ -165,17 +155,12 @@ def _self_test() -> None:
 
 
 def _format_violations(violations: Iterable[EncodingViolation]) -> list[str]:
-    return [
-        f"{v.path}:{v.line_number}: [{v.category}] {v.snippet}".rstrip()
-        for v in violations
-    ]
+    return [f"{v.path}:{v.line_number}: [{v.category}] {v.snippet}".rstrip() for v in violations]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--root", type=Path, default=Path("."), help="Repository root to scan"
-    )
+    parser.add_argument("--root", type=Path, default=Path("."), help="Repository root to scan")
     parser.add_argument(
         "--self-test",
         action="store_true",

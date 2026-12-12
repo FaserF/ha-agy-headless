@@ -75,12 +75,18 @@ class OpenHandsCriticGateTests(unittest.TestCase):
             def __exit__(self, *args: object) -> None:
                 return None
 
-        with patch("urllib.request.urlopen", return_value=FakeResp({"approved": False, "blocking_issues": ["Missing test"], "summary": "Needs test"})):
+        with patch(
+            "urllib.request.urlopen",
+            return_value=FakeResp({"approved": False, "blocking_issues": ["Missing test"], "summary": "Needs test"}),
+        ):
             ok, msg = gate.run_critic_review("https://omni.example/v1", "k", "Fix bug", "+x = 1", "ruff: passed")
             self.assertFalse(ok)
             self.assertIn("Missing test", msg)
 
-        with patch("urllib.request.urlopen", return_value=FakeResp({"approved": True, "blocking_issues": [], "summary": "LGTM"})):
+        with patch(
+            "urllib.request.urlopen",
+            return_value=FakeResp({"approved": True, "blocking_issues": [], "summary": "LGTM"}),
+        ):
             ok, msg = gate.run_critic_review("https://omni.example/v1", "k", "Fix bug", "+x = 1", "ruff: passed")
             self.assertTrue(ok)
             self.assertEqual(msg, "LGTM")
@@ -90,14 +96,52 @@ class OpenHandsCriticGateTests(unittest.TestCase):
             root = Path(tmp).resolve()
             (root / ".git").mkdir()
             responses = [
-                {"choices": [{"message": {"role": "assistant", "tool_calls": [{"id": "tc1", "type": "function", "function": {"name": "finish", "arguments": '{"status":"resolved","summary":"Done"}'}}]}}]},
-                {"choices": [{"message": {"role": "assistant", "tool_calls": [{"id": "tc2", "type": "function", "function": {"name": "finish", "arguments": '{"status":"resolved","summary":"Fixed lint"}'}}]}}]},
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "tool_calls": [
+                                    {
+                                        "id": "tc1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "finish",
+                                            "arguments": '{"status":"resolved","summary":"Done"}',
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                },
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "tool_calls": [
+                                    {
+                                        "id": "tc2",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "finish",
+                                            "arguments": '{"status":"resolved","summary":"Fixed lint"}',
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                },
             ]
             with (
                 patch.object(resolver, "REPO_ROOT", root),
                 patch.object(resolver, "has_git_changes", return_value=True),
                 patch.object(resolver, "call_omniroute", side_effect=responses),
-                patch.object(resolver, "run_programmatic_checks", side_effect=[(False, "ruff failed"), (True, "ruff: passed")]),
+                patch.object(
+                    resolver, "run_programmatic_checks", side_effect=[(False, "ruff failed"), (True, "ruff: passed")]
+                ),
                 patch.object(resolver, "run_critic_review", return_value=(True, "Approved")),
                 patch.object(resolver, "run_cmd", return_value=(0, "+diff", "")),
             ):

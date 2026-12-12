@@ -35,19 +35,13 @@ class VersionChannelTests(unittest.TestCase):
 
     def test_calculate_version_semver_calver_and_hotfix(self) -> None:
         now = datetime.datetime(2026, 12, 1, tzinfo=datetime.UTC)
-        self.assertEqual(
-            vm.calculate_version("stable", "minor", curr="2.1.10", now=now), "2.2.0"
-        )
-        self.assertEqual(
-            vm.calculate_version("stable", "hotfix", curr="2.1.10", now=now), "2.1.10.1"
-        )
+        self.assertEqual(vm.calculate_version("stable", "minor", curr="2.1.10", now=now), "2.2.0")
+        self.assertEqual(vm.calculate_version("stable", "hotfix", curr="2.1.10", now=now), "2.1.10.1")
         self.assertEqual(
             vm.calculate_version("stable", "hotfix", curr="2.1.10.1", now=now),
             "2.1.10.2",
         )
-        self.assertEqual(
-            vm.calculate_version("stable", "patch", curr="2.1.10.1", now=now), "2.1.11"
-        )
+        self.assertEqual(vm.calculate_version("stable", "patch", curr="2.1.10.1", now=now), "2.1.11")
         self.assertEqual(
             vm.calculate_version("stable", "patch", curr="2026.11.2", now=now),
             "2026.12.0",
@@ -60,22 +54,14 @@ class VersionChannelTests(unittest.TestCase):
             vm.calculate_version("beta", "patch", curr="0.2.0-beta.3", now=now),
             "0.2.0-beta.4",
         )
-        self.assertEqual(
-            vm.calculate_version("rc", "minor", curr="2.1.10", now=now), "2.2.0-rc.0"
-        )
+        self.assertEqual(vm.calculate_version("rc", "minor", curr="2.1.10", now=now), "2.2.0-rc.0")
         self.assertEqual(
             vm.calculate_version("rc", "patch", curr="2.2.0-rc.0", now=now),
             "2.2.0-rc.1",
         )
-        self.assertEqual(
-            vm.calculate_version("stable", "patch", curr="2.2.0-rc.1", now=now), "2.2.0"
-        )
-        self.assertEqual(
-            vm.calculate_version("beta", "patch", curr="2.2.0-dev0", now=now), "2.2.0b0"
-        )
-        self.assertEqual(
-            vm.calculate_version("rc", "patch", curr="2.2.0b0", now=now), "2.2.0-rc.0"
-        )
+        self.assertEqual(vm.calculate_version("stable", "patch", curr="2.2.0-rc.1", now=now), "2.2.0")
+        self.assertEqual(vm.calculate_version("beta", "patch", curr="2.2.0-dev0", now=now), "2.2.0b0")
+        self.assertEqual(vm.calculate_version("rc", "patch", curr="2.2.0b0", now=now), "2.2.0-rc.0")
 
     def test_write_version_cargo_and_version_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,12 +80,8 @@ class VersionChannelTests(unittest.TestCase):
 
                 os.chdir(tmp_path)
                 vm.write_version("0.2.0-beta.3")
-                self.assertIn(
-                    'version = "0.2.0-beta.3"', cargo.read_text(encoding="utf-8")
-                )
-                self.assertIn(
-                    'tokio = { version = "1.43" }', cargo.read_text(encoding="utf-8")
-                )
+                self.assertIn('version = "0.2.0-beta.3"', cargo.read_text(encoding="utf-8"))
+                self.assertIn('tokio = { version = "1.43" }', cargo.read_text(encoding="utf-8"))
                 self.assertEqual(ver_file.read_text(encoding="utf-8"), "0.2.0-beta.3\n")
             finally:
                 os.chdir(orig_cwd)
@@ -121,9 +103,7 @@ class VersionChannelTests(unittest.TestCase):
                 self.assertTrue(vm.should_post_dev_bump("auto"))
                 next_dev = vm.calculate_version("dev", "patch", from_files=True)
                 self.assertEqual(next_dev, "1.3.1-dev1")
-                (tmp_path / ".github" / "hermes-repo.yml").write_text(
-                    "type: ha-addon\n", encoding="utf-8"
-                )
+                (tmp_path / ".github" / "hermes-repo.yml").write_text("type: ha-addon\n", encoding="utf-8")
                 self.assertFalse(vm.should_post_dev_bump("auto"))
                 self.assertTrue(vm.should_post_dev_bump("true"))
             finally:

@@ -79,9 +79,7 @@ else:
 
 __version__ = "2.0.0"
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("fleet_template_sync")
 
 PILOT_REPOS = [
@@ -105,9 +103,7 @@ BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
 BOT_APP_LINK = "https://github.com/apps/faserf-hermes-agent"
 
 
-def run_cmd(
-    cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None
-) -> tuple[int, str, str]:
+def run_cmd(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> tuple[int, str, str]:
     """Run subprocess command and return exit code, stdout, stderr."""
     res = subprocess.run(
         cmd,
@@ -235,8 +231,7 @@ def _sync_hermes_repo_yml(
             },
         }
         hermes_path.write_text(
-            "# Hermes Fleet Configuration\n"
-            + yaml.safe_dump(hermes_data, sort_keys=False),
+            "# Hermes Fleet Configuration\n" + yaml.safe_dump(hermes_data, sort_keys=False),
             encoding="utf-8",
         )
         changes.configs.append(
@@ -322,10 +317,7 @@ def _sync_scripts_and_files(
         dst_path = clone_path / src_rel
         if not src_path.exists():
             continue
-        if (
-            src_rel == ".github/renovate.json"
-            and (clone_path / "renovate.json").exists()
-        ):
+        if src_rel == ".github/renovate.json" and (clone_path / "renovate.json").exists():
             continue
         if dst_path.exists() and src_rel in [
             "AGENTS.md",
@@ -341,9 +333,7 @@ def _sync_scripts_and_files(
             continue
 
         had_file = dst_path.exists()
-        old_txt = (
-            dst_path.read_text(encoding="utf-8", errors="ignore") if had_file else ""
-        )
+        old_txt = dst_path.read_text(encoding="utf-8", errors="ignore") if had_file else ""
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src_path, dst_path)
 
@@ -366,9 +356,7 @@ def _sync_scripts_and_files(
             changes.configs.append(ChangeEntry(name=src_rel, action="updated"))
 
     prev_scripts: dict[str, str] = (
-        prev_manifest.get("scripts", {})
-        if isinstance(prev_manifest.get("scripts"), dict)
-        else {}
+        prev_manifest.get("scripts", {}) if isinstance(prev_manifest.get("scripts"), dict) else {}
     )
     src_scripts_dir = TEMPLATE_LOCAL_DIR / "scripts"
     keep_local = repo_type == "ha-addon"
@@ -380,9 +368,7 @@ def _sync_scripts_and_files(
         old_ver = prev_scripts.get(script_name, "—")
 
         if legacy_script.is_file():
-            legacy_ver = extract_script_version(
-                legacy_script.read_text(encoding="utf-8", errors="ignore")
-            )
+            legacy_ver = extract_script_version(legacy_script.read_text(encoding="utf-8", errors="ignore"))
             old_ver = legacy_ver if old_ver == "—" else old_ver
             legacy_script.unlink()
             changes.scripts.append(
@@ -397,12 +383,8 @@ def _sync_scripts_and_files(
 
         if keep_local:
             if dst_script.is_file():
-                old_local_ver = extract_script_version(
-                    dst_script.read_text(encoding="utf-8", errors="ignore")
-                )
-                if dst_script.read_text(
-                    encoding="utf-8", errors="ignore"
-                ) != src_file.read_text(encoding="utf-8"):
+                old_local_ver = extract_script_version(dst_script.read_text(encoding="utf-8", errors="ignore"))
+                if dst_script.read_text(encoding="utf-8", errors="ignore") != src_file.read_text(encoding="utf-8"):
                     shutil.copy2(src_file, dst_script)
                     changes.scripts.append(
                         ChangeEntry(
@@ -432,9 +414,7 @@ def _sync_scripts_and_files(
                 )
         else:
             if dst_script.is_file():
-                old_local_ver = extract_script_version(
-                    dst_script.read_text(encoding="utf-8", errors="ignore")
-                )
+                old_local_ver = extract_script_version(dst_script.read_text(encoding="utf-8", errors="ignore"))
                 dst_script.unlink()
                 changes.scripts.append(
                     ChangeEntry(
@@ -477,9 +457,7 @@ def apply_sync_to_clone(
     template_scripts = collect_template_script_versions(tpl_dir)
 
     _sync_hermes_repo_yml(github_dir, repo_full_name, repo_type, changes)
-    _sync_scripts_and_files(
-        clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, changes
-    )
+    _sync_scripts_and_files(clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, changes)
 
     for obsolete in [
         "ci-orchestrator.yml",
@@ -522,30 +500,24 @@ def apply_sync_to_clone(
         if (
             not has_custom_ci
             and ci_path.is_file()
-            and TEMPLATE_REPO
-            not in ci_path.read_text(encoding="utf-8", errors="ignore")
+            and TEMPLATE_REPO not in ci_path.read_text(encoding="utf-8", errors="ignore")
         ):
             has_custom_ci = True
         if not has_custom_ci and repo_type != "ha-integration":
             for candidate in ["test.yml", "tests.yml", "build.yml", "pipeline.yml"]:
                 c_path = workflows_dir / candidate
-                if c_path.exists() and TEMPLATE_REPO not in c_path.read_text(
-                    encoding="utf-8", errors="ignore"
-                ):
+                if c_path.exists() and TEMPLATE_REPO not in c_path.read_text(encoding="utf-8", errors="ignore"):
                     has_custom_ci = True
                     break
         if not has_custom_ci:
-            _write_workflow_tracked(
-                workflows_dir, "ci.yml", get_caller_workflow_ci(repo_type), changes
-            )
+            _write_workflow_tracked(workflows_dir, "ci.yml", get_caller_workflow_ci(repo_type), changes)
 
         has_custom_release = bool(hermes_cfg.get("custom_release"))
         rel_path = workflows_dir / "release.yml"
         if (
             not has_custom_release
             and rel_path.is_file()
-            and TEMPLATE_REPO
-            not in rel_path.read_text(encoding="utf-8", errors="ignore")
+            and TEMPLATE_REPO not in rel_path.read_text(encoding="utf-8", errors="ignore")
         ):
             has_custom_release = True
         if not has_custom_release:
@@ -571,33 +543,23 @@ def apply_sync_to_clone(
             note="Intelligent weekly Beta release evaluator (7d cooldown + meaningful commits)",
         )
 
-    _write_workflow_tracked(
-        workflows_dir, "linter.yml", get_caller_workflow_linter(), changes
-    )
-    _write_workflow_tracked(
-        workflows_dir, "issue-triage.yml", get_caller_workflow_issue_triage(), changes
-    )
-    _write_workflow_tracked(
-        workflows_dir, "hermes-bot.yml", get_caller_workflow_bot(), changes
-    )
+    _write_workflow_tracked(workflows_dir, "linter.yml", get_caller_workflow_linter(), changes)
+    _write_workflow_tracked(workflows_dir, "issue-triage.yml", get_caller_workflow_issue_triage(), changes)
+    _write_workflow_tracked(workflows_dir, "hermes-bot.yml", get_caller_workflow_bot(), changes)
     _write_workflow_tracked(
         workflows_dir,
         "openhands-resolver.yml",
         get_caller_workflow_openhands(),
         changes,
     )
-    _write_workflow_tracked(
-        workflows_dir, "pr-reviewer.yml", get_caller_workflow_pr_reviewer(), changes
-    )
+    _write_workflow_tracked(workflows_dir, "pr-reviewer.yml", get_caller_workflow_pr_reviewer(), changes)
     _write_workflow_tracked(
         workflows_dir,
         "security-scanner.yml",
         get_caller_workflow_security_scanner(),
         changes,
     )
-    _write_workflow_tracked(
-        workflows_dir, "link-checker.yaml", get_caller_workflow_link_checker(), changes
-    )
+    _write_workflow_tracked(workflows_dir, "link-checker.yaml", get_caller_workflow_link_checker(), changes)
     _write_workflow_tracked(
         workflows_dir,
         "close-fixed-issues.yaml",
@@ -605,9 +567,7 @@ def apply_sync_to_clone(
         changes,
     )
     if (clone_path / "mkdocs.yml").is_file():
-        _write_workflow_tracked(
-            workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
-        )
+        _write_workflow_tracked(workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes)
 
     try:
         from scripts.render_readme import is_readme_managed, render_readme
@@ -616,11 +576,7 @@ def apply_sync_to_clone(
 
     if is_readme_managed(clone_path):
         readme_path = clone_path / "README.md"
-        old_readme = (
-            readme_path.read_text(encoding="utf-8", errors="ignore")
-            if readme_path.is_file()
-            else ""
-        )
+        old_readme = readme_path.read_text(encoding="utf-8", errors="ignore") if readme_path.is_file() else ""
         new_readme = render_readme(clone_path)
         if old_readme != new_readme:
             readme_path.write_text(new_readme, encoding="utf-8", newline="\n")
@@ -652,10 +608,7 @@ def apply_sync_to_clone(
             "scripts": template_scripts,
         }
         manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
-        if (
-            not manifest_path.is_file()
-            or manifest_path.read_text(encoding="utf-8") != manifest_txt
-        ):
+        if not manifest_path.is_file() or manifest_path.read_text(encoding="utf-8") != manifest_txt:
             manifest_path.write_text(manifest_txt, encoding="utf-8")
 
     return changes
@@ -665,8 +618,17 @@ def _find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
     """Return open template-sync PRs on repo_full_name, newest first."""
     code, out, _ = run_cmd(
         [
-            "gh", "pr", "list", "--repo", repo_full_name, "--state", "open",
-            "--limit", "30", "--json", "number,title,headRefName,author",
+            "gh",
+            "pr",
+            "list",
+            "--repo",
+            repo_full_name,
+            "--state",
+            "open",
+            "--limit",
+            "30",
+            "--json",
+            "number,title,headRefName,author",
         ]
     )
     if code != 0 or not out:
@@ -685,7 +647,10 @@ def _find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
             is_bot and ("repo-template" in title or "standardize" in title or "template" in head.lower())
         ):
             matched.append(pr)
-    matched.sort(key=lambda p: (p.get("headRefName") == "chore/standardize-hermes-template", int(p.get("number") or 0)), reverse=True)
+    matched.sort(
+        key=lambda p: (p.get("headRefName") == "chore/standardize-hermes-template", int(p.get("number") or 0)),
+        reverse=True,
+    )
     return matched
 
 
@@ -697,9 +662,7 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         clone_path = Path(tmp_dir) / "repo"
-        code, _, err = run_cmd(
-            ["gh", "repo", "clone", repo_full_name, str(clone_path), "--", "--depth=1"]
-        )
+        code, _, err = run_cmd(["gh", "repo", "clone", repo_full_name, str(clone_path), "--", "--depth=1"])
         if code != 0:
             log.error("Failed to clone %s: %s", repo_full_name, err)
             return False
@@ -707,7 +670,13 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
         gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if gh_token:
             run_cmd(
-                ["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git"],
+                [
+                    "git",
+                    "remote",
+                    "set-url",
+                    "origin",
+                    f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git",
+                ],
                 cwd=clone_path,
             )
 
@@ -718,7 +687,12 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
             if f_code == 0:
                 run_cmd(["git", "checkout", "-B", branch_name, "FETCH_HEAD"], cwd=clone_path)
             else:
-                log.warning("Could not fetch open PR branch %s on %s (%s); using default branch", branch_name, repo_full_name, f_err)
+                log.warning(
+                    "Could not fetch open PR branch %s on %s (%s); using default branch",
+                    branch_name,
+                    repo_full_name,
+                    f_err,
+                )
                 primary_pr = None
 
         changes = apply_sync_to_clone(clone_path, repo_full_name)
@@ -748,37 +722,62 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
         if primary_pr:
             pr_num = str(primary_pr["number"])
             for dup in open_prs[1:]:
-                run_cmd(["gh", "pr", "close", str(dup["number"]), "--repo", repo_full_name, "--comment", f"Superseded by #{pr_num}."], cwd=clone_path)
-            run_cmd(["gh", "pr", "edit", pr_num, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "close",
+                        str(dup["number"]),
+                        "--repo",
+                        repo_full_name,
+                        "--comment",
+                        f"Superseded by #{pr_num}.",
+                    ],
+                    cwd=clone_path,
+                )
+            run_cmd(
+                ["gh", "pr", "edit", pr_num, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body],
+                cwd=clone_path,
+            )
             log.info("Updated existing open PR #%s for %s via commit.", pr_num, repo_full_name)
             return True
 
         code, pr_out, pr_err = run_cmd(
-            ["gh", "pr", "create", "--repo", repo_full_name, "--head", branch_name, "--title", pr_title, "--body", pr_body],
+            [
+                "gh",
+                "pr",
+                "create",
+                "--repo",
+                repo_full_name,
+                "--head",
+                branch_name,
+                "--title",
+                pr_title,
+                "--body",
+                pr_body,
+            ],
             cwd=clone_path,
         )
         if code == 0:
             log.info("Successfully created PR for %s: %s", repo_full_name, pr_out)
             return True
         if "already exists" in pr_err.lower():
-            run_cmd(["gh", "pr", "edit", branch_name, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
+            run_cmd(
+                ["gh", "pr", "edit", branch_name, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body],
+                cwd=clone_path,
+            )
             log.info("Updated existing PR for %s with dynamic summary.", repo_full_name)
             return True
 
         log.warning("PR creation had error on %s: %s", repo_full_name, pr_err)
         return False
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fleet Template Synchronizer")
-    parser.add_argument(
-        "--version", action="version", version=f"%(prog)s {__version__}"
-    )
-    parser.add_argument(
-        "--pilot", action="store_true", help="Run only on the 4 pilot repositories"
-    )
-    parser.add_argument(
-        "--all", action="store_true", help="Run across all non-fork FaserF repositories"
-    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--pilot", action="store_true", help="Run only on the 4 pilot repositories")
+    parser.add_argument("--all", action="store_true", help="Run across all non-fork FaserF repositories")
     parser.add_argument(
         "--repos",
         nargs="+",
@@ -813,16 +812,10 @@ def main() -> None:
             log.error("Failed to list repos: %s", err)
             sys.exit(1)
         for r in json.loads(out):
-            if (
-                not r.get("isFork")
-                and not r.get("isArchived")
-                and r.get("nameWithOwner") != TEMPLATE_REPO
-            ):
+            if not r.get("isFork") and not r.get("isArchived") and r.get("nameWithOwner") != TEMPLATE_REPO:
                 targets.append(r["nameWithOwner"])
     else:
-        log.info(
-            "No targets specified. Use --pilot, --repos, or --all. (Defaulting to --pilot)"
-        )
+        log.info("No targets specified. Use --pilot, --repos, or --all. (Defaulting to --pilot)")
         targets = PILOT_REPOS
 
     log.info("Selected %d target repositories for synchronization.", len(targets))

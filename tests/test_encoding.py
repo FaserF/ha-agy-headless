@@ -40,15 +40,10 @@ def test_detects_corrupted_question_mark_emojis() -> None:
 
 def test_detects_mojibake_and_replacement_char() -> None:
     assert (
-        scan_text(".github/changelog-config.json", '"title": "ðŸš€ Features"')[
-            0
-        ].category
+        scan_text(".github/changelog-config.json", '"title": "ðŸš€ Features"')[0].category
         == "mojibake-or-replacement-char"
     )
-    assert (
-        scan_text("README.md", "broken \ufffd text")[0].category
-        == "mojibake-or-replacement-char"
-    )
+    assert scan_text("README.md", "broken \ufffd text")[0].category == "mojibake-or-replacement-char"
 
 
 def test_detects_invalid_utf8_and_utf16_bom(tmp_path: Path) -> None:
