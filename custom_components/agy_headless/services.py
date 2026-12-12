@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 
-from . import AgyHeadlessRuntimeData
 from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from . import AgyHeadlessRuntimeData
 
 _LOGGER = logging.getLogger(__name__)
 

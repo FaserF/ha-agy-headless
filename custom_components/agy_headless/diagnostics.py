@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from . import AgyHeadlessRuntimeData
 from .const import CONF_API_TOKEN, DOMAIN
+
+if TYPE_CHECKING:
+    from . import AgyHeadlessRuntimeData
 
 TO_REDACT = {CONF_API_TOKEN, "access_token", "refresh_token", "token"}
 
