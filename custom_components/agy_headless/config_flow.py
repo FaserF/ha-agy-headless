@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .client import AgyHeadlessClient
 from .const import (
@@ -157,12 +158,27 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)  # type: ignore[arg-type]
 
-    async def async_step_hassio(self, discovery_info: Any) -> ConfigFlowResult:
+    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:  # type: ignore[override]
         """Handle Supervisor add-on autodiscovery for antigravity-headless."""
-        slug = getattr(discovery_info, "slug", None) or (
-            discovery_info.get("slug") if isinstance(discovery_info, dict) else DEFAULT_ADDON_SLUG
+        cfg = discovery_info.config if isinstance(discovery_info.config, dict) else {}
+        slug = str(cfg.get("slug") or getattr(discovery_info, "slug", DEFAULT_ADDON_SLUG))
+        await self.async_set_unique_id(slug)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=DEFAULT_ADDON_NAME,
+            data=_clamp_settings(
+                {
+                    CONF_NAME: DEFAULT_ADDON_NAME,
+                    CONF_INSTANCE_TYPE: INSTANCE_TYPE_ADDON,
+                    CONF_ADDON_SLUG: slug,
+                }
+            ),
         )
-        await self.async_set_unique_id(str(slug))
+
+    async def async_step_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
+        """Handle generic Supervisor discovery payload."""
+        slug = str(discovery_info.get("slug") or DEFAULT_ADDON_SLUG)
+        await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
             title=DEFAULT_ADDON_NAME,

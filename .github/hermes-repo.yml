@@ -2,7 +2,13 @@
 # Schema version: 1.2
 
 # Repository Type: ha-integration | ha-addon | go | python | generic
-type: generic
+type: ha-integration
+
+ha_integration:
+  domain: agy_headless
+  categories:
+    - other
+  min_ha_version: "2024.12.0"
 
 # Home Assistant Integration Metadata (used when type: ha-integration)
 # ha_integration:
@@ -48,11 +54,11 @@ releases:
   changelog_file: false # true to prepend release notes into CHANGELOG.md
   post_dev_bump: true # bump to X.Y.(Z+1)-dev0 after stable release and -devN+1 on merged PRs (auto-disabled for ha-addon)
   auto_beta: true # intelligent weekly beta releases when meaningful commits exist (auto-disabled for ha-addon)
-  # release_sync:
-  #   enabled: false
-  #   counterpart_repo: FaserF/hassio-addons
-  #   counterpart_type: ha-addon # ha-addon | ha-integration
-  #   counterpart_app: example
+  release_sync:
+    enabled: true
+    counterpart_repo: FaserF/hassio-addons
+    counterpart_type: ha-addon
+    counterpart_app: antigravity-headless
 
 # Role-Based Access Control (RBAC) & Interactive Bot Permissions
 permissions:
