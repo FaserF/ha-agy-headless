@@ -15,7 +15,7 @@ def test_manifest_and_hacs_valid() -> None:
     hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "agy_headless"
     assert manifest["config_flow"] is True
-    assert manifest["hassio"] == [{"slug": "antigravity-headless"}]
+    assert "hassio" in manifest["after_dependencies"]
     assert hacs["name"] == "Antigravity Headless"
 
 

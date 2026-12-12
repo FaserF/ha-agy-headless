@@ -81,6 +81,8 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_manual_refresh: float = 0.0
         self._store: Store[dict[str, Any]] = Store(hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}")
         self._cache = QuotaCache()
+        self._last_tos_healthy: bool | None = None
+        self._last_exhausted: bool | None = None
         super().__init__(
             hass,
             _LOGGER,
@@ -108,6 +110,17 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_manual_refresh = now
         await self.async_refresh()
 
+    def _emit_transition_events(self, data: dict[str, Any]) -> None:
+        """Fire HA bus events on ToS or quota state transitions for Telegram automations."""
+        tos_ok = bool(data.get("tos_healthy", True))
+        exhausted = bool(data.get("quota_exhausted", False))
+        if self._last_tos_healthy is not False and not tos_ok:
+            self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", {"entry_id": self._entry_id, **data})
+        if self._last_exhausted is not True and exhausted:
+            self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", {"entry_id": self._entry_id, **data})
+        self._last_tos_healthy = tos_ok
+        self._last_exhausted = exhausted
+
     async def _async_update_data(self) -> dict[str, Any]:
         if not self.enabled:
             return {"tos_status": "disabled", "tos_healthy": True, "backoff_state": "disabled"}
@@ -117,6 +130,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             data = await self.client.async_get_quota()
             data["last_probe"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            self._emit_transition_events(data)
             self._cache.set_success("quota", data)
             await self._async_save_cache()
             return data
@@ -128,6 +142,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "backoff_state": "paused",
                 "reason": str(err),
             }
+            self._emit_transition_events(payload)
             self._cache.set_negative("quota", payload, self.negative_cache_seconds)
             await self._async_save_cache()
             return payload

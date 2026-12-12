@@ -35,6 +35,7 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
+from .services import async_register_services
 
 
 @dataclass
@@ -90,6 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_info=device_info,
     )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    await async_register_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

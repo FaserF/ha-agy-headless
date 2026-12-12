@@ -1,0 +1,56 @@
+"""Tests for agy_headless services, event constants, and client normalization."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import types
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headless"
+
+
+def _load_client():
+    pkg = types.ModuleType("custom_components")
+    sub = types.ModuleType("custom_components.agy_headless")
+    sub.__path__ = [str(ROOT)]
+    ha = types.ModuleType("homeassistant")
+    ha_exc = types.ModuleType("homeassistant.exceptions")
+
+    class HomeAssistantError(Exception):
+        pass
+
+    ha_exc.HomeAssistantError = HomeAssistantError
+    sys.modules.setdefault("homeassistant", ha)
+    sys.modules.setdefault("homeassistant.exceptions", ha_exc)
+    sys.modules["custom_components"] = pkg
+    sys.modules["custom_components.agy_headless"] = sub
+    for mod_name in ("const", "exceptions", "client"):
+        spec = importlib.util.spec_from_file_location(f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[f"custom_components.agy_headless.{mod_name}"] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules["custom_components.agy_headless.client"]
+
+
+def test_services_yaml_matches_constants() -> None:
+    import yaml
+
+    svc_yaml = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+    assert set(svc_yaml.keys()) == {"refresh_quota", "restart_instance", "handoff_to_paseo"}
+
+
+def test_client_normalize_quota_payload() -> None:
+    client_mod = _load_client()
+    norm = client_mod._normalize_quota_payload(
+        {"email": "user@example.com", "gemini_rem": 0.02, "claude_rem": 0.85, "reason_code": "tos_violation"},
+        fallback_provider="omniroute",
+    )
+    assert norm["active_account"] == "user@example.com"
+    assert norm["gemini_rem"] == 2.0
+    assert norm["claude_rem"] == 85.0
+    assert norm["tos_healthy"] is False
+    assert norm["quota_exhausted"] is True
+    assert norm["backoff_state"] == "paused"
+    assert norm["fallback_provider"] == "omniroute"

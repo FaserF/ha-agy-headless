@@ -1,0 +1,45 @@
+refresh_quota:
+  name: Refresh Quota & Health
+  description: Refresh instance health and quota/ToS status (respects manual cooldown unless force is true).
+  fields:
+    entry_id:
+      name: Config Entry ID
+      description: Optional specific instance entry ID (defaults to all configured instances).
+      selector:
+        text:
+    force:
+      name: Force Probe
+      description: Bypass manual cooldown for urgent one-off checks.
+      default: false
+      selector:
+        boolean:
+
+restart_instance:
+  name: Restart Instance
+  description: Restart the monitored Antigravity Headless add-on or remote container.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      description: Optional specific instance entry ID.
+      selector:
+        text:
+
+handoff_to_paseo:
+  name: Handoff to Paseo Agent
+  description: Trigger an emergency Paseo context handoff event when Antigravity quota is exhausted.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      description: Optional specific instance entry ID.
+      selector:
+        text:
+    reason:
+      name: Reason
+      default: quota_exhausted
+      selector:
+        text:
+    target_node:
+      name: Target Paseo Node
+      default: dell
+      selector:
+        text:
