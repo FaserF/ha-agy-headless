@@ -1,0 +1,17 @@
+{
+  "domain": "agy_headless",
+  "name": "Antigravity Headless",
+  "codeowners": ["@FaserF"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/FaserF/ha-agy-headless",
+  "hassio": [
+    {
+      "slug": "antigravity-headless"
+    }
+  ],
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/FaserF/ha-agy-headless/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

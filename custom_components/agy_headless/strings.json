@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configure Antigravity Headless",
+        "description": "Monitor the Home Assistant Antigravity Headless add-on or any remote headless instance.",
+        "data": {
+          "name": "Instance Name",
+          "instance_type": "Instance Type (addon or remote)",
+          "addon_slug": "Supervisor Add-on Slug",
+          "status_url": "Remote Status URL (optional for add-on)",
+          "api_token": "Bearer API Token (optional)",
+          "enable_quota_probe": "Enable Quota & ToS Monitoring",
+          "health_scan_interval": "Local Health Scan Interval (seconds, min 60)",
+          "quota_scan_interval": "Quota & ToS Scan Interval (seconds, min 3600)",
+          "refresh_cooldown": "Manual Refresh Cooldown (seconds, min 300)",
+          "negative_cache_seconds": "Negative Error Backoff Cache (seconds)",
+          "jitter_seconds": "Random Polling Jitter (seconds)",
+          "fallback_provider": "Fallback Provider Name"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
+      "invalid_auth": "Invalid authentication token."
+    },
+    "abort": {
+      "already_configured": "This Antigravity Headless instance is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Antigravity Headless Options",
+        "data": {
+          "status_url": "Remote Status URL",
+          "api_token": "Bearer API Token",
+          "enable_quota_probe": "Enable Quota & ToS Monitoring",
+          "health_scan_interval": "Local Health Scan Interval (seconds, min 60)",
+          "quota_scan_interval": "Quota & ToS Scan Interval (seconds, min 3600)",
+          "refresh_cooldown": "Manual Refresh Cooldown (seconds, min 300)",
+          "negative_cache_seconds": "Negative Error Backoff Cache (seconds)",
+          "jitter_seconds": "Random Polling Jitter (seconds)",
+          "fallback_provider": "Fallback Provider Name"
+        }
+      }
+    }
+  }
+}

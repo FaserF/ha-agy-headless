@@ -1,0 +1,107 @@
+"""The Antigravity Headless integration."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_NAME
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceInfo
+
+from .client import AgyHeadlessClient
+from .const import (
+    CONF_ADDON_SLUG,
+    CONF_API_TOKEN,
+    CONF_ENABLE_QUOTA_PROBE,
+    CONF_FALLBACK_PROVIDER,
+    CONF_HEALTH_SCAN_INTERVAL,
+    CONF_INSTANCE_TYPE,
+    CONF_JITTER_SECONDS,
+    CONF_NEGATIVE_CACHE_SECONDS,
+    CONF_QUOTA_SCAN_INTERVAL,
+    CONF_REFRESH_COOLDOWN,
+    CONF_STATUS_URL,
+    DEFAULT_ADDON_SLUG,
+    DEFAULT_FALLBACK_PROVIDER,
+    DEFAULT_HEALTH_SCAN_INTERVAL,
+    DEFAULT_JITTER_SECONDS,
+    DEFAULT_NEGATIVE_CACHE_SECONDS,
+    DEFAULT_QUOTA_SCAN_INTERVAL,
+    DEFAULT_REFRESH_COOLDOWN,
+    DOMAIN,
+    INSTANCE_TYPE_ADDON,
+    PLATFORMS,
+)
+from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
+
+
+@dataclass
+class AgyHeadlessRuntimeData:
+    """Runtime data stored per config entry."""
+
+    client: AgyHeadlessClient
+    health_coordinator: AgyHealthCoordinator
+    quota_coordinator: AgyQuotaCoordinator
+    device_info: DeviceInfo
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Antigravity Headless from a config entry."""
+    cfg = {**entry.data, **entry.options}
+    client = AgyHeadlessClient(
+        session=async_get_clientsession(hass),
+        instance_type=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
+        addon_slug=cfg.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG),
+        status_url=cfg.get(CONF_STATUS_URL, ""),
+        api_token=cfg.get(CONF_API_TOKEN, ""),
+        fallback_provider=cfg.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+    )
+    health_coord = AgyHealthCoordinator(
+        hass,
+        client,
+        scan_interval=cfg.get(CONF_HEALTH_SCAN_INTERVAL, DEFAULT_HEALTH_SCAN_INTERVAL),
+    )
+    quota_coord = AgyQuotaCoordinator(
+        hass,
+        entry_id=entry.entry_id,
+        client=client,
+        scan_interval=cfg.get(CONF_QUOTA_SCAN_INTERVAL, DEFAULT_QUOTA_SCAN_INTERVAL),
+        refresh_cooldown=cfg.get(CONF_REFRESH_COOLDOWN, DEFAULT_REFRESH_COOLDOWN),
+        negative_cache_seconds=cfg.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS),
+        jitter_seconds=cfg.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS),
+        enabled=cfg.get(CONF_ENABLE_QUOTA_PROBE, True),
+    )
+    await quota_coord.async_load_cache()
+    await health_coord.async_config_entry_first_refresh()
+    await quota_coord.async_config_entry_first_refresh()
+
+    device_info = DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=cfg.get(CONF_NAME, entry.title),
+        manufacturer="FaserF / Antigravity Headless",
+        model=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = AgyHeadlessRuntimeData(
+        client=client,
+        health_coordinator=health_coord,
+        quota_coordinator=quota_coord,
+        device_info=device_info,
+    )
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload entry when options change."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a config entry."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    return unload_ok

@@ -1,0 +1,196 @@
+"""Config flow and options flow for Antigravity Headless."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+from homeassistant import config_entries
+from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .client import AgyHeadlessClient
+from .const import (
+    CONF_ADDON_SLUG,
+    CONF_API_TOKEN,
+    CONF_ENABLE_QUOTA_PROBE,
+    CONF_FALLBACK_PROVIDER,
+    CONF_HEALTH_SCAN_INTERVAL,
+    CONF_INSTANCE_TYPE,
+    CONF_JITTER_SECONDS,
+    CONF_NEGATIVE_CACHE_SECONDS,
+    CONF_QUOTA_SCAN_INTERVAL,
+    CONF_REFRESH_COOLDOWN,
+    CONF_STATUS_URL,
+    DEFAULT_ADDON_NAME,
+    DEFAULT_ADDON_SLUG,
+    DEFAULT_FALLBACK_PROVIDER,
+    DEFAULT_HEALTH_SCAN_INTERVAL,
+    DEFAULT_JITTER_SECONDS,
+    DEFAULT_NEGATIVE_CACHE_SECONDS,
+    DEFAULT_QUOTA_SCAN_INTERVAL,
+    DEFAULT_REFRESH_COOLDOWN,
+    DOMAIN,
+    INSTANCE_TYPE_ADDON,
+    INSTANCE_TYPE_REMOTE,
+    MAX_JITTER_SECONDS,
+    MIN_HEALTH_SCAN_INTERVAL,
+    MIN_QUOTA_SCAN_INTERVAL,
+    MIN_REFRESH_COOLDOWN,
+)
+from .exceptions import CannotConnectError, InvalidAuthError
+
+
+def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
+    """Enforce ToS-safe minimum intervals and bounds."""
+    out = dict(data)
+    out[CONF_HEALTH_SCAN_INTERVAL] = max(
+        MIN_HEALTH_SCAN_INTERVAL, int(out.get(CONF_HEALTH_SCAN_INTERVAL, DEFAULT_HEALTH_SCAN_INTERVAL))
+    )
+    out[CONF_QUOTA_SCAN_INTERVAL] = max(
+        MIN_QUOTA_SCAN_INTERVAL, int(out.get(CONF_QUOTA_SCAN_INTERVAL, DEFAULT_QUOTA_SCAN_INTERVAL))
+    )
+    out[CONF_REFRESH_COOLDOWN] = max(
+        MIN_REFRESH_COOLDOWN, int(out.get(CONF_REFRESH_COOLDOWN, DEFAULT_REFRESH_COOLDOWN))
+    )
+    out[CONF_NEGATIVE_CACHE_SECONDS] = max(
+        300, int(out.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS))
+    )
+    out[CONF_JITTER_SECONDS] = min(
+        MAX_JITTER_SECONDS, max(0, int(out.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS)))
+    )
+    return out
+
+
+def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Optional(CONF_STATUS_URL, default=defaults.get(CONF_STATUS_URL, "")): str,
+            vol.Optional(CONF_API_TOKEN, default=defaults.get(CONF_API_TOKEN, "")): str,
+            vol.Optional(CONF_ENABLE_QUOTA_PROBE, default=defaults.get(CONF_ENABLE_QUOTA_PROBE, True)): bool,
+            vol.Optional(
+                CONF_HEALTH_SCAN_INTERVAL, default=defaults.get(CONF_HEALTH_SCAN_INTERVAL, DEFAULT_HEALTH_SCAN_INTERVAL)
+            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_HEALTH_SCAN_INTERVAL, max=86400)),
+            vol.Optional(
+                CONF_QUOTA_SCAN_INTERVAL, default=defaults.get(CONF_QUOTA_SCAN_INTERVAL, DEFAULT_QUOTA_SCAN_INTERVAL)
+            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_QUOTA_SCAN_INTERVAL, max=86400)),
+            vol.Optional(
+                CONF_REFRESH_COOLDOWN, default=defaults.get(CONF_REFRESH_COOLDOWN, DEFAULT_REFRESH_COOLDOWN)
+            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_REFRESH_COOLDOWN, max=86400)),
+            vol.Optional(
+                CONF_NEGATIVE_CACHE_SECONDS,
+                default=defaults.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS),
+            ): vol.All(vol.Coerce(int), vol.Range(min=300, max=86400)),
+            vol.Optional(
+                CONF_JITTER_SECONDS, default=defaults.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS)
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_JITTER_SECONDS)),
+            vol.Optional(
+                CONF_FALLBACK_PROVIDER, default=defaults.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER)
+            ): str,
+        }
+    )
+
+
+class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Antigravity Headless."""
+
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Handle manual setup for add-on or remote headless instance."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            clean = _clamp_settings(user_input)
+            client = AgyHeadlessClient(
+                session=async_get_clientsession(self.hass),
+                instance_type=clean.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_REMOTE),
+                addon_slug=clean.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG),
+                status_url=clean.get(CONF_STATUS_URL, ""),
+                api_token=clean.get(CONF_API_TOKEN, ""),
+                fallback_provider=clean.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+            )
+            try:
+                await client.async_get_health()
+            except InvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except CannotConnectError:
+                errors["base"] = "cannot_connect"
+            else:
+                unique_id = (
+                    clean.get(CONF_ADDON_SLUG)
+                    if clean[CONF_INSTANCE_TYPE] == INSTANCE_TYPE_ADDON
+                    else clean.get(CONF_STATUS_URL) or clean[CONF_NAME]
+                )
+                await self.async_set_unique_id(str(unique_id))
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=clean[CONF_NAME], data=clean)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default="Antigravity Headless"): str,
+                vol.Required(CONF_INSTANCE_TYPE, default=INSTANCE_TYPE_REMOTE): vol.In(
+                    [INSTANCE_TYPE_ADDON, INSTANCE_TYPE_REMOTE]
+                ),
+                vol.Optional(CONF_ADDON_SLUG, default=DEFAULT_ADDON_SLUG): str,
+                vol.Optional(CONF_STATUS_URL, default=""): str,
+                vol.Optional(CONF_API_TOKEN, default=""): str,
+                vol.Optional(CONF_ENABLE_QUOTA_PROBE, default=True): bool,
+                vol.Optional(CONF_HEALTH_SCAN_INTERVAL, default=DEFAULT_HEALTH_SCAN_INTERVAL): vol.All(
+                    vol.Coerce(int), vol.Range(min=MIN_HEALTH_SCAN_INTERVAL, max=86400)
+                ),
+                vol.Optional(CONF_QUOTA_SCAN_INTERVAL, default=DEFAULT_QUOTA_SCAN_INTERVAL): vol.All(
+                    vol.Coerce(int), vol.Range(min=MIN_QUOTA_SCAN_INTERVAL, max=86400)
+                ),
+                vol.Optional(CONF_REFRESH_COOLDOWN, default=DEFAULT_REFRESH_COOLDOWN): vol.All(
+                    vol.Coerce(int), vol.Range(min=MIN_REFRESH_COOLDOWN, max=86400)
+                ),
+                vol.Optional(CONF_NEGATIVE_CACHE_SECONDS, default=DEFAULT_NEGATIVE_CACHE_SECONDS): vol.All(
+                    vol.Coerce(int), vol.Range(min=300, max=86400)
+                ),
+                vol.Optional(CONF_JITTER_SECONDS, default=DEFAULT_JITTER_SECONDS): vol.All(
+                    vol.Coerce(int), vol.Range(min=0, max=MAX_JITTER_SECONDS)
+                ),
+                vol.Optional(CONF_FALLBACK_PROVIDER, default=DEFAULT_FALLBACK_PROVIDER): str,
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_hassio(self, discovery_info: Any) -> FlowResult:
+        """Handle Supervisor add-on autodiscovery for antigravity-headless."""
+        slug = getattr(discovery_info, "slug", None) or (
+            discovery_info.get("slug") if isinstance(discovery_info, dict) else DEFAULT_ADDON_SLUG
+        )
+        await self.async_set_unique_id(str(slug))
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=DEFAULT_ADDON_NAME,
+            data=_clamp_settings(
+                {
+                    CONF_NAME: DEFAULT_ADDON_NAME,
+                    CONF_INSTANCE_TYPE: INSTANCE_TYPE_ADDON,
+                    CONF_ADDON_SLUG: slug,
+                }
+            ),
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> AgyHeadlessOptionsFlow:
+        """Return the options flow."""
+        return AgyHeadlessOptionsFlow(config_entry)
+
+
+class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
+    """Handle options updates (scan intervals, cooldowns, endpoints, fallback)."""
+
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        self._entry = config_entry
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Manage options for Antigravity Headless."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=_clamp_settings(user_input))
+        defaults = {**self._entry.data, **self._entry.options}
+        return self.async_show_form(step_id="init", data_schema=_options_schema(defaults))

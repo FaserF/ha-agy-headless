@@ -1,0 +1,49 @@
+"""Constants for the Antigravity Headless integration."""
+
+from __future__ import annotations
+
+DOMAIN = "agy_headless"
+PLATFORMS = ["sensor", "binary_sensor", "button"]
+
+INSTANCE_TYPE_ADDON = "addon"
+INSTANCE_TYPE_REMOTE = "remote"
+
+DEFAULT_ADDON_SLUG = "antigravity-headless"
+DEFAULT_ADDON_NAME = "Antigravity Headless"
+DEFAULT_FALLBACK_PROVIDER = "omniroute"
+
+CONF_INSTANCE_TYPE = "instance_type"
+CONF_ADDON_SLUG = "addon_slug"
+CONF_STATUS_URL = "status_url"
+CONF_API_TOKEN = "api_token"
+CONF_HEALTH_SCAN_INTERVAL = "health_scan_interval"
+CONF_QUOTA_SCAN_INTERVAL = "quota_scan_interval"
+CONF_REFRESH_COOLDOWN = "refresh_cooldown"
+CONF_NEGATIVE_CACHE_SECONDS = "negative_cache_seconds"
+CONF_JITTER_SECONDS = "jitter_seconds"
+CONF_ENABLE_QUOTA_PROBE = "enable_quota_probe"
+CONF_FALLBACK_PROVIDER = "fallback_provider"
+
+# Conservative ToS-safe defaults (seconds)
+DEFAULT_HEALTH_SCAN_INTERVAL = 600  # 10 min (local health only, 0 Google API calls)
+MIN_HEALTH_SCAN_INTERVAL = 60  # 1 min floor
+DEFAULT_QUOTA_SCAN_INTERVAL = 10800  # 3 hours
+MIN_QUOTA_SCAN_INTERVAL = 3600  # 60 min ToS-safe floor
+DEFAULT_REFRESH_COOLDOWN = 900  # 15 min manual refresh cooldown
+MIN_REFRESH_COOLDOWN = 300  # 5 min floor
+DEFAULT_NEGATIVE_CACHE_SECONDS = 1800  # 30 min backoff on 429/errors
+DEFAULT_JITTER_SECONDS = 30
+MAX_JITTER_SECONDS = 300
+
+CACHE_STORAGE_KEY = "agy_headless_cache"
+CACHE_STORAGE_VERSION = 1
+
+TOS_SIGNAL_REASONS = frozenset(
+    {
+        "tos_violation",
+        "verification_required",
+        "validation_required",
+        "http_403",
+        "account_ineligible",
+    }
+)

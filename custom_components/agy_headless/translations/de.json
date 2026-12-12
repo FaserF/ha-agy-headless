@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Antigravity Headless konfigurieren",
+        "description": "Ueberwache das Home Assistant Antigravity Headless Add-on oder beliebige Remote-Headless-Instanzen.",
+        "data": {
+          "name": "Instanzname",
+          "instance_type": "Instanztyp (addon oder remote)",
+          "addon_slug": "Supervisor Add-on Slug",
+          "status_url": "Remote Status-URL (optional fuer Add-on)",
+          "api_token": "Bearer API-Token (optional)",
+          "enable_quota_probe": "Quota- & ToS-Ueberwachung aktivieren",
+          "health_scan_interval": "Lokales Health-Intervall (Sekunden, min. 60)",
+          "quota_scan_interval": "Quota- & ToS-Intervall (Sekunden, min. 3600)",
+          "refresh_cooldown": "Manueller Refresh-Cooldown (Sekunden, min. 300)",
+          "negative_cache_seconds": "Negativer Fehler-Backoff-Cache (Sekunden)",
+          "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
+          "fallback_provider": "Fallback-Provider-Name"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zur Antigravity Headless Instanz fehlgeschlagen.",
+      "invalid_auth": "Ungueltiges Authentifizierungstoken."
+    },
+    "abort": {
+      "already_configured": "Diese Antigravity Headless Instanz ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Antigravity Headless Optionen",
+        "data": {
+          "status_url": "Remote Status-URL",
+          "api_token": "Bearer API-Token",
+          "enable_quota_probe": "Quota- & ToS-Ueberwachung aktivieren",
+          "health_scan_interval": "Lokales Health-Intervall (Sekunden, min. 60)",
+          "quota_scan_interval": "Quota- & ToS-Intervall (Sekunden, min. 3600)",
+          "refresh_cooldown": "Manueller Refresh-Cooldown (Sekunden, min. 300)",
+          "negative_cache_seconds": "Negativer Fehler-Backoff-Cache (Sekunden)",
+          "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
+          "fallback_provider": "Fallback-Provider-Name"
+        }
+      }
+    }
+  }
+}
