@@ -158,7 +158,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)  # type: ignore[arg-type]
 
-    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:  # type: ignore[override]
+    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
         """Handle Supervisor add-on autodiscovery for antigravity-headless."""
         cfg = discovery_info.config if isinstance(discovery_info.config, dict) else {}
         slug = str(cfg.get("slug") or getattr(discovery_info, "slug", DEFAULT_ADDON_SLUG))
