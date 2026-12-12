@@ -71,19 +71,19 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         SERVICE_REFRESH_QUOTA,
         _handle_refresh,
-        schema=vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean}),
+        schema=vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean}),  # type: ignore[arg-type]
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_RESTART_INSTANCE,
         _handle_restart,
-        schema=vol.Schema({vol.Optional("entry_id"): cv.string}),
+        schema=vol.Schema({vol.Optional("entry_id"): cv.string}),  # type: ignore[arg-type]
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_HANDOFF_TO_PASEO,
         _handle_handoff,
-        schema=vol.Schema(
+        schema=vol.Schema(  # type: ignore[arg-type]
             {
                 vol.Optional("entry_id"): cv.string,
                 vol.Optional("reason", default="quota_exhausted"): cv.string,

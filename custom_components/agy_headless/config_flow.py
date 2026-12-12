@@ -6,9 +6,9 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .client import AgyHeadlessClient
@@ -98,7 +98,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle manual setup for add-on or remote headless instance."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -155,9 +155,9 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_FALLBACK_PROVIDER, default=DEFAULT_FALLBACK_PROVIDER): str,
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)  # type: ignore[arg-type]
 
-    async def async_step_hassio(self, discovery_info: Any) -> FlowResult:
+    async def async_step_hassio(self, discovery_info: Any) -> ConfigFlowResult:
         """Handle Supervisor add-on autodiscovery for antigravity-headless."""
         slug = getattr(discovery_info, "slug", None) or (
             discovery_info.get("slug") if isinstance(discovery_info, dict) else DEFAULT_ADDON_SLUG
@@ -188,9 +188,9 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._entry = config_entry
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage options for Antigravity Headless."""
         if user_input is not None:
             return self.async_create_entry(title="", data=_clamp_settings(user_input))
         defaults = {**self._entry.data, **self._entry.options}
-        return self.async_show_form(step_id="init", data_schema=_options_schema(defaults))
+        return self.async_show_form(step_id="init", data_schema=_options_schema(defaults))  # type: ignore[arg-type]
