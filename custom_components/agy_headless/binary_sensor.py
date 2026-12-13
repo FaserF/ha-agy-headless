@@ -33,22 +33,6 @@ class AgyBinaryDescription(BinarySensorEntityDescription):
 
 BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
     AgyBinaryDescription(
-        key="running",
-        translation_key="running",
-        name="Running",
-        device_class=BinarySensorDeviceClass.RUNNING,
-        source="health",
-        value_fn=lambda d: bool(d.get("running")),
-    ),
-    AgyBinaryDescription(
-        key="reachable",
-        translation_key="reachable",
-        name="Reachable",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-        source="health",
-        value_fn=lambda d: bool(d.get("reachable")),
-    ),
-    AgyBinaryDescription(
         key="tos_healthy",
         translation_key="tos_healthy",
         name="ToS Healthy",
