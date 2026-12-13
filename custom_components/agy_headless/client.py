@@ -280,6 +280,19 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError):
             return {}
 
+    async def async_get_github_release_notes(self, api_url: str) -> str | None:
+        """Fetch Markdown release notes body from GitHub Releases API."""
+        try:
+            async with asyncio.timeout(10):
+                async with self._session.get(api_url, headers={"Accept": "application/vnd.github+json"}) as resp:
+                    if resp.status >= 400:
+                        return None
+                    data = await resp.json()
+                    body = data.get("body") if isinstance(data, dict) else None
+                    return str(body).strip() if isinstance(body, str) and body.strip() else None
+        except (aiohttp.ClientError, TimeoutError):
+            return None
+
     async def async_update_cli(self) -> None:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
         url = self._action_url("update-cli")

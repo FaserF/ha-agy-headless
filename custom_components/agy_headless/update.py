@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import AGY_CLI_MANIFEST_URL, AGY_CLI_RELEASE_URL, DOMAIN
+from .const import AGY_CLI_GITHUB_RELEASES_API, AGY_CLI_MANIFEST_URL, AGY_CLI_RELEASE_URL, DOMAIN
 from .coordinator import AgyHealthCoordinator
 
 if TYPE_CHECKING:
@@ -38,6 +38,7 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         self._attr_device_info = runtime.device_info
         self._latest_version: str | None = None
         self._latest_url: str | None = None
+        self._release_notes: str | None = None
         self._attr_release_url = AGY_CLI_RELEASE_URL
 
     @property
@@ -60,19 +61,17 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         url = manifest.get("url")
         if isinstance(url, str) and url.strip():
             self._latest_url = url.strip()
+        notes = await self._runtime.client.async_get_github_release_notes(AGY_CLI_GITHUB_RELEASES_API)
+        if notes:
+            self._release_notes = notes
 
     async def async_release_notes(self) -> str | None:
-        """Return Markdown release notes and official changelog link."""
+        """Return Markdown release notes from GitHub Releases API."""
+        if self._release_notes:
+            return self._release_notes
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
-        lines = [
-            f"### Antigravity CLI `{inst}` → `{lat}`",
-            "",
-            f"- **Official Changelog:** [antigravity.google/docs/changelog]({AGY_CLI_RELEASE_URL})",
-        ]
-        if self._latest_url:
-            lines.append(f"- **Release Archive:** `{self._latest_url}`")
-        return "\n".join(lines)
+        return f"### Antigravity CLI `{inst}` → `{lat}`"
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Install/update Antigravity CLI on the target node."""
