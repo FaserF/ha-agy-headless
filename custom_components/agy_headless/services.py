@@ -46,7 +46,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         for _, rt in _iter_runtimes(hass, entry_id):
             await rt.health_coordinator.async_refresh()
             if force:
-                await rt.quota_coordinator.async_refresh()
+                await rt.quota_coordinator.async_force_refresh()
             else:
                 await rt.quota_coordinator.async_manual_refresh()
 

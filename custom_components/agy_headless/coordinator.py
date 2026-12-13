@@ -101,13 +101,20 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_save_cache(self) -> None:
         await self._store.async_save(self._cache.export())
 
-    async def async_manual_refresh(self) -> None:
+    async def async_manual_refresh(self, bypass_cache: bool = True) -> None:
         """Trigger manual refresh only if cooldown has elapsed."""
         now = time.time()
         remaining = int(self.refresh_cooldown - (now - self._last_manual_refresh))
         if self._last_manual_refresh and remaining > 0:
             raise CooldownActiveError(f"Manual refresh cooldown active ({remaining}s remaining)")
         self._last_manual_refresh = now
+        if bypass_cache:
+            self._cache = QuotaCache()
+        await self.async_refresh()
+
+    async def async_force_refresh(self) -> None:
+        """Bypass TTL cache for an explicit service refresh."""
+        self._cache = QuotaCache()
         await self.async_refresh()
 
     def _emit_transition_events(self, data: dict[str, Any]) -> None:
