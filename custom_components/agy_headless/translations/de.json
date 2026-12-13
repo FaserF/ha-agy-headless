@@ -41,7 +41,9 @@
           "refresh_cooldown": "Manueller Refresh-Cooldown (Sekunden, min. 300)",
           "negative_cache_seconds": "Negativer Fehler-Backoff-Cache (Sekunden)",
           "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
-          "fallback_provider": "Fallback-Provider-Name"
+          "fallback_provider": "Fallback-Provider-Name",
+          "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
+          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
         }
       }
     }
