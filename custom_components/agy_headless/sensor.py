@@ -76,7 +76,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         source="quota",
-        value_fn=lambda d: d.get("claude_rem"),
+        value_fn=lambda d: d.get("claude_rem") if d.get("claude_rem") is not None else 0.0,
     ),
     AgySensorDescription(
         key="gemini_reset",
@@ -94,27 +94,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("claude_reset") or d.get("gemini_reset")),
-    ),
-    AgySensorDescription(
-        key="gemini_weekly_reset",
-        translation_key="gemini_weekly_reset",
-        name="Gemini Weekly Reset",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:calendar-clock",
-        entity_registry_enabled_default=False,
-        source="quota",
-        value_fn=lambda d: _to_dt(d.get("gemini_weekly_reset")),
-    ),
-    AgySensorDescription(
-        key="claude_weekly_reset",
-        translation_key="claude_weekly_reset",
-        name="Claude Weekly Reset",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:calendar-clock",
-        entity_registry_enabled_default=False,
-        source="quota",
-        value_fn=lambda d: _to_dt(d.get("claude_weekly_reset")),
+        value_fn=lambda d: _to_dt(d.get("claude_reset")),
     ),
     AgySensorDescription(
         key="agents_running",
@@ -144,14 +124,6 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         value_fn=lambda d: _to_dt(d.get("next_account_ready")),
     ),
     AgySensorDescription(
-        key="tos_status",
-        translation_key="tos_status",
-        name="ToS Status",
-        icon="mdi:shield-check",
-        source="quota",
-        value_fn=lambda d: d.get("tos_status"),
-    ),
-    AgySensorDescription(
         key="backoff_state",
         translation_key="backoff_state",
         name="Backoff State",
@@ -163,17 +135,10 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         key="last_probe",
         translation_key="last_probe",
         name="Last Probe",
+        device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:history",
         source="quota",
-        value_fn=lambda d: d.get("last_probe"),
-    ),
-    AgySensorDescription(
-        key="version",
-        translation_key="version",
-        name="Version",
-        icon="mdi:tag",
-        source="health",
-        value_fn=lambda d: d.get("version"),
+        value_fn=lambda d: _to_dt(d.get("last_probe")),
     ),
 )
 
@@ -227,6 +192,14 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "accounts_count": data.get("accounts_count", 0),
                 "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
             }
+        if self.entity_description.key == "agents_running":
+            return {
+                "running": bool(data.get("running", False)),
+                "reachable": bool(data.get("reachable", False)),
+                "remote_control_active": bool(data.get("remote_control_active", False)),
+            }
+        if self.entity_description.key == "claude_quota":
+            return {"included": data.get("claude_rem") is not None and float(data.get("claude_rem") or 0) > 0}
         if self.entity_description.key == "healthy_accounts":
             return {
                 "total_accounts": data.get("total_accounts", 0),
