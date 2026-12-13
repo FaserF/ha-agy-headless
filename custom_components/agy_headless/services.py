@@ -28,11 +28,11 @@ EVENT_HANDOFF_TRIGGERED = f"{DOMAIN}_handoff_triggered"
 
 
 def _iter_runtimes(hass: HomeAssistant, entry_id: str | None) -> list[tuple[str, AgyHeadlessRuntimeData]]:
-    entries: dict[str, AgyHeadlessRuntimeData] = hass.data.get(DOMAIN, {})
+    entries: dict[str, Any] = hass.data.get(DOMAIN, {})
     if entry_id:
         rt = entries.get(entry_id)
-        return [(entry_id, rt)] if rt else []
-    return list(entries.items())
+        return [(entry_id, rt)] if rt and not entry_id.startswith("_") else []
+    return [(eid, rt) for eid, rt in entries.items() if not eid.startswith("_")]
 
 
 async def async_register_services(hass: HomeAssistant) -> None:
