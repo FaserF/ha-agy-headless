@@ -89,11 +89,13 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
                 "tos_status": info.get("tos_status", "ok"),
                 "quota_exhausted": bool(info.get("quota_exhausted", False)),
                 "eligible": bool(info.get("eligible", True)),
+                "subscription": info.get("subscription"),
                 "assigned_node": info.get("assigned_node"),
                 "last_checked": info.get("last_checked"),
             }
     return {
         "active_account": active_account,
+        "subscription": raw.get("subscription"),
         "accounts": accounts,
         "accounts_count": accounts_count,
         "account_quotas": account_quotas,

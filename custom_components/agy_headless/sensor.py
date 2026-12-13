@@ -220,6 +220,7 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         data = self.coordinator.data or {}
         if self.entity_description.key == "active_account":
             return {
+                "subscription": data.get("subscription"),
                 "accounts": data.get("accounts") or [],
                 "accounts_count": data.get("accounts_count", 0),
                 "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
