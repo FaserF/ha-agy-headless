@@ -270,6 +270,36 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError("Switch request failed") from err
 
+    async def async_login_account(self, oauth_json: str) -> dict[str, Any]:
+        """Register/sign in an account on the target node using OAuth JSON."""
+        url = self._action_url("accounts/login")
+        try:
+            async with asyncio.timeout(30):
+                async with self._session.post(url, headers=self._headers(), json={"oauth_json": oauth_json}) as resp:
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(f"Login unauthorized ({resp.status})")
+                    if resp.status >= 400:
+                        raise CannotConnectError(f"Login failed ({resp.status})")
+                    data = await resp.json()
+                    return data if isinstance(data, dict) else {"ok": True}
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CannotConnectError("Login request failed") from err
+
+    async def async_logout_account(self, account: str) -> dict[str, Any]:
+        """Log out / remove an account from the target node."""
+        url = self._action_url("accounts/logout")
+        try:
+            async with asyncio.timeout(30):
+                async with self._session.post(url, headers=self._headers(), json={"account": account}) as resp:
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(f"Logout unauthorized ({resp.status})")
+                    if resp.status >= 400:
+                        raise CannotConnectError(f"Logout failed ({resp.status})")
+                    data = await resp.json()
+                    return data if isinstance(data, dict) else {"ok": True}
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CannotConnectError("Logout request failed") from err
+
     async def async_get_latest_cli_version(self, manifest_url: str) -> dict[str, Any]:
         """Fetch latest Antigravity CLI version from official manifest JSON."""
         try:

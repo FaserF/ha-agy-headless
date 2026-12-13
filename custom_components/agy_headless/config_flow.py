@@ -217,6 +217,50 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
         )
 
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        """Handle HA re-authentication trigger."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Update API token or OAuth JSON during HA reauth flow."""
+        errors: dict[str, str] = {}
+        reauth_entry = self._get_reauth_entry()
+        if user_input is not None:
+            new_token = str(user_input.get(CONF_API_TOKEN) or "").strip()
+            oauth_json = str(user_input.get("oauth_json") or "").strip()
+            cfg = {**reauth_entry.data, **reauth_entry.options}
+            if new_token:
+                cfg[CONF_API_TOKEN] = new_token
+            client = AgyHeadlessClient(
+                session=async_get_clientsession(self.hass),
+                instance_type=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_REMOTE),
+                addon_slug=cfg.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG),
+                status_url=cfg.get(CONF_STATUS_URL, ""),
+                api_token=cfg.get(CONF_API_TOKEN, ""),
+                fallback_provider=cfg.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+            )
+            try:
+                if oauth_json:
+                    await client.async_login_account(oauth_json)
+                await client.async_get_health()
+            except InvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except CannotConnectError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(reauth_entry, data_updates=cfg)
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_API_TOKEN, default=""): str,
+                    vol.Optional("oauth_json", default=""): str,
+                }
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> AgyHeadlessOptionsFlow:
@@ -225,14 +269,54 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
-    """Handle options updates (scan intervals, cooldowns, endpoints, fallback)."""
+    """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._entry = config_entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Manage options for Antigravity Headless."""
+        """Show options menu: general settings or account login/logout."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["settings", "accounts"],
+        )
+
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Manage intervals, cooldowns, endpoints, and free-tier settings."""
         if user_input is not None:
             return self.async_create_entry(title="", data=_clamp_settings(user_input))
         defaults = {**self._entry.data, **self._entry.options}
-        return self.async_show_form(step_id="init", data_schema=_options_schema(defaults))  # type: ignore[arg-type]
+        return self.async_show_form(step_id="settings", data_schema=_options_schema(defaults))  # type: ignore[arg-type]
+
+    async def async_step_accounts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Sign in or log out Google accounts on this node."""
+        errors: dict[str, str] = {}
+        runtime = self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id)
+        if user_input is not None and runtime is not None:
+            oauth_json = str(user_input.get("login_oauth_json") or "").strip()
+            logout_acc = str(user_input.get("logout_account") or "").strip()
+            try:
+                if oauth_json:
+                    await runtime.client.async_login_account(oauth_json)
+                if logout_acc:
+                    await runtime.client.async_logout_account(logout_acc)
+                await runtime.quota_coordinator.async_force_refresh()
+                return self.async_create_entry(title="", data=dict(self._entry.options))
+            except InvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except CannotConnectError:
+                errors["base"] = "cannot_connect"
+
+        accounts: list[str] = []
+        if runtime is not None:
+            accounts = list((runtime.quota_coordinator.data or {}).get("accounts") or [])
+        return self.async_show_form(
+            step_id="accounts",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional("login_oauth_json", default=""): str,
+                    vol.Optional("logout_account", default=""): vol.In(["", *accounts]),
+                }
+            ),
+            errors=errors,
+        )

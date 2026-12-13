@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -159,6 +160,21 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", base_payload)
         self._last_tos_healthy = tos_ok
         self._last_exhausted = exhausted
+        issue_id = f"reauth_{self._entry_id}"
+        tos_status = str(data.get("tos_status") or "ok").lower()
+        if tos_status in {"auth_expired", "missing_token", "unauthenticated", "verification_required"}:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="reauth_required",
+                translation_placeholders={"node": self._node_name},
+                data={"entry_id": self._entry_id},
+            )
+        elif tos_status == "ok":
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
         """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
