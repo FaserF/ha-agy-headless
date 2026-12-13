@@ -32,3 +32,23 @@ def test_quota_cache_negative_backoff() -> None:
 
     assert cache.get_valid("quota", ttl_seconds=10800, now=2000.0) == {"tos_status": "rate_limited"}
     assert cache.get_valid("quota", ttl_seconds=10800, now=2900.0) is None
+
+
+def test_account_pool_cache_dedup_and_tos_filter() -> None:
+    cache_mod = _load_module("cache")
+    pool = cache_mod.AccountPoolCache()
+    pool.merge_accounts(
+        {
+            "banned@example.com": {"gemini_rem": 100.0, "tos_healthy": False, "eligible": False, "quota_exhausted": False},
+            "empty@example.com": {"gemini_rem": 0.0, "gemini_reset": "2026-12-13T20:00:00+00:00", "tos_healthy": True, "eligible": True, "quota_exhausted": True},
+            "healthy@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        },
+        now=1000.0,
+    )
+    assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=2000.0) is not None
+    assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=12000.0) is None
+    assert pool.best_switch_candidate(exclude_emails={"empty@example.com"}) == "healthy@example.com"
+    assert pool.next_ready_account() == ("2026-12-13T20:00:00+00:00", "empty@example.com")
+    summary = pool.summary()
+    assert summary["healthy_accounts"] == 1
+    assert summary["total_accounts"] == 3

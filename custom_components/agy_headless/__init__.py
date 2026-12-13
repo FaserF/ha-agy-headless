@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import quote
 
 from homeassistant.config_entries import ConfigEntry
@@ -11,11 +12,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.storage import Store
 
+from .cache import AccountPoolCache
 from .client import AgyHeadlessClient
 from .const import (
     CONF_ADDON_SLUG,
     CONF_API_TOKEN,
+    CONF_AUTO_SWITCH,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
     CONF_HEALTH_SCAN_INTERVAL,
@@ -35,6 +39,8 @@ from .const import (
     DOMAIN,
     INSTANCE_TYPE_ADDON,
     PLATFORMS,
+    POOL_STORAGE_KEY,
+    POOL_STORAGE_VERSION,
 )
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
 from .services import async_register_services
@@ -51,15 +57,35 @@ class AgyHeadlessRuntimeData:
 
 
 def _build_visit_url(active_account: str | None) -> str:
-    """Build Antigravity remote web URL pre-selecting the active Google account."""
+    """Build Antigravity remote web URL pre-selecting the active Google account via AccountChooser."""
     if active_account and str(active_account).strip():
-        return f"https://antigravity.google/?authuser={quote(str(active_account).strip(), safe='')}"
-    return "https://antigravity.google/"
+        return (
+            "https://accounts.google.com/AccountChooser?continue="
+            + quote("https://antigravity.google.com", safe="")
+            + "&Email="
+            + quote(str(active_account).strip(), safe="")
+        )
+    return "https://antigravity.google.com/"
+
+
+async def _async_get_account_pool(hass: HomeAssistant) -> tuple[AccountPoolCache, Store[dict[str, Any]]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if "_account_pool" not in domain_data:
+        store: Store[dict[str, Any]] = Store(hass, POOL_STORAGE_VERSION, POOL_STORAGE_KEY)
+        loaded = await store.async_load()
+        domain_data["_account_pool"] = AccountPoolCache(loaded if isinstance(loaded, dict) else None)
+        domain_data["_account_pool_store"] = store
+    return domain_data["_account_pool"], domain_data["_account_pool_store"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Antigravity Headless from a config entry."""
     cfg = {**entry.data, **entry.options}
+    pool, pool_store = await _async_get_account_pool(hass)
+
+    async def _save_pool() -> None:
+        await pool_store.async_save(pool.export())
+
     client = AgyHeadlessClient(
         session=async_get_clientsession(hass),
         instance_type=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
@@ -82,6 +108,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         negative_cache_seconds=cfg.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS),
         jitter_seconds=cfg.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS),
         enabled=cfg.get(CONF_ENABLE_QUOTA_PROBE, True),
+        account_pool=pool,
+        save_pool_cb=_save_pool,
+        auto_switch=cfg.get(CONF_AUTO_SWITCH),
     )
     await quota_coord.async_load_cache()
     await health_coord.async_config_entry_first_refresh()

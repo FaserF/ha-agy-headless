@@ -1,0 +1,60 @@
+"""Switch platform for Antigravity Headless auto-rotation."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import CONF_AUTO_SWITCH, DOMAIN
+from .coordinator import AgyQuotaCoordinator
+
+if TYPE_CHECKING:
+    from . import AgyHeadlessRuntimeData
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+    """Set up auto-switch entity from config entry."""
+    runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([AgyAutoSwitchEntity(hass, entry, runtime)])
+
+
+class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
+    """Toggle automatic ToS-safe account switching when quota is exhausted."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Auto Switch"
+    _attr_icon = "mdi:account-sync"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData) -> None:
+        super().__init__(runtime.quota_coordinator)
+        self._hass = hass
+        self._entry = entry
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry.entry_id}_auto_switch"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether auto-switch is enabled (defaults ON when >1 account configured)."""
+        return self._runtime.quota_coordinator.auto_switch_enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable auto-switching."""
+        self._runtime.quota_coordinator.auto_switch_override = True
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_AUTO_SWITCH: True}
+        )
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable auto-switching."""
+        self._runtime.quota_coordinator.auto_switch_override = False
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_AUTO_SWITCH: False}
+        )
+        self.async_write_ha_state()

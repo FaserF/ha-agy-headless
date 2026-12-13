@@ -69,10 +69,34 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
     active_account = raw.get("active_account") or raw.get("email")
     accounts = raw.get("accounts") if isinstance(raw.get("accounts"), list) else ([active_account] if active_account else [])
     accounts_count = int(raw.get("accounts_count") or len(accounts))
+    raw_quotas = raw.get("account_quotas")
+    account_quotas: dict[str, dict[str, Any]] = {}
+    if isinstance(raw_quotas, dict):
+        for em, info in raw_quotas.items():
+            if not isinstance(info, dict):
+                continue
+            g = info.get("gemini_rem")
+            c = info.get("claude_rem")
+            account_quotas[em] = {
+                "email": em,
+                "gemini_rem": round(float(g) * 100, 1) if isinstance(g, (int, float)) and g <= 1.0 else g,
+                "claude_rem": round(float(c) * 100, 1) if isinstance(c, (int, float)) and c <= 1.0 else c,
+                "gemini_reset": _parse_reset_iso(info.get("gemini_reset")),
+                "claude_reset": _parse_reset_iso(info.get("claude_reset")),
+                "gemini_weekly_reset": _parse_reset_iso(info.get("gemini_weekly_reset")),
+                "claude_weekly_reset": _parse_reset_iso(info.get("claude_weekly_reset")),
+                "tos_healthy": bool(info.get("tos_healthy", True)),
+                "tos_status": info.get("tos_status", "ok"),
+                "quota_exhausted": bool(info.get("quota_exhausted", False)),
+                "eligible": bool(info.get("eligible", True)),
+                "assigned_node": info.get("assigned_node"),
+                "last_checked": info.get("last_checked"),
+            }
     return {
         "active_account": active_account,
         "accounts": accounts,
         "accounts_count": accounts_count,
+        "account_quotas": account_quotas,
         "gemini_rem": round(float(gemini_rem) * 100, 1)
         if isinstance(gemini_rem, (int, float)) and gemini_rem <= 1.0
         else gemini_rem,
@@ -226,16 +250,19 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError("Restart request failed") from err
 
-    async def async_switch_account(self) -> None:
-        """Switch to next configured account on the target node."""
+    async def async_switch_account(self, account: str | None = None) -> dict[str, Any]:
+        """Switch to next or specified configured account on the target node."""
         url = self._action_url("switch")
+        payload = {"account": account} if account else {}
         try:
-            async with asyncio.timeout(30):
-                async with self._session.post(url, headers=self._headers()) as resp:
+            async with asyncio.timeout(45):
+                async with self._session.post(url, headers=self._headers(), json=payload) as resp:
                     if resp.status in (401, 403):
                         raise InvalidAuthError(f"Switch unauthorized ({resp.status})")
                     if resp.status >= 400:
                         raise CannotConnectError(f"Switch failed ({resp.status})")
+                    data = await resp.json()
+                    return data if isinstance(data, dict) else {"ok": True}
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError("Switch request failed") from err
 

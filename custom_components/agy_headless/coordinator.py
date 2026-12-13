@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
@@ -12,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .cache import QuotaCache
+from .cache import AccountPoolCache, QuotaCache
 from .client import AgyHeadlessClient
 from .const import (
     CACHE_STORAGE_KEY,
@@ -70,6 +71,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         negative_cache_seconds: int = DEFAULT_NEGATIVE_CACHE_SECONDS,
         jitter_seconds: int = DEFAULT_JITTER_SECONDS,
         enabled: bool = True,
+        account_pool: AccountPoolCache | None = None,
+        save_pool_cb: Callable[[], Awaitable[None]] | None = None,
+        auto_switch: bool | None = None,
     ) -> None:
         self.quota_interval = max(MIN_QUOTA_SCAN_INTERVAL, int(scan_interval))
         self.refresh_cooldown = max(MIN_REFRESH_COOLDOWN, int(refresh_cooldown))
@@ -81,6 +85,11 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_manual_refresh: float = 0.0
         self._store: Store[dict[str, Any]] = Store(hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}")
         self._cache = QuotaCache()
+        self._account_pool = account_pool or AccountPoolCache()
+        self._save_pool_cb = save_pool_cb
+        self.auto_switch_override = auto_switch
+        self._last_active_account: str | None = None
+        self._bypass_next_cache: bool = False
         self._last_tos_healthy: bool | None = None
         self._last_exhausted: bool | None = None
         super().__init__(
@@ -97,9 +106,20 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self._cache = QuotaCache(stored)
+            prev = (stored.get("quota") or {}).get("payload")
+            if isinstance(prev, dict) and prev.get("active_account"):
+                self._last_active_account = str(prev["active_account"])
 
     async def _async_save_cache(self) -> None:
         await self._store.async_save(self._cache.export())
+
+    @property
+    def auto_switch_enabled(self) -> bool:
+        """Return whether auto-switching is enabled for this node."""
+        if self.auto_switch_override is not None:
+            return self.auto_switch_override
+        data = self.data or {}
+        return int(data.get("accounts_count") or 0) > 1
 
     async def async_manual_refresh(self, bypass_cache: bool = True) -> None:
         """Trigger manual refresh only if cooldown has elapsed."""
@@ -110,11 +130,13 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_manual_refresh = now
         if bypass_cache:
             self._cache = QuotaCache()
+            self._bypass_next_cache = True
         await self.async_refresh()
 
     async def async_force_refresh(self) -> None:
         """Bypass TTL cache for an explicit service refresh."""
         self._cache = QuotaCache()
+        self._bypass_next_cache = True
         await self.async_refresh()
 
     def _emit_transition_events(self, data: dict[str, Any]) -> None:
@@ -128,15 +150,88 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_tos_healthy = tos_ok
         self._last_exhausted = exhausted
 
+    async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
+        """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
+        if not self.auto_switch_enabled:
+            return
+        if not (data.get("quota_exhausted") or not data.get("tos_healthy", True)):
+            return
+        cur = str(data.get("active_account") or "").strip()
+        candidate = self._account_pool.best_switch_candidate(exclude_emails={cur} if cur else set())
+        if not candidate:
+            return
+        try:
+            await self.client.async_switch_account(candidate)
+        except AgyHeadlessError as err:
+            _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
+            return
+        reason = "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+        data["active_account"] = candidate
+        self._last_active_account = candidate
+        self.hass.bus.async_fire(
+            f"{DOMAIN}_account_switched",
+            {"entry_id": self._entry_id, "from_email": cur, "to_email": candidate, "reason": reason},
+        )
+        self._cache = QuotaCache()
+
     async def _async_update_data(self) -> dict[str, Any]:
         if not self.enabled:
             return {"tos_status": "disabled", "tos_healthy": True, "backoff_state": "disabled"}
-        cached = self._cache.get_valid("quota", self.quota_interval)
-        if cached is not None:
-            return cached
+        bypass = self._bypass_next_cache
+        self._bypass_next_cache = False
+        if not bypass:
+            cached = self._cache.get_valid("quota", self.quota_interval)
+            if cached is not None:
+                return {**cached, **self._account_pool.summary()}
+            if self._last_active_account:
+                shared = self._account_pool.get_fresh_account(self._last_active_account, self.quota_interval)
+                if shared is not None:
+                    merged = {
+                        "active_account": self._last_active_account,
+                        "accounts": list(self._account_pool.export().keys()),
+                        "accounts_count": len(self._account_pool.export()),
+                        "gemini_rem": shared.get("gemini_rem"),
+                        "claude_rem": shared.get("claude_rem"),
+                        "gemini_reset": shared.get("gemini_reset"),
+                        "claude_reset": shared.get("claude_reset"),
+                        "gemini_weekly_reset": shared.get("gemini_weekly_reset"),
+                        "claude_weekly_reset": shared.get("claude_weekly_reset"),
+                        "tos_status": shared.get("tos_status", "ok"),
+                        "tos_healthy": shared.get("tos_healthy", True),
+                        "quota_exhausted": shared.get("quota_exhausted", False),
+                        "backoff_state": "active" if shared.get("tos_healthy", True) else "paused",
+                        "last_probe": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(shared.get("last_checked") or time.time()))),
+                        "shared_cache_hit": True,
+                        **self._account_pool.summary(),
+                    }
+                    self._cache.set_success("quota", merged)
+                    return merged
         try:
             data = await self.client.async_get_quota()
             data["last_probe"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            if data.get("active_account"):
+                self._last_active_account = str(data["active_account"])
+            quotas = dict(data.get("account_quotas") or {})
+            if data.get("active_account") and data["active_account"] not in quotas:
+                quotas[str(data["active_account"])] = {
+                    "email": data["active_account"],
+                    "gemini_rem": data.get("gemini_rem"),
+                    "claude_rem": data.get("claude_rem"),
+                    "gemini_reset": data.get("gemini_reset"),
+                    "claude_reset": data.get("claude_reset"),
+                    "gemini_weekly_reset": data.get("gemini_weekly_reset"),
+                    "claude_weekly_reset": data.get("claude_weekly_reset"),
+                    "tos_healthy": data.get("tos_healthy", True),
+                    "tos_status": data.get("tos_status", "ok"),
+                    "quota_exhausted": data.get("quota_exhausted", False),
+                    "eligible": data.get("tos_healthy", True),
+                }
+            if quotas:
+                self._account_pool.merge_accounts(quotas)
+                if self._save_pool_cb:
+                    await self._save_pool_cb()
+            data.update(self._account_pool.summary())
+            await self._maybe_auto_switch(data)
             self._emit_transition_events(data)
             self._cache.set_success("quota", data)
             await self._async_save_cache()

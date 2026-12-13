@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "agy_headless"
-PLATFORMS = ["sensor", "binary_sensor", "button", "update"]
+PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update"]
 
 AGY_CLI_MANIFEST_URL = (
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
@@ -28,6 +28,7 @@ CONF_NEGATIVE_CACHE_SECONDS = "negative_cache_seconds"
 CONF_JITTER_SECONDS = "jitter_seconds"
 CONF_ENABLE_QUOTA_PROBE = "enable_quota_probe"
 CONF_FALLBACK_PROVIDER = "fallback_provider"
+CONF_AUTO_SWITCH = "auto_switch"
 
 # Conservative ToS-safe defaults (seconds)
 DEFAULT_HEALTH_SCAN_INTERVAL = 600  # 10 min (local health only, 0 Google API calls)
@@ -42,6 +43,8 @@ MAX_JITTER_SECONDS = 300
 
 CACHE_STORAGE_KEY = "agy_headless_cache"
 CACHE_STORAGE_VERSION = 1
+POOL_STORAGE_KEY = "agy_headless_account_pool"
+POOL_STORAGE_VERSION = 1
 
 TOS_SIGNAL_REASONS = frozenset(
     {

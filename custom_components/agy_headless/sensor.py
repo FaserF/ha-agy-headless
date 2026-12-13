@@ -124,6 +124,24 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         value_fn=lambda d: d.get("agents_running", 0),
     ),
     AgySensorDescription(
+        key="healthy_accounts",
+        translation_key="healthy_accounts",
+        name="Healthy Accounts",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:account-multiple-check",
+        source="quota",
+        value_fn=lambda d: d.get("healthy_accounts", 0),
+    ),
+    AgySensorDescription(
+        key="next_account_ready",
+        translation_key="next_account_ready",
+        name="Next Account Ready",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:account-clock",
+        source="quota",
+        value_fn=lambda d: _to_dt(d.get("next_account_ready")),
+    ),
+    AgySensorDescription(
         key="tos_status",
         translation_key="tos_status",
         name="ToS Status",
@@ -198,11 +216,19 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Expose configured accounts list on the active_account sensor."""
-        if self.entity_description.key != "active_account":
-            return None
+        """Expose multi-account pool metadata on relevant sensors."""
         data = self.coordinator.data or {}
-        return {
-            "accounts": data.get("accounts") or [],
-            "accounts_count": data.get("accounts_count", 0),
-        }
+        if self.entity_description.key == "active_account":
+            return {
+                "accounts": data.get("accounts") or [],
+                "accounts_count": data.get("accounts_count", 0),
+                "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
+            }
+        if self.entity_description.key == "healthy_accounts":
+            return {
+                "total_accounts": data.get("total_accounts", 0),
+                "accounts_summary": data.get("accounts_summary") or {},
+            }
+        if self.entity_description.key == "next_account_ready":
+            return {"next_available_account": data.get("next_available_account")}
+        return None

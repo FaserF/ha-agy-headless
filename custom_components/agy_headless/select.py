@@ -1,0 +1,58 @@
+"""Select platform for picking an Antigravity account per node."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from homeassistant.components.select import SelectEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN
+from .coordinator import AgyQuotaCoordinator
+
+if TYPE_CHECKING:
+    from . import AgyHeadlessRuntimeData
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+    """Set up account selector from config entry."""
+    runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([AgyAccountSelectEntity(runtime, entry.entry_id)])
+
+
+class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntity):
+    """Select entity to switch a node to a specific configured account."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Account"
+    _attr_icon = "mdi:account-cog"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        super().__init__(runtime.quota_coordinator)
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_account_select"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def options(self) -> list[str]:
+        """Return configured non-banned accounts."""
+        data = self.coordinator.data or {}
+        accounts = data.get("accounts")
+        if isinstance(accounts, list) and accounts:
+            return [str(a) for a in accounts if a]
+        active = data.get("active_account")
+        return [str(active)] if active else []
+
+    @property
+    def current_option(self) -> str | None:
+        """Return currently active account."""
+        val = (self.coordinator.data or {}).get("active_account")
+        return str(val) if val else None
+
+    async def async_select_option(self, option: str) -> None:
+        """Switch node to the selected account."""
+        await self._runtime.client.async_switch_account(option)
+        await self._runtime.quota_coordinator.async_force_refresh()
