@@ -2,7 +2,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
-Universal Home Assistant integration (`agy_headless`) for monitoring and controlling **Antigravity Headless** instances — supporting the `FaserF/hassio-addons` **Home Assistant Add-on**, the **Standalone Docker** image (`ghcr.io/faserf/antigravity-headless:latest`), and any remote headless HTTP/JSON endpoint (e.g. Oracle VM, Dell Precision Worker, Jarvis Hub).
+Universal Home Assistant integration (`agy_headless`) for monitoring and controlling **Antigravity Headless** instances — supporting the `FaserF/hassio-addons` **Home Assistant Add-on**, the **Standalone Docker** image (`ghcr.io/faserf/antigravity-headless:latest`), and optional custom HTTP/JSON endpoints.
 
 ## Features
 
