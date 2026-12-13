@@ -76,6 +76,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         save_pool_cb: Callable[[], Awaitable[None]] | None = None,
         auto_switch: bool | None = None,
         node_name: str = "",
+        allow_free_accounts: bool = False,
     ) -> None:
         self.quota_interval = max(MIN_QUOTA_SCAN_INTERVAL, int(scan_interval))
         self.refresh_cooldown = max(MIN_REFRESH_COOLDOWN, int(refresh_cooldown))
@@ -85,6 +86,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self._entry_id = entry_id
         self._node_name = node_name or entry_id
+        self._allow_free_accounts = allow_free_accounts
         self._last_manual_refresh: float = 0.0
         self._store: Store[dict[str, Any]] = Store(hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}")
         self._cache = QuotaCache()
@@ -165,7 +167,10 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not (data.get("quota_exhausted") or not data.get("tos_healthy", True)):
             return
         cur = str(data.get("active_account") or "").strip()
-        candidate = self._account_pool.best_switch_candidate(exclude_emails={cur} if cur else set())
+        candidate = self._account_pool.best_switch_candidate(
+            exclude_emails={cur} if cur else set(),
+            paid_only=not self._allow_free_accounts,
+        )
         if not candidate:
             return
         try:

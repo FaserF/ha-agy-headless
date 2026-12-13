@@ -15,9 +15,11 @@ from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from .client import AgyHeadlessClient
 from .const import (
     CONF_ADDON_SLUG,
+    CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
+    CONF_FREE_TIER_SCAN_INTERVAL,
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_INSTANCE_TYPE,
     CONF_JITTER_SECONDS,
@@ -28,6 +30,7 @@ from .const import (
     DEFAULT_ADDON_NAME,
     DEFAULT_ADDON_SLUG,
     DEFAULT_FALLBACK_PROVIDER,
+    DEFAULT_FREE_TIER_SCAN_INTERVAL,
     DEFAULT_HEALTH_SCAN_INTERVAL,
     DEFAULT_JITTER_SECONDS,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
@@ -37,6 +40,7 @@ from .const import (
     INSTANCE_TYPE_ADDON,
     INSTANCE_TYPE_REMOTE,
     MAX_JITTER_SECONDS,
+    MIN_FREE_TIER_SCAN_INTERVAL,
     MIN_HEALTH_SCAN_INTERVAL,
     MIN_QUOTA_SCAN_INTERVAL,
     MIN_REFRESH_COOLDOWN,
@@ -62,6 +66,11 @@ def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
     out[CONF_JITTER_SECONDS] = min(
         MAX_JITTER_SECONDS, max(0, int(out.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS)))
     )
+    out[CONF_FREE_TIER_SCAN_INTERVAL] = max(
+        MIN_FREE_TIER_SCAN_INTERVAL,
+        int(out.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL)),
+    )
+    out[CONF_ALLOW_FREE_ACCOUNTS] = bool(out.get(CONF_ALLOW_FREE_ACCOUNTS, False))
     return out
 
 
@@ -90,6 +99,13 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             vol.Optional(
                 CONF_FALLBACK_PROVIDER, default=defaults.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER)
             ): str,
+            vol.Optional(
+                CONF_ALLOW_FREE_ACCOUNTS, default=defaults.get(CONF_ALLOW_FREE_ACCOUNTS, False)
+            ): bool,
+            vol.Optional(
+                CONF_FREE_TIER_SCAN_INTERVAL,
+                default=defaults.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL),
+            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_FREE_TIER_SCAN_INTERVAL, max=2592000)),
         }
     )
 
@@ -154,6 +170,10 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Coerce(int), vol.Range(min=0, max=MAX_JITTER_SECONDS)
                 ),
                 vol.Optional(CONF_FALLBACK_PROVIDER, default=DEFAULT_FALLBACK_PROVIDER): str,
+                vol.Optional(CONF_ALLOW_FREE_ACCOUNTS, default=False): bool,
+                vol.Optional(CONF_FREE_TIER_SCAN_INTERVAL, default=DEFAULT_FREE_TIER_SCAN_INTERVAL): vol.All(
+                    vol.Coerce(int), vol.Range(min=MIN_FREE_TIER_SCAN_INTERVAL, max=2592000)
+                ),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)  # type: ignore[arg-type]

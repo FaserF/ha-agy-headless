@@ -18,6 +18,7 @@ from .cache import AccountPoolCache
 from .client import AgyHeadlessClient
 from .const import (
     CONF_ADDON_SLUG,
+    CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
     CONF_AUTO_SWITCH,
     CONF_ENABLE_QUOTA_PROBE,
@@ -112,6 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         account_pool=pool,
         save_pool_cb=_save_pool,
         auto_switch=cfg.get(CONF_AUTO_SWITCH),
+        allow_free_accounts=bool(cfg.get(CONF_ALLOW_FREE_ACCOUNTS, False)),
     )
     await quota_coord.async_load_cache()
     await health_coord.async_config_entry_first_refresh()

@@ -29,6 +29,8 @@ CONF_JITTER_SECONDS = "jitter_seconds"
 CONF_ENABLE_QUOTA_PROBE = "enable_quota_probe"
 CONF_FALLBACK_PROVIDER = "fallback_provider"
 CONF_AUTO_SWITCH = "auto_switch"
+CONF_ALLOW_FREE_ACCOUNTS = "allow_free_accounts"
+CONF_FREE_TIER_SCAN_INTERVAL = "free_tier_scan_interval"
 
 # Conservative ToS-safe defaults (seconds)
 DEFAULT_HEALTH_SCAN_INTERVAL = 600  # 10 min (local health only, 0 Google API calls)
@@ -40,6 +42,8 @@ MIN_REFRESH_COOLDOWN = 300  # 5 min floor
 DEFAULT_NEGATIVE_CACHE_SECONDS = 1800  # 30 min backoff on 429/errors
 DEFAULT_JITTER_SECONDS = 30
 MAX_JITTER_SECONDS = 300
+DEFAULT_FREE_TIER_SCAN_INTERVAL = 604800  # 7 days
+MIN_FREE_TIER_SCAN_INTERVAL = 86400  # 1 day
 
 CACHE_STORAGE_KEY = "agy_headless_cache"
 CACHE_STORAGE_VERSION = 1
