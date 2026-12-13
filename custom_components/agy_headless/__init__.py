@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 
@@ -48,6 +50,13 @@ class AgyHeadlessRuntimeData:
     device_info: DeviceInfo
 
 
+def _build_visit_url(active_account: str | None) -> str:
+    """Build Antigravity remote web URL pre-selecting the active Google account."""
+    if active_account and str(active_account).strip():
+        return f"https://antigravity.google/?authuser={quote(str(active_account).strip(), safe='')}"
+    return "https://antigravity.google/"
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Antigravity Headless from a config entry."""
     cfg = {**entry.data, **entry.options}
@@ -78,12 +87,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await health_coord.async_config_entry_first_refresh()
     await quota_coord.async_config_entry_first_refresh()
 
+    visit_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
     device_info = DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         name=cfg.get(CONF_NAME, entry.title),
         manufacturer="FaserF / Antigravity Headless",
         model=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
+        configuration_url=visit_url,
     )
+
+    def _sync_visit_url() -> None:
+        new_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
+        dev_reg = dr.async_get(hass)
+        dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+        if dev and dev.configuration_url != new_url:
+            dev_reg.async_update_device(dev.id, configuration_url=new_url)
+
+    entry.async_on_unload(quota_coord.async_add_listener(_sync_visit_url))
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = AgyHeadlessRuntimeData(
         client=client,
         health_coordinator=health_coord,

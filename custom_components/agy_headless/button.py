@@ -8,8 +8,10 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
+from .coordinator import AgyQuotaCoordinator
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -22,6 +24,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         [
             AgyRefreshButton(runtime, entry.entry_id),
             AgyRestartButton(runtime, entry.entry_id),
+            AgySwitchAccountButton(runtime, entry.entry_id),
         ]
     )
 
@@ -59,3 +62,30 @@ class AgyRestartButton(ButtonEntity):
     async def async_press(self) -> None:
         """Restart the instance via Supervisor or remote endpoint."""
         await self._runtime.client.async_restart()
+
+
+class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntity):
+    """Button to switch active Antigravity account when multiple accounts are configured."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Switch Account"
+    _attr_icon = "mdi:account-switch"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        super().__init__(runtime.quota_coordinator)
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_switch_account"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def available(self) -> bool:
+        """Enable switch button only when more than one account is available."""
+        data = self.coordinator.data or {}
+        accounts = data.get("accounts")
+        count = len(accounts) if isinstance(accounts, list) else int(data.get("accounts_count") or 0)
+        return count > 1
+
+    async def async_press(self) -> None:
+        """Switch active account and refresh quota status."""
+        await self._runtime.client.async_switch_account()
+        await self._runtime.quota_coordinator.async_refresh()

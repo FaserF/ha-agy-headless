@@ -162,6 +162,8 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle Supervisor add-on autodiscovery for antigravity-headless."""
         cfg = discovery_info.config if isinstance(discovery_info.config, dict) else {}
         slug = str(cfg.get("slug") or getattr(discovery_info, "slug", DEFAULT_ADDON_SLUG))
+        host = str(cfg.get("host") or "").strip()
+        status_url = str(cfg.get("status_url") or (f"http://{host}:8091/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
@@ -171,6 +173,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_NAME: DEFAULT_ADDON_NAME,
                     CONF_INSTANCE_TYPE: INSTANCE_TYPE_ADDON,
                     CONF_ADDON_SLUG: slug,
+                    CONF_STATUS_URL: status_url,
                 }
             ),
         )
@@ -178,6 +181,8 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_discovery(self, discovery_info: dict[str, Any]) -> ConfigFlowResult:
         """Handle generic Supervisor discovery payload."""
         slug = str(discovery_info.get("slug") or DEFAULT_ADDON_SLUG)
+        host = str(discovery_info.get("host") or "").strip()
+        status_url = str(discovery_info.get("status_url") or (f"http://{host}:8091/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
@@ -187,6 +192,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_NAME: DEFAULT_ADDON_NAME,
                     CONF_INSTANCE_TYPE: INSTANCE_TYPE_ADDON,
                     CONF_ADDON_SLUG: slug,
+                    CONF_STATUS_URL: status_url,
                 }
             ),
         )

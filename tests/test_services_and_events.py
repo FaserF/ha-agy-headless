@@ -56,3 +56,21 @@ def test_client_normalize_quota_payload() -> None:
     assert norm["quota_exhausted"] is True
     assert norm["backoff_state"] == "paused"
     assert norm["fallback_provider"] == "omniroute"
+
+
+def test_client_normalize_timestamps_and_accounts() -> None:
+    client_mod = _load_client()
+    norm = client_mod._normalize_quota_payload(
+        {
+            "active_account": "a@example.com",
+            "accounts": ["a@example.com", "b@example.com"],
+            "gemini_reset": 1797149310.0,
+            "gemini_weekly_reset": 1797600000000,
+            "tos_status": "ok",
+        },
+        fallback_provider="omniroute",
+    )
+    assert norm["gemini_reset"] == "2026-12-13T08:08:30+00:00"
+    assert norm["gemini_weekly_reset"].startswith("2026-12-18")
+    assert norm["accounts_count"] == 2
+    assert norm["tos_healthy"] is True

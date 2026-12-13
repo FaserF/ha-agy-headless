@@ -52,7 +52,7 @@ BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
         key="tos_healthy",
         translation_key="tos_healthy",
         name="ToS Healthy",
-        device_class=BinarySensorDeviceClass.SAFETY,
+        icon="mdi:shield-check",
         source="quota",
         value_fn=lambda d: bool(d.get("tos_healthy", True)),
     ),

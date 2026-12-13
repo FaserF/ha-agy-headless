@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
@@ -26,6 +32,21 @@ class AgySensorDescription(SensorEntityDescription):
 
     source: str
     value_fn: Callable[[dict[str, Any]], Any]
+
+
+def _to_dt(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)) and value > 0:
+        ts = float(value)
+        return datetime.fromtimestamp(ts / 1000.0 if ts > 1e12 else ts, tz=timezone.utc)
+    if isinstance(value, str) and value.strip():
+        try:
+            dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
 
 
 SENSORS: tuple[AgySensorDescription, ...] = (
@@ -60,18 +81,47 @@ SENSORS: tuple[AgySensorDescription, ...] = (
     AgySensorDescription(
         key="gemini_reset",
         translation_key="gemini_reset",
-        name="Gemini Reset",
+        name="Gemini Reset (5h)",
+        device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: d.get("gemini_reset"),
+        value_fn=lambda d: _to_dt(d.get("gemini_reset")),
     ),
     AgySensorDescription(
         key="claude_reset",
         translation_key="claude_reset",
-        name="Claude Reset",
+        name="Claude Reset (5h)",
+        device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: d.get("claude_reset"),
+        value_fn=lambda d: _to_dt(d.get("claude_reset")),
+    ),
+    AgySensorDescription(
+        key="gemini_weekly_reset",
+        translation_key="gemini_weekly_reset",
+        name="Gemini Weekly Reset",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:calendar-clock",
+        source="quota",
+        value_fn=lambda d: _to_dt(d.get("gemini_weekly_reset")),
+    ),
+    AgySensorDescription(
+        key="claude_weekly_reset",
+        translation_key="claude_weekly_reset",
+        name="Claude Weekly Reset",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:calendar-clock",
+        source="quota",
+        value_fn=lambda d: _to_dt(d.get("claude_weekly_reset")),
+    ),
+    AgySensorDescription(
+        key="agents_running",
+        translation_key="agents_running",
+        name="Active Agents",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:robot",
+        source="health",
+        value_fn=lambda d: d.get("agents_running", 0),
     ),
     AgySensorDescription(
         key="tos_status",
@@ -145,3 +195,14 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
     def native_value(self) -> Any:
         """Return sensor value from coordinator data."""
         return self.entity_description.value_fn(self.coordinator.data or {})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose configured accounts list on the active_account sensor."""
+        if self.entity_description.key != "active_account":
+            return None
+        data = self.coordinator.data or {}
+        return {
+            "accounts": data.get("accounts") or [],
+            "accounts_count": data.get("accounts_count", 0),
+        }
