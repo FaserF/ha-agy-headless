@@ -135,3 +135,33 @@ class AgyHeadlessClient:
                         raise CannotConnectError(f"Restart failed ({resp.status})")
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError("Restart request failed") from err
+
+    async def async_get_latest_cli_version(self, manifest_url: str) -> dict[str, Any]:
+        """Fetch latest Antigravity CLI version from official manifest JSON."""
+        try:
+            async with asyncio.timeout(15):
+                async with self._session.get(manifest_url) as resp:
+                    if resp.status >= 400:
+                        return {}
+                    data = await resp.json()
+                    return data if isinstance(data, dict) else {}
+        except (aiohttp.ClientError, TimeoutError):
+            return {}
+
+    async def async_update_cli(self) -> None:
+        """Trigger Antigravity CLI update on remote endpoint or restart add-on."""
+        if self._instance_type == INSTANCE_TYPE_ADDON:
+            await self.async_restart()
+            return
+        if not self._status_url:
+            raise CannotConnectError("No update endpoint configured for remote instance")
+        url = f"{self._status_url}/update"
+        try:
+            async with asyncio.timeout(60):
+                async with self._session.post(url, headers=self._headers()) as resp:
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(f"Update unauthorized ({resp.status})")
+                    if resp.status >= 400:
+                        raise CannotConnectError(f"Update failed ({resp.status})")
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CannotConnectError("Update request failed") from err

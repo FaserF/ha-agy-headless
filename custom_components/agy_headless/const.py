@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 DOMAIN = "agy_headless"
-PLATFORMS = ["sensor", "binary_sensor", "button"]
+PLATFORMS = ["sensor", "binary_sensor", "button", "update"]
+
+AGY_CLI_MANIFEST_URL = (
+    "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
+)
+AGY_CLI_RELEASE_URL = "https://antigravity.google/docs/changelog"
 
 INSTANCE_TYPE_ADDON = "addon"
 INSTANCE_TYPE_REMOTE = "remote"
