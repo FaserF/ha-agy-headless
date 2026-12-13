@@ -31,28 +31,36 @@ Universal Home Assistant integration (`agy_headless`) for monitoring and control
 
 All server/container events (`agy_headless_tos_alert`, `agy_headless_quota_exhausted`, `agy_headless_account_switched`, `agy_headless_account_reactivated`, `agy_headless_handoff_triggered`) fire on the HA event bus.
 
-### 1. ToS / Verification Alert -> Telegram
+<details>
+<summary>1. ToS / Verification Alert -> Telegram</summary>
 
 ```yaml
 alias: "Antigravity: ToS & Verification Alert"
+mode: queued
 trigger:
   - platform: event
     event_type: agy_headless_tos_alert
 action:
   - service: telegram_bot.send_message
     data:
+      chat_id: !secret telegram_chat_id
       title: "⚠️ Antigravity ToS / Verification Alert"
       message: >
         Node: {{ trigger.event.data.node | default(trigger.event.data.entry_id) }}
-        Account: {{ trigger.event.data.email | default(trigger.event.data.active_account) }}
-        Reason: {{ trigger.event.data.reason | default('tos_violation') }}
+        Account: {{ trigger.event.data.email | default(trigger.event.data.active_account, true) | default("unknown") }}
+        Subscription: {{ trigger.event.data.subscription | default("unknown") }}
+        Reason: {{ trigger.event.data.reason | default("tos_violation") }}
         {% if trigger.event.data.validation_url %}Verify: {{ trigger.event.data.validation_url }}{% endif %}
 ```
 
-### 2. Quota Exhausted & Emergency Paseo Handoff -> Telegram
+</details>
+
+<details>
+<summary>2. Quota Exhausted & Next Ready / Paseo Handoff -> Telegram</summary>
 
 ```yaml
-alias: "Antigravity: Quota Exhausted & Paseo Handoff"
+alias: "Antigravity: Quota Exhausted & Next Ready / Paseo Handoff"
+mode: queued
 trigger:
   - platform: event
     event_type:
@@ -61,18 +69,25 @@ trigger:
 action:
   - service: telegram_bot.send_message
     data:
-      title: "🔄 Antigravity Fallback / Handoff"
+      chat_id: !secret telegram_chat_id
+      title: "🔄 Antigravity Quota / Handoff"
       message: >
         Event: {{ trigger.event.event_type }}
         Node: {{ trigger.event.data.node | default(trigger.event.data.entry_id) }}
-        Target Paseo: {{ trigger.event.data.target_node | default('omniroute') }}
-        Repo/Branch: {{ trigger.event.data.repo | default('n/a') }} ({{ trigger.event.data.branch | default('main') }})
+        Account: {{ trigger.event.data.active_account | default("unknown") }}
+        Healthy Pool: {{ trigger.event.data.healthy_accounts | default("?") }}/{{ trigger.event.data.total_accounts | default("?") }}
+        Next Ready: {{ trigger.event.data.next_available_account | default("none") }} @ {{ trigger.event.data.next_account_ready | default("unknown") }}
+        Target Paseo: {{ trigger.event.data.target_node | default("omniroute") }}
 ```
 
-### 3. Account Switched / Reactivated -> Telegram
+</details>
+
+<details>
+<summary>3. Account Switched / Reactivated -> Telegram</summary>
 
 ```yaml
-alias: "Antigravity: Account Switched or Reactivated"
+alias: "Antigravity: Account Switched / Reactivated"
+mode: queued
 trigger:
   - platform: event
     event_type:
@@ -81,9 +96,13 @@ trigger:
 action:
   - service: telegram_bot.send_message
     data:
+      chat_id: !secret telegram_chat_id
+      title: "✅ Antigravity Account Update"
       message: >
-        ✅ {{ trigger.event.event_type }}
-        Node: {{ trigger.event.data.node | default('pool') }}
-        Account: {{ trigger.event.data.to_email | default(trigger.event.data.email) }}
-        Reason: {{ trigger.event.data.reason | default('ok') }}
+        Event: {{ trigger.event.event_type }}
+        Node: {{ trigger.event.data.node | default(trigger.event.data.entry_id) | default("pool") }}
+        From: {{ trigger.event.data.from_email | default("-") }} -> To: {{ trigger.event.data.to_email | default(trigger.event.data.email) }}
+        Reason: {{ trigger.event.data.reason | default("ok") }}
 ```
+
+</details>
