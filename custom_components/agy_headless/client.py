@@ -87,10 +87,27 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError(f"Connection failed for {url}") from err
 
+    async def _resolve_addon_slug(self) -> str:
+        """Resolve exact Supervisor add-on slug (e.g. local_antigravity-headless or <repo>_antigravity-headless)."""
+        try:
+            data = await self._get_json(f"{SUPERVISOR_URL}/addons")
+            for addon in data.get("addons", []):
+                slug = str(addon.get("slug", ""))
+                if slug == self._addon_slug or slug.endswith(f"_{self._addon_slug}") or "antigravity-headless" in slug:
+                    self._addon_slug = slug
+                    return slug
+        except CannotConnectError:
+            pass
+        return self._addon_slug
+
     async def async_get_health(self) -> dict[str, Any]:
         """Fetch local health without touching external Google APIs."""
         if self._instance_type == INSTANCE_TYPE_ADDON:
-            info = await self._get_json(f"{SUPERVISOR_URL}/addons/{self._addon_slug}/info")
+            try:
+                info = await self._get_json(f"{SUPERVISOR_URL}/addons/{self._addon_slug}/info")
+            except CannotConnectError:
+                resolved = await self._resolve_addon_slug()
+                info = await self._get_json(f"{SUPERVISOR_URL}/addons/{resolved}/info")
             return {
                 "running": info.get("state") == "started",
                 "reachable": True,
