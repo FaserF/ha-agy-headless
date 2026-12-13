@@ -120,8 +120,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await quota_coord.async_config_entry_first_refresh()
 
     visit_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
+    mac = (health_coord.data or {}).get("mac_address") or (quota_coord.data or {}).get("mac_address")
+    connections = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
     device_info = DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
+        connections=connections,
         name=cfg.get(CONF_NAME, entry.title),
         manufacturer="FaserF / Antigravity Headless",
         model=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),

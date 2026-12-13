@@ -195,6 +195,7 @@ class AgyHeadlessClient:
                 "remote_control_active": bool(local.get("remote_control_active", info.get("state") == "started")),
                 "reachable": info.get("state") == "started" or bool(local.get("reachable")),
                 "version": local.get("version") or info.get("version"),
+                "mac_address": local.get("mac_address"),
                 "state": local.get("state") or info.get("state"),
                 "runtime": local.get("runtime", "ha-addon"),
             }
@@ -207,6 +208,7 @@ class AgyHeadlessClient:
             "remote_control_active": bool(data.get("remote_control_active", False)),
             "reachable": bool(data.get("reachable", True)),
             "version": data.get("version"),
+            "mac_address": data.get("mac_address"),
             "state": data.get("state", "running" if data.get("running") else "idle"),
             "runtime": data.get("runtime", "remote-headless"),
         }
