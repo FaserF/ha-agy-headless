@@ -40,8 +40,9 @@ def test_account_pool_cache_dedup_and_tos_filter() -> None:
     pool.merge_accounts(
         {
             "banned@example.com": {"gemini_rem": 100.0, "tos_healthy": False, "eligible": False, "quota_exhausted": False},
-            "empty@example.com": {"gemini_rem": 0.0, "gemini_reset": "2026-12-13T20:00:00+00:00", "tos_healthy": True, "eligible": True, "quota_exhausted": True},
-            "healthy@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "empty@example.com": {"gemini_rem": 0.0, "gemini_reset": "2026-12-13T20:00:00+00:00", "tos_healthy": True, "eligible": True, "quota_exhausted": True, "subscription": "Google One AI Pro"},
+            "free@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False, "subscription": "free-tier"},
+            "healthy@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False, "subscription": "Google One AI Pro"},
         },
         now=1000.0,
     )
@@ -50,5 +51,5 @@ def test_account_pool_cache_dedup_and_tos_filter() -> None:
     assert pool.best_switch_candidate(exclude_emails={"empty@example.com"}) == "healthy@example.com"
     assert pool.next_ready_account() == ("2026-12-13T20:00:00+00:00", "empty@example.com")
     summary = pool.summary()
-    assert summary["healthy_accounts"] == 1
-    assert summary["total_accounts"] == 3
+    assert summary["healthy_accounts"] == 2
+    assert summary["total_accounts"] == 4

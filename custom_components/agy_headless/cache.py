@@ -89,8 +89,9 @@ class AccountPoolCache:
         self,
         exclude_emails: set[str] | None = None,
         assigned_emails: set[str] | None = None,
+        paid_only: bool = True,
     ) -> str | None:
-        """Select highest-quota healthy account, rejecting ToS-banned and exhausted accounts."""
+        """Select highest-quota healthy account, rejecting ToS-banned, exhausted, and (by default) free accounts."""
         excluded = {e.lower() for e in (exclude_emails or set()) if e}
         assigned = {e.lower() for e in (assigned_emails or set()) if e}
         candidates: list[tuple[int, float, str]] = []
@@ -101,6 +102,10 @@ class AccountPoolCache:
                 continue
             if bool(info.get("quota_exhausted", False)):
                 continue
+            if paid_only:
+                sub = str(info.get("subscription") or "").strip().lower()
+                if not sub or "free" in sub:
+                    continue
             g_rem = info.get("gemini_rem")
             rem = float(g_rem) if isinstance(g_rem, (int, float)) else 0.0
             if rem <= 5.0 and g_rem is not None:
