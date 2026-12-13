@@ -103,6 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         entry_id=entry.entry_id,
         client=client,
+        node_name=cfg.get(CONF_NAME, entry.title),
         scan_interval=cfg.get(CONF_QUOTA_SCAN_INTERVAL, DEFAULT_QUOTA_SCAN_INTERVAL),
         refresh_cooldown=cfg.get(CONF_REFRESH_COOLDOWN, DEFAULT_REFRESH_COOLDOWN),
         negative_cache_seconds=cfg.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS),

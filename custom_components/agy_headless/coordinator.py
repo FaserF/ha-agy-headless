@@ -8,6 +8,7 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -74,6 +75,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         account_pool: AccountPoolCache | None = None,
         save_pool_cb: Callable[[], Awaitable[None]] | None = None,
         auto_switch: bool | None = None,
+        node_name: str = "",
     ) -> None:
         self.quota_interval = max(MIN_QUOTA_SCAN_INTERVAL, int(scan_interval))
         self.refresh_cooldown = max(MIN_REFRESH_COOLDOWN, int(refresh_cooldown))
@@ -82,6 +84,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.enabled = enabled
         self.client = client
         self._entry_id = entry_id
+        self._node_name = node_name or entry_id
         self._last_manual_refresh: float = 0.0
         self._store: Store[dict[str, Any]] = Store(hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}")
         self._cache = QuotaCache()
@@ -143,10 +146,15 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Fire HA bus events on ToS or quota state transitions for Telegram automations."""
         tos_ok = bool(data.get("tos_healthy", True))
         exhausted = bool(data.get("quota_exhausted", False))
+        base_payload = {
+            "entry_id": self._entry_id,
+            "node_name": self._node_name,
+            **data,
+        }
         if self._last_tos_healthy is not False and not tos_ok:
-            self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", {"entry_id": self._entry_id, **data})
+            self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", base_payload)
         if self._last_exhausted is not True and exhausted:
-            self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", {"entry_id": self._entry_id, **data})
+            self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", base_payload)
         self._last_tos_healthy = tos_ok
         self._last_exhausted = exhausted
 
@@ -166,11 +174,31 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
             return
         reason = "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+        target_info = self._account_pool.export().get(candidate) or {}
+        chooser_url = (
+            "https://accounts.google.com/AccountChooser?continue="
+            + quote("https://antigravity.google.com", safe="")
+            + "&Email="
+            + quote(candidate, safe="")
+        )
         data["active_account"] = candidate
         self._last_active_account = candidate
         self.hass.bus.async_fire(
             f"{DOMAIN}_account_switched",
-            {"entry_id": self._entry_id, "from_email": cur, "to_email": candidate, "reason": reason},
+            {
+                "entry_id": self._entry_id,
+                "node_name": self._node_name,
+                "from_email": cur,
+                "to_email": candidate,
+                "reason": reason,
+                "subscription": target_info.get("subscription") or data.get("subscription"),
+                "gemini_rem": target_info.get("gemini_rem"),
+                "claude_rem": target_info.get("claude_rem"),
+                "gemini_reset": target_info.get("gemini_reset"),
+                "healthy_accounts": data.get("healthy_accounts"),
+                "total_accounts": data.get("total_accounts"),
+                "remote_control_url": chooser_url,
+            },
         )
         self._cache = QuotaCache()
 
