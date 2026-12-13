@@ -15,7 +15,7 @@ Universal Home Assistant integration (`agy_headless`) for monitoring and control
   - Manual Refresh button/service: **15 min** enforced cooldown.
   - Persistent disk cache + negative caching on HTTP 429 / errors + random jitter.
 - **Multi-Account Auto-Switch & Control**:
-  - `Auto Switch` (`switch.<node>_auto_switch`, enabled by default when `> 1` account is configured) automatically rotates off exhausted or ToS-banned accounts onto the highest-quota healthy backup.
+  - `Auto Switch` (`switch.<node>_auto_switch`, enabled by default when `> 1` account is configured) automatically rotates off exhausted or ToS-banned accounts onto the highest-quota healthy paid/Pro backup (configurable `allow_free_accounts` option, default `false`, plus `free_tier_scan_interval`, default `7d`).
   - `Account` selector (`select.<node>_account`) and `Switch Account` button (`button.<node>_switch_account`) for manual switching.
   - Built-in **Visit** button (`configuration_url`) per device opening Google `AccountChooser` directly for the active account.
   - `Antigravity CLI` update entity (`update.<node>_antigravity_cli`) with official changelog link and one-click CLI update.
