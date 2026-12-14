@@ -155,6 +155,11 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._bypass_next_cache = True
         await self.async_refresh()
 
+    def update_cached_active_account(self, account: str, payload: dict[str, Any]) -> None:
+        """Update in-memory quota cache after an explicit account switch."""
+        self._last_active_account = account
+        self._cache.set_success("quota", payload)
+
     async def async_notify_local_exhaustion(self, health_data: dict[str, Any] | None) -> None:
         """Immediately propagate local log-detected quota exhaustion without external API calls."""
         if not self.enabled or not isinstance(health_data, dict):
