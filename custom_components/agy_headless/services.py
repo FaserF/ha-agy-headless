@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
@@ -20,6 +20,7 @@ SERVICE_REFRESH_QUOTA = "refresh_quota"
 SERVICE_RESTART_INSTANCE = "restart_instance"
 SERVICE_HANDOFF_TO_PASEO = "handoff_to_paseo"
 SERVICE_RESUME_TASK = "resume_task"
+SERVICE_LIST_SERVERS = "list_servers"
 
 EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
@@ -115,6 +116,33 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 }
             ),
         ),
+    )
+    async def _handle_list_servers(call: ServiceCall) -> dict[str, Any]:
+        servers: list[dict[str, Any]] = []
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            cfg = {**entry.data, **entry.options}
+            base_url = str(cfg.get("base_url") or cfg.get("url") or "").strip().rstrip("/")
+            if not base_url:
+                host = str(cfg.get("host") or "").strip()
+                port = int(cfg.get("port") or 8091)
+                if host:
+                    base_url = f"http://{host}:{port}"
+            coord = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            is_online = bool(getattr(coord, "last_update_success", True)) if coord else True
+            servers.append({
+                "id": entry.entry_id,
+                "name": entry.title or base_url or entry.entry_id,
+                "base_url": base_url,
+                "api_token": str(cfg.get("api_token") or ""),
+                "is_online": is_online,
+            })
+        return {"servers": servers}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_LIST_SERVERS,
+        _handle_list_servers,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
