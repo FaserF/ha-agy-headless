@@ -49,6 +49,18 @@ def _to_dt(value: Any) -> datetime | None:
     return None
 
 
+def _active_quota_field(data: dict[str, Any], key: str) -> Any:
+    """Resolve field from top-level data or active account entry in account_quotas."""
+    val = data.get(key)
+    if val is not None:
+        return val
+    active = data.get("active_account")
+    quotas = data.get("account_quotas")
+    if isinstance(active, str) and isinstance(quotas, dict) and isinstance(quotas.get(active), dict):
+        return quotas[active].get(key)
+    return None
+
+
 SENSORS: tuple[AgySensorDescription, ...] = (
     AgySensorDescription(
         key="active_account",
@@ -56,7 +68,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         name="Active Account",
         icon="mdi:account-check",
         source="quota",
-        value_fn=lambda d: d.get("active_account"),
+        value_fn=lambda d: d.get("active_account") or "Not signed in",
     ),
     AgySensorDescription(
         key="gemini_quota",
@@ -66,7 +78,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         source="quota",
-        value_fn=lambda d: d.get("gemini_rem"),
+        value_fn=lambda d: val if (val := _active_quota_field(d, "gemini_rem")) is not None else 0.0,
     ),
     AgySensorDescription(
         key="claude_quota",
@@ -76,7 +88,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         source="quota",
-        value_fn=lambda d: d.get("claude_rem") if d.get("claude_rem") is not None else 0.0,
+        value_fn=lambda d: val if (val := _active_quota_field(d, "claude_rem")) is not None else 0.0,
     ),
     AgySensorDescription(
         key="gemini_reset",
@@ -85,7 +97,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("gemini_reset")),
+        value_fn=lambda d: _to_dt(_active_quota_field(d, "gemini_reset")),
     ),
     AgySensorDescription(
         key="claude_reset",
@@ -94,7 +106,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("claude_reset")),
+        value_fn=lambda d: _to_dt(_active_quota_field(d, "claude_reset")),
     ),
     AgySensorDescription(
         key="agents_running",
@@ -103,7 +115,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:robot",
         source="health",
-        value_fn=lambda d: d.get("agents_running", 0),
+        value_fn=lambda d: int(d.get("agents_running") or 0),
     ),
     AgySensorDescription(
         key="healthy_accounts",
@@ -112,7 +124,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:account-multiple-check",
         source="quota",
-        value_fn=lambda d: d.get("healthy_accounts", 0),
+        value_fn=lambda d: int(d.get("healthy_accounts") or 0),
     ),
     AgySensorDescription(
         key="next_account_ready",
@@ -121,7 +133,14 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:account-clock",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("next_account_ready")),
+        value_fn=lambda d: (
+            _to_dt(d.get("next_account_ready"))
+            or (
+                _to_dt(d.get("last_probe")) or datetime.now(UTC)
+                if (int(d.get("healthy_accounts") or 0) > 0 or d.get("active_account"))
+                else None
+            )
+        ),
     ),
     AgySensorDescription(
         key="backoff_state",
@@ -129,7 +148,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         name="Backoff State",
         icon="mdi:pause-circle-outline",
         source="quota",
-        value_fn=lambda d: d.get("backoff_state"),
+        value_fn=lambda d: d.get("backoff_state") or "idle",
     ),
     AgySensorDescription(
         key="last_probe",
@@ -138,7 +157,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:history",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("last_probe")),
+        value_fn=lambda d: _to_dt(d.get("last_probe")) or (datetime.now(UTC) if d else None),
     ),
 )
 
@@ -151,7 +170,7 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:memory",
         source="quota",
-        value_fn=lambda d: d.get("context_usage_pct"),
+        value_fn=lambda d: d.get("context_usage_pct") if d.get("context_usage_pct") is not None else 0.0,
     ),
     AgySensorDescription(
         key="prompt_cache_hit",
@@ -161,7 +180,7 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:cached",
         source="quota",
-        value_fn=lambda d: d.get("prompt_cache_hit_pct"),
+        value_fn=lambda d: d.get("prompt_cache_hit_pct") if d.get("prompt_cache_hit_pct") is not None else 0.0,
     ),
     AgySensorDescription(
         key="efficiency_score",
@@ -170,7 +189,7 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:speedometer",
         source="quota",
-        value_fn=lambda d: d.get("efficiency_score"),
+        value_fn=lambda d: d.get("efficiency_score") if d.get("efficiency_score") is not None else 0.0,
     ),
     AgySensorDescription(
         key="burn_rate_eta",
@@ -178,7 +197,7 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         name="Quota Burn-Rate ETA",
         icon="mdi:timer-sand",
         source="quota",
-        value_fn=lambda d: d.get("burn_rate_eta"),
+        value_fn=lambda d: d.get("burn_rate_eta") or "Idle",
     ),
     AgySensorDescription(
         key="cost_today_usd",
@@ -188,7 +207,7 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.TOTAL,
         icon="mdi:currency-usd",
         source="quota",
-        value_fn=lambda d: d.get("cost_today_usd"),
+        value_fn=lambda d: d.get("cost_today_usd") if d.get("cost_today_usd") is not None else 0.0,
     ),
 )
 
@@ -240,9 +259,9 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         data = self.coordinator.data or {}
         if self.entity_description.key == "active_account":
             return {
-                "subscription": data.get("subscription"),
+                "subscription": _active_quota_field(data, "subscription") or "Unknown",
                 "accounts": data.get("accounts") or [],
-                "accounts_count": data.get("accounts_count", 0),
+                "accounts_count": int(data.get("accounts_count") or 0),
                 "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
             }
         if self.entity_description.key == "agents_running":
@@ -252,24 +271,29 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "remote_control_active": bool(data.get("remote_control_active", False)),
             }
         if self.entity_description.key == "claude_quota":
-            return {"included": data.get("claude_rem") is not None and float(data.get("claude_rem") or 0) > 0}
+            c_val = _active_quota_field(data, "claude_rem")
+            return {"included": c_val is not None and float(c_val or 0) > 0}
         if self.entity_description.key == "healthy_accounts":
             return {
-                "total_accounts": data.get("total_accounts", 0),
+                "total_accounts": int(data.get("total_accounts") or 0),
                 "accounts_summary": data.get("accounts_summary") or {},
             }
         if self.entity_description.key == "next_account_ready":
-            return {"next_available_account": data.get("next_available_account")}
+            return {
+                "next_available_account": (data.get("next_available_account") or data.get("active_account") or "None")
+            }
         if self.entity_description.key == "context_usage":
             return {
-                "tokens_used": data.get("context_tokens_used"),
-                "context_limit": data.get("context_limit"),
-                "active_conversations": data.get("active_conversations"),
+                "tokens_used": int(data.get("context_tokens_used") or 0),
+                "context_limit": int(data.get("context_limit") or 0),
+                "active_conversations": int(data.get("active_conversations") or 0),
             }
         if self.entity_description.key == "cost_today_usd":
             return {
-                "cost_30d_usd": data.get("cost_30d_usd"),
-                "cost_session_quota_pct": data.get("cost_session_quota_pct"),
-                "accounts_usage": data.get("accounts_usage"),
+                "cost_30d_usd": data.get("cost_30d_usd") if data.get("cost_30d_usd") is not None else 0.0,
+                "cost_session_quota_pct": (
+                    data.get("cost_session_quota_pct") if data.get("cost_session_quota_pct") is not None else 0.0
+                ),
+                "accounts_usage": data.get("accounts_usage") or {},
             }
         return None

@@ -276,18 +276,54 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._cache = QuotaCache()
 
+    def _preserve_snapshot_fields(self, data: dict[str, Any]) -> None:
+        """Backfill missing account/quota/subscription fields from pool or prior snapshot."""
+        prev = self.data if isinstance(self.data, dict) else {}
+        if not data.get("active_account"):
+            data["active_account"] = prev.get("active_account") or self._last_active_account
+        active = str(data.get("active_account") or "").strip()
+        pool_info = (self._account_pool.export().get(active) or {}) if active else {}
+        for key in (
+            "subscription",
+            "gemini_rem",
+            "claude_rem",
+            "gemini_reset",
+            "claude_reset",
+            "gemini_weekly_reset",
+            "claude_weekly_reset",
+        ):
+            if data.get(key) is None:
+                val = pool_info.get(key) if pool_info.get(key) is not None else prev.get(key)
+                if val is not None:
+                    data[key] = val
+        if not data.get("accounts") and prev.get("accounts"):
+            data["accounts"] = prev["accounts"]
+            data["accounts_count"] = prev.get("accounts_count") or len(data["accounts"])
+        if not data.get("last_probe"):
+            data["last_probe"] = prev.get("last_probe") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
     async def _async_update_data(self) -> dict[str, Any]:
         if not self.enabled:
-            return {"tos_status": "disabled", "tos_healthy": True, "backoff_state": "disabled"}
+            disabled_payload: dict[str, Any] = {
+                "tos_status": "disabled",
+                "tos_healthy": True,
+                "backoff_state": "disabled",
+                **self._account_pool.summary(),
+            }
+            self._preserve_snapshot_fields(disabled_payload)
+            return disabled_payload
         bypass = self._bypass_next_cache
         self._bypass_next_cache = False
         if not bypass:
             cached = self._cache.get_valid("quota", self.quota_interval)
             if cached is not None and cached.get("tos_status") == "rate_limited":
-                return {**cached, **self._account_pool.summary()}
+                out = {**cached, **self._account_pool.summary()}
+                self._preserve_snapshot_fields(out)
+                return out
         try:
             data = await self.client.async_get_quota()
-            data["last_probe"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            if not data.get("last_probe"):
+                data["last_probe"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             if data.get("active_account"):
                 self._last_active_account = str(data["active_account"])
             quotas = dict(data.get("account_quotas") or {})
@@ -314,31 +350,37 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "tos_status": data.get("tos_status", "ok"),
                     "quota_exhausted": data.get("quota_exhausted", False),
                     "eligible": data.get("tos_healthy", True),
+                    "subscription": data.get("subscription"),
                 }
             if quotas:
                 self._account_pool.merge_accounts(quotas)
                 if self._save_pool_cb:
                     await self._save_pool_cb()
             data.update(self._account_pool.summary())
+            self._preserve_snapshot_fields(data)
             await self._maybe_auto_switch(data)
             self._emit_transition_events(data)
             self._cache.set_success("quota", data)
             await self._async_save_cache()
             return data
         except RateLimitedError as err:
-            payload = {
+            payload: dict[str, Any] = {
                 "tos_status": "rate_limited",
                 "tos_healthy": False,
                 "quota_exhausted": True,
+                "gemini_rem": 0.0,
                 "backoff_state": "paused",
                 "reason": str(err),
+                "last_probe": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                **self._account_pool.summary(),
             }
+            self._preserve_snapshot_fields(payload)
             self._emit_transition_events(payload)
             self._cache.set_negative("quota", payload, self.negative_cache_seconds)
             await self._async_save_cache()
             return payload
         except AgyHeadlessError as err:
-            payload = {"tos_status": "error", "tos_healthy": True, "backoff_state": "backoff", "reason": str(err)}
-            self._cache.set_negative("quota", payload, min(self.negative_cache_seconds, 900))
+            err_payload = {"tos_status": "error", "tos_healthy": True, "backoff_state": "backoff", "reason": str(err)}
+            self._cache.set_negative("quota", err_payload, min(self.negative_cache_seconds, 900))
             await self._async_save_cache()
             raise UpdateFailed(str(err)) from err

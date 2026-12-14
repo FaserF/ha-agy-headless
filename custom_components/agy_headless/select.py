@@ -40,20 +40,23 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
     def options(self) -> list[str]:
         """Return configured non-banned accounts."""
         data = self.coordinator.data or {}
-        accounts = data.get("accounts")
-        if isinstance(accounts, list) and accounts:
-            return [str(a) for a in accounts if a]
+        raw_accounts = data.get("accounts")
+        opts = [str(a) for a in raw_accounts if a] if isinstance(raw_accounts, list) else []
         active = data.get("active_account")
-        return [str(active)] if active else []
+        if active and str(active) not in opts:
+            opts.insert(0, str(active))
+        return opts or ["Not signed in"]
 
     @property
     def current_option(self) -> str | None:
         """Return currently active account."""
         val = (self.coordinator.data or {}).get("active_account")
-        return str(val) if val else None
+        return str(val) if val else "Not signed in"
 
     async def async_select_option(self, option: str) -> None:
         """Switch node to the selected account."""
+        if option == "Not signed in":
+            return
         res = await self._runtime.client.async_switch_account(option)
         switched_to = str((res or {}).get("active_account") or option).strip() or option
         cur_data = dict(self.coordinator.data or {})

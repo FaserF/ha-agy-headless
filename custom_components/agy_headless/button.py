@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -78,25 +79,19 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
         self._attr_unique_id = f"{entry_id}_switch_account"
         self._attr_device_info = runtime.device_info
 
-    @property
-    def available(self) -> bool:
-        """Enable switch button only when more than one account is available."""
-        data = self.coordinator.data or {}
-        accounts = data.get("accounts")
-        count = len(accounts) if isinstance(accounts, list) else int(data.get("accounts_count") or 0)
-        return count > 1
-
     async def async_press(self) -> None:
         """Switch active account and refresh quota status."""
         data = self.coordinator.data or {}
+        accounts = [str(a) for a in (data.get("accounts") or []) if a]
+        if len(accounts) <= 1:
+            await self._runtime.quota_coordinator.async_force_refresh()
+            raise HomeAssistantError("At least two Google accounts are required to switch accounts.")
         cur = str(data.get("active_account") or "").strip()
         candidate = self._runtime.quota_coordinator._account_pool.best_switch_candidate(
             exclude_emails={cur} if cur else set()
         )
         if not candidate:
-            accounts = [str(a) for a in (data.get("accounts") or []) if a]
-            if len(accounts) > 1:
-                candidate = accounts[(accounts.index(cur) + 1) % len(accounts)] if cur in accounts else accounts[0]
+            candidate = accounts[(accounts.index(cur) + 1) % len(accounts)] if cur in accounts else accounts[0]
         await self._runtime.client.async_switch_account(candidate)
         await self._runtime.quota_coordinator.async_force_refresh()
 
