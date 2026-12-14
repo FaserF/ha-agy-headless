@@ -25,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             AgyRefreshButton(runtime, entry.entry_id),
             AgyRestartButton(runtime, entry.entry_id),
             AgySwitchAccountButton(runtime, entry.entry_id),
+            AgyResumeTaskButton(runtime, entry.entry_id),
         ]
     )
 
@@ -98,3 +99,22 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
                 candidate = accounts[(accounts.index(cur) + 1) % len(accounts)] if cur in accounts else accounts[0]
         await self._runtime.client.async_switch_account(candidate)
         await self._runtime.quota_coordinator.async_force_refresh()
+
+
+class AgyResumeTaskButton(ButtonEntity):
+    """Button to resume the most recent interrupted or unfinished Antigravity task."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Resume Interrupted Task"
+    _attr_icon = "mdi:play-speed"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_resume_task"
+        self._attr_device_info = runtime.device_info
+
+    async def async_press(self) -> None:
+        """Resume interrupted task on the target node."""
+        conv_id = (self._runtime.health_coordinator.data or {}).get("unfinished_task_id")
+        await self._runtime.client.async_resume_task(conversation_id=conv_id)
+        await self._runtime.health_coordinator.async_refresh()

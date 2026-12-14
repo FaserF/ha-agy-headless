@@ -48,6 +48,15 @@ BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
         source="quota",
         value_fn=lambda d: bool(d.get("quota_exhausted", False)),
     ),
+    AgyBinaryDescription(
+        key="unfinished_tasks",
+        translation_key="unfinished_tasks",
+        name="Unfinished Tasks",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        icon="mdi:progress-alert",
+        source="health",
+        value_fn=lambda d: int(d.get("unfinished_tasks_count") or 0) > 0,
+    ),
 )
 
 
@@ -88,3 +97,18 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
     def is_on(self) -> bool:
         """Return true if condition is active."""
         return self.entity_description.value_fn(self.coordinator.data or {})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose unfinished task metadata on unfinished_tasks binary sensor."""
+        if self.entity_description.key != "unfinished_tasks":
+            return None
+        data = self.coordinator.data or {}
+        return {
+            "count": int(data.get("unfinished_tasks_count") or 0),
+            "conversation_id": data.get("unfinished_task_id"),
+            "age_minutes": data.get("unfinished_task_age_minutes"),
+            "reason": data.get("unfinished_task_reason"),
+            "last_resumed_task_id": data.get("last_resumed_task_id"),
+            "last_resumed_at": data.get("last_resumed_at"),
+        }

@@ -112,6 +112,7 @@
 | `Quota Burn-Rate ETA` *(Plugin)* | — | Estimated time until quota depletion |
 | `Estimated Cost (Today)` *(Plugin)* | `USD` | API-equivalent daily cost (`cost_30d_usd`, `cost_session_quota_pct`, `accounts_usage`) |
 | `ToS Healthy` / `Quota Exhausted` | Binary | Instant ToS health & quota exhaustion problem state |
+| `Unfinished Tasks` | Binary | Interrupted/unfinished conversation detected locally (`count`, `conversation_id`, `age_minutes`, `reason`) |
 
 ### Controls & Update
 
@@ -120,6 +121,8 @@
 | `Account` | `select` | Switch active Google account manually |
 | `Switch Account` | `button` | Cycle/switch to next healthy Google account |
 | `Auto Switch` | `switch` | Toggle automatic failover on exhaustion/ToS alert |
+| `Auto Resume` | `switch` | Toggle 24/7 local watchdog & auto-resume on account switch |
+| `Resume Interrupted Task` | `button` | Manually resume the latest interrupted conversation |
 | `Refresh Status` | `button` | Cooldown-guarded health & quota refresh |
 | `Restart Instance` | `button` | Restart the HA App or remote `agy --remote-control` session |
 | `Antigravity CLI` | `update` | CLI version tracking, 24h-cached release notes & manual update |
@@ -129,6 +132,7 @@
 - `agy_headless.refresh_quota` (`entry_id`, `force`)
 - `agy_headless.restart_instance` (`entry_id`)
 - `agy_headless.handoff_to_paseo` (`entry_id`, `reason`, `target_node`)
+- `agy_headless.resume_task` (`entry_id`, `conversation_id`, `prompt`)
 
 ---
 
@@ -279,6 +283,99 @@ action:
               - service: button.press
                 target:
                   entity_id: button.antigravity_headless_switch_account
+```
+
+</details>
+
+<details>
+<summary>5. Unfinished Task Reminder → Telegram (with Resume & Switch Buttons)</summary>
+
+```yaml
+alias: "Antigravity: Unfinished Task Reminder"
+mode: queued
+trigger:
+  - platform: event
+    event_type: agy_headless_unfinished_task
+action:
+  - service: telegram_bot.send_message
+    data:
+      chat_id: !secret telegram_chat_id
+      title: "⏸️ Unfinished Antigravity Task Detected"
+      message: |
+        🖥️ Node: {{ trigger.event.data.node_name | default("node") }}
+        🆔 Task: {{ trigger.event.data.unfinished_task_id }}
+        ⏱️ Age: {{ trigger.event.data.unfinished_task_age_minutes | default("?") }} min
+        📝 Reason: {{ trigger.event.data.unfinished_task_reason | default("interrupted") }}
+      data:
+        inline_keyboard:
+          - "Resume Now:/agy_resume, Switch Account:/agy_switch"
+```
+
+</details>
+
+<details>
+<summary>6. Auto-Resume Confirmation → Telegram</summary>
+
+```yaml
+alias: "Antigravity: Task Auto-Resumed"
+mode: queued
+trigger:
+  - platform: event
+    event_type: agy_headless_task_resumed
+action:
+  - service: telegram_bot.send_message
+    data:
+      chat_id: !secret telegram_chat_id
+      title: "▶️ Antigravity Task Resumed"
+      message: |
+        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.entry_id) }}
+        🆔 Task: {{ trigger.event.data.last_resumed_task_id | default(trigger.event.data.conversation_id) }}
+```
+
+</details>
+
+<details>
+<summary>7. Stalled Task Escalation (> 30 min) → Telegram</summary>
+
+```yaml
+alias: "Antigravity: Stalled Task Escalation (> 30m)"
+mode: single
+trigger:
+  - platform: state
+    entity_id: binary_sensor.antigravity_home_assistant_app_unfinished_tasks
+    to: "on"
+    for:
+      minutes: 30
+action:
+  - service: telegram_bot.send_message
+    data:
+      chat_id: !secret telegram_chat_id
+      title: "🚨 Antigravity Task Still Unfinished (> 30m)"
+      message: |
+        🆔 Task: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'conversation_id') }}
+        📝 Reason: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'reason') }}
+```
+
+</details>
+
+<details>
+<summary>8. Daily Cost, Context & Unfinished Tasks Digest → Telegram</summary>
+
+```yaml
+alias: "Antigravity: Daily Digest"
+trigger:
+  - platform: time
+    at: "20:00:00"
+action:
+  - service: telegram_bot.send_message
+    data:
+      chat_id: !secret telegram_chat_id
+      title: "📈 Antigravity Daily Digest"
+      message: |
+        💰 Today Cost: ${{ states('sensor.antigravity_home_assistant_app_estimated_cost_today') }}
+        🧠 Context Usage: {{ states('sensor.antigravity_home_assistant_app_context_usage') }}%
+        ⚡ Efficiency Score: {{ states('sensor.antigravity_home_assistant_app_efficiency_score') }}
+        ⏸️ Unfinished Tasks: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'count') | default(0) }}
 ```
 
 </details>

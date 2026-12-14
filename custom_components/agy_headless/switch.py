@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_AUTO_SWITCH, DOMAIN
+from .const import CONF_AUTO_RESUME, CONF_AUTO_SWITCH, DOMAIN
 from .coordinator import AgyQuotaCoordinator
 
 if TYPE_CHECKING:
@@ -18,9 +18,9 @@ if TYPE_CHECKING:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    """Set up auto-switch entity from config entry."""
+    """Set up auto-switch & auto-resume entities from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([AgyAutoSwitchEntity(hass, entry, runtime)])
+    async_add_entities([AgyAutoSwitchEntity(hass, entry, runtime), AgyAutoResumeEntity(hass, entry, runtime)])
 
 
 class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
@@ -56,5 +56,46 @@ class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
         self._runtime.quota_coordinator.auto_switch_override = False
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_AUTO_SWITCH: False}
+        )
+        self.async_write_ha_state()
+
+
+class AgyAutoResumeEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
+    """Toggle automatic task resumption on account switch and 24/7 local watchdog."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Auto Resume"
+    _attr_icon = "mdi:play-circle-outline"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData) -> None:
+        super().__init__(runtime.quota_coordinator)
+        self._hass = hass
+        self._entry = entry
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry.entry_id}_auto_resume"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether auto-resume is enabled."""
+        if CONF_AUTO_RESUME in self._entry.options:
+            return bool(self._entry.options[CONF_AUTO_RESUME])
+        return self._runtime.quota_coordinator.auto_resume_enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable auto-resume."""
+        self._runtime.quota_coordinator.auto_resume_override = True
+        await self._runtime.client.async_set_auto_resume(True)
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_AUTO_RESUME: True}
+        )
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable auto-resume."""
+        self._runtime.quota_coordinator.auto_resume_override = False
+        await self._runtime.client.async_set_auto_resume(False)
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_AUTO_RESUME: False}
         )
         self.async_write_ha_state()

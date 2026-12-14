@@ -53,3 +53,46 @@ def test_account_pool_auto_switch_unknown_vs_free_subscription() -> None:
     )
     cand = pool.best_switch_candidate(exclude_emails={"active@example.com"}, paid_only=True)
     assert cand == "backup@example.com"
+
+
+def test_watchdog_fields_normalization() -> None:
+    import sys
+    import types
+
+    ha = types.ModuleType("homeassistant")
+    ha_exc = types.ModuleType("homeassistant.exceptions")
+
+    class HomeAssistantError(Exception):
+        pass
+
+    ha_exc.HomeAssistantError = HomeAssistantError
+    sys.modules.setdefault("homeassistant", ha)
+    sys.modules.setdefault("homeassistant.exceptions", ha_exc)
+    pkg = types.ModuleType("custom_components")
+    sub = types.ModuleType("custom_components.agy_headless")
+    sub.__path__ = [str(ROOT)]
+    sys.modules["custom_components"] = pkg
+    sys.modules["custom_components.agy_headless"] = sub
+    _load_mod("custom_components.agy_headless.const", "const.py")
+    _load_mod("custom_components.agy_headless.exceptions", "exceptions.py")
+    client_mod = _load_mod("custom_components.agy_headless.client", "client.py")
+
+    norm = client_mod._normalize_quota_payload(
+        {
+            "active_account": "a@example.com",
+            "unfinished_tasks_count": 2,
+            "unfinished_task_id": "conv-1234",
+            "unfinished_task_age_minutes": 5.5,
+            "unfinished_task_reason": "error_or_rate_limit",
+            "auto_resume_enabled": True,
+            "last_resumed_task_id": "conv-0001",
+            "last_resumed_at": "2026-12-14T00:15:00+00:00",
+        },
+        fallback_provider="omniroute",
+    )
+    assert norm["unfinished_tasks_count"] == 2
+    assert norm["unfinished_task_id"] == "conv-1234"
+    assert norm["unfinished_task_age_minutes"] == 5.5
+    assert norm["unfinished_task_reason"] == "error_or_rate_limit"
+    assert norm["auto_resume_enabled"] is True
+    assert norm["last_resumed_task_id"] == "conv-0001"

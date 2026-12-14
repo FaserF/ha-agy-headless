@@ -94,10 +94,13 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._account_pool = account_pool or AccountPoolCache()
         self._save_pool_cb = save_pool_cb
         self.auto_switch_override = auto_switch
+        self.auto_resume_override: bool | None = None
         self._last_active_account: str | None = None
         self._bypass_next_cache: bool = False
         self._last_tos_healthy: bool | None = None
         self._last_exhausted: bool | None = None
+        self._last_unfinished_id: str | None = None
+        self._last_resumed_at: str | None = None
         super().__init__(
             hass,
             _LOGGER,
@@ -126,6 +129,13 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return self.auto_switch_override
         data = self.data or {}
         return int(data.get("accounts_count") or 0) > 1
+
+    @property
+    def auto_resume_enabled(self) -> bool:
+        """Return whether auto-resume on account switch & watchdog is enabled."""
+        if self.auto_resume_override is not None:
+            return self.auto_resume_override
+        return bool((self.data or {}).get("auto_resume_enabled", True))
 
     async def async_manual_refresh(self, bypass_cache: bool = True) -> None:
         """Trigger manual refresh only if cooldown has elapsed."""
@@ -177,6 +187,15 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", base_payload)
         self._last_tos_healthy = tos_ok
         self._last_exhausted = exhausted
+        unfinished_cnt = int(data.get("unfinished_tasks_count") or 0)
+        unfinished_id = str(data.get("unfinished_task_id") or "").strip() or None
+        if unfinished_cnt > 0 and unfinished_id and unfinished_id != self._last_unfinished_id:
+            self.hass.bus.async_fire(f"{DOMAIN}_unfinished_task", base_payload)
+        self._last_unfinished_id = unfinished_id if unfinished_cnt > 0 else None
+        resumed_at = str(data.get("last_resumed_at") or "").strip() or None
+        if resumed_at and resumed_at != self._last_resumed_at:
+            self.hass.bus.async_fire(f"{DOMAIN}_task_resumed", base_payload)
+        self._last_resumed_at = resumed_at
         issue_id = f"reauth_{self._entry_id}"
         tos_status = str(data.get("tos_status") or "ok").lower()
         if tos_status in {"auth_expired", "missing_token", "unauthenticated", "verification_required"}:
@@ -215,7 +234,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not candidate:
             return
         try:
-            await self.client.async_switch_account(candidate)
+            await self.client.async_switch_account(candidate, auto_resume=self.auto_resume_enabled)
         except AgyHeadlessError as err:
             _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
             return

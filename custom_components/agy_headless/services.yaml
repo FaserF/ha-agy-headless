@@ -43,3 +43,23 @@ handoff_to_paseo:
       default: dell
       selector:
         text:
+
+resume_task:
+  name: Resume Interrupted Task
+  description: Resume the most recent interrupted or unfinished Antigravity conversation.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      description: Optional specific instance entry ID.
+      selector:
+        text:
+    conversation_id:
+      name: Conversation ID
+      description: Optional specific conversation UUID to resume (defaults to latest unfinished task).
+      selector:
+        text:
+    prompt:
+      name: Resume Prompt
+      description: Optional custom instruction sent when resuming the task.
+      selector:
+        text:

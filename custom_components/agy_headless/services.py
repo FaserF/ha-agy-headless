@@ -19,12 +19,15 @@ _LOGGER = logging.getLogger(__name__)
 SERVICE_REFRESH_QUOTA = "refresh_quota"
 SERVICE_RESTART_INSTANCE = "restart_instance"
 SERVICE_HANDOFF_TO_PASEO = "handoff_to_paseo"
+SERVICE_RESUME_TASK = "resume_task"
 
 EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
 EVENT_ACCOUNT_SWITCHED = f"{DOMAIN}_account_switched"
 EVENT_ACCOUNT_REACTIVATED = f"{DOMAIN}_account_reactivated"
 EVENT_HANDOFF_TRIGGERED = f"{DOMAIN}_handoff_triggered"
+EVENT_UNFINISHED_TASK = f"{DOMAIN}_unfinished_task"
+EVENT_TASK_RESUMED = f"{DOMAIN}_task_resumed"
 
 
 def _iter_runtimes(hass: HomeAssistant, entry_id: str | None) -> list[tuple[str, AgyHeadlessRuntimeData]]:
@@ -75,6 +78,15 @@ async def async_register_services(hass: HomeAssistant) -> None:
             hass.bus.async_fire(EVENT_HANDOFF_TRIGGERED, payload)
             _LOGGER.info("Fired %s for entry %s -> %s", EVENT_HANDOFF_TRIGGERED, eid, target_node)
 
+    async def _handle_resume(call: ServiceCall) -> None:
+        entry_id = call.data.get("entry_id")
+        conv_id = call.data.get("conversation_id")
+        prompt = call.data.get("prompt")
+        for eid, rt in _iter_runtimes(hass, entry_id):
+            res = await rt.client.async_resume_task(conversation_id=conv_id, prompt=prompt)
+            hass.bus.async_fire(EVENT_TASK_RESUMED, {"entry_id": eid, **res})
+            await rt.health_coordinator.async_refresh()
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_REFRESH_QUOTA,
@@ -100,6 +112,21 @@ async def async_register_services(hass: HomeAssistant) -> None:
                     vol.Optional("entry_id"): cv.string,
                     vol.Optional("reason", default="quota_exhausted"): cv.string,
                     vol.Optional("target_node", default="dell"): cv.string,
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RESUME_TASK,
+        _handle_resume,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("conversation_id"): cv.string,
+                    vol.Optional("prompt"): cv.string,
                 }
             ),
         ),

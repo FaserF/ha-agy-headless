@@ -132,6 +132,13 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         "cost_session_quota_pct": raw.get("cost_session_quota_pct"),
         "active_conversations": raw.get("active_conversations"),
         "accounts_usage": raw.get("accounts_usage"),
+        "unfinished_tasks_count": int(raw.get("unfinished_tasks_count") or 0),
+        "unfinished_task_id": raw.get("unfinished_task_id"),
+        "unfinished_task_age_minutes": raw.get("unfinished_task_age_minutes"),
+        "unfinished_task_reason": raw.get("unfinished_task_reason"),
+        "auto_resume_enabled": bool(raw.get("auto_resume_enabled", True)),
+        "last_resumed_task_id": raw.get("last_resumed_task_id"),
+        "last_resumed_at": raw.get("last_resumed_at"),
     }
 
 
@@ -220,6 +227,13 @@ class AgyHeadlessClient:
                 "quota_exhausted": bool(local.get("quota_exhausted", False)),
                 "tos_status": local.get("tos_status"),
                 "quota_exhausted_source": local.get("quota_exhausted_source"),
+                "unfinished_tasks_count": int(local.get("unfinished_tasks_count") or 0),
+                "unfinished_task_id": local.get("unfinished_task_id"),
+                "unfinished_task_age_minutes": local.get("unfinished_task_age_minutes"),
+                "unfinished_task_reason": local.get("unfinished_task_reason"),
+                "auto_resume_enabled": bool(local.get("auto_resume_enabled", True)),
+                "last_resumed_task_id": local.get("last_resumed_task_id"),
+                "last_resumed_at": local.get("last_resumed_at"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -238,6 +252,13 @@ class AgyHeadlessClient:
             "quota_exhausted": bool(data.get("quota_exhausted", False)),
             "tos_status": data.get("tos_status"),
             "quota_exhausted_source": data.get("quota_exhausted_source"),
+            "unfinished_tasks_count": int(data.get("unfinished_tasks_count") or 0),
+            "unfinished_task_id": data.get("unfinished_task_id"),
+            "unfinished_task_age_minutes": data.get("unfinished_task_age_minutes"),
+            "unfinished_task_reason": data.get("unfinished_task_reason"),
+            "auto_resume_enabled": bool(data.get("auto_resume_enabled", True)),
+            "last_resumed_task_id": data.get("last_resumed_task_id"),
+            "last_resumed_at": data.get("last_resumed_at"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:
@@ -303,10 +324,25 @@ class AgyHeadlessClient:
                 raise CannotConnectError(f"Add-on restart failed: {err}") from err
         await self._post_action("restart", timeout=20)
 
-    async def async_switch_account(self, account: str | None = None) -> dict[str, Any]:
+    async def async_switch_account(self, account: str | None = None, auto_resume: bool | None = None) -> dict[str, Any]:
         """Switch to next or specified configured account on the target node."""
-        payload = {"account": account} if account else {}
+        payload: dict[str, Any] = {"account": account} if account else {}
+        if auto_resume is not None:
+            payload["auto_resume"] = auto_resume
         return await self._post_action("switch", payload=payload, timeout=45)
+
+    async def async_resume_task(self, conversation_id: str | None = None, prompt: str | None = None) -> dict[str, Any]:
+        """Resume an interrupted or unfinished Antigravity conversation."""
+        payload: dict[str, Any] = {}
+        if conversation_id:
+            payload["conversation_id"] = conversation_id
+        if prompt:
+            payload["prompt"] = prompt
+        return await self._post_action("resume", payload=payload, timeout=45)
+
+    async def async_set_auto_resume(self, enabled: bool) -> dict[str, Any]:
+        """Enable or disable 24/7 auto-resume on the target node."""
+        return await self._post_action("config/auto-resume", payload={"enabled": enabled}, timeout=20)
 
     async def async_login_account(self, oauth_json: str) -> dict[str, Any]:
         """Register/sign in an account on the target node using OAuth JSON."""
