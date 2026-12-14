@@ -174,7 +174,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
         dev_reg = dr.async_get(hass)
         if hasattr(dev_reg, "async_get_device_by_identifier"):
-            dev = dev_reg.async_get_device_by_identifier(entry.entry_id, (DOMAIN, entry.entry_id))
+            dev = dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
         else:
             dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
         if dev and dev.configuration_url != new_url:
