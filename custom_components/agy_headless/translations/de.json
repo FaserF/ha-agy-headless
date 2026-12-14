@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Antigravity Headless konfigurieren",
-        "description": "Ueberwache das Home Assistant Antigravity Headless Add-on oder beliebige Remote-Headless-Instanzen.",
+        "description": "Ueberwache die Home Assistant Antigravity Headless App oder beliebige Remote-Headless-Instanzen.",
         "data": {
           "name": "Instanzname",
           "instance_type": "Instanztyp (addon oder remote)",
@@ -16,22 +16,41 @@
           "refresh_cooldown": "Manueller Refresh-Cooldown (Sekunden, min. 300)",
           "negative_cache_seconds": "Negativer Fehler-Backoff-Cache (Sekunden)",
           "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
-          "fallback_provider": "Fallback-Provider-Name"
+          "fallback_provider": "Fallback-Provider-Name",
+          "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
+          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Google-Konto erneut anmelden",
+        "description": "{terminal_hint}\n\nAlternativ kannst du ein gueltiges `antigravity-oauth-token` JSON einfuegen oder dein API-Token aktualisieren.",
+        "data": {
+          "api_token": "Bearer API-Token (optional)",
+          "oauth_json": "OAuth Token JSON (optional)"
         }
       }
     },
     "error": {
       "cannot_connect": "Verbindung zur Antigravity Headless Instanz fehlgeschlagen.",
-      "invalid_auth": "Ungueltiges Authentifizierungstoken."
+      "invalid_auth": "Ungueltiges Authentifizierungstoken.",
+      "invalid_oauth_json": "Ungueltiges OAuth-JSON. Stelle sicher, dass es gueltiges JSON mit 'id_token_email' ist."
     },
     "abort": {
-      "already_configured": "Diese Antigravity Headless Instanz ist bereits konfiguriert."
+      "already_configured": "Diese Antigravity Headless Instanz ist bereits konfiguriert.",
+      "reauth_successful": "Erneute Anmeldung war erfolgreich."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Antigravity Headless Optionen",
+        "menu_options": {
+          "settings": "Polling, Intervalle & Endpunkte",
+          "accounts": "Google-Konten verwalten (Anmelden / Abmelden)"
+        }
+      },
+      "settings": {
+        "title": "Polling- & Endpunkt-Einstellungen",
         "data": {
           "status_url": "Remote Status-URL",
           "api_token": "Bearer API-Token",
@@ -44,6 +63,40 @@
           "fallback_provider": "Fallback-Provider-Name",
           "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
           "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
+        }
+      },
+      "accounts": {
+        "title": "Google-Kontoverwaltung",
+        "description": "**Aktives Konto:** `{active_account}`\n\n{terminal_hint}\n\nUm ein Konto per JSON hinzuzufuegen oder abzumelden, nutze die Felder unten:",
+        "data": {
+          "login_oauth_json": "Anmelden per OAuth Token JSON (optional)",
+          "logout_account": "Google-Konto abmelden"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zur Antigravity Headless Instanz fehlgeschlagen.",
+      "invalid_auth": "Ungueltiges Authentifizierungstoken.",
+      "invalid_oauth_json": "Ungueltiges OAuth-JSON. Stelle sicher, dass es gueltiges JSON mit 'id_token_email' ist."
+    }
+  },
+  "issues": {
+    "reauth_required": {
+      "title": "Google-Anmeldung erforderlich ({node})",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{node} erneut anmelden",
+            "description": "{terminal_hint}",
+            "data": {
+              "oauth_json": "OAuth Token JSON (optional)"
+            }
+          }
+        },
+        "error": {
+          "cannot_connect": "Verbindung zur Antigravity Headless Instanz fehlgeschlagen.",
+          "invalid_auth": "Ungueltiges Authentifizierungstoken.",
+          "invalid_oauth_json": "Ungueltiges OAuth-JSON. Stelle sicher, dass es gueltiges JSON mit 'id_token_email' ist."
         }
       }
     }

@@ -1,20 +1,21 @@
-"""Async client for HA Supervisor add-on and universal remote headless instances."""
+"""Async client for HA Supervisor add-on (via hassio helper) and remote HTTP endpoints."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 from .const import INSTANCE_TYPE_ADDON, TOS_SIGNAL_REASONS
 from .exceptions import CannotConnectError, InvalidAuthError, RateLimitedError
 
 _LOGGER = logging.getLogger(__name__)
-SUPERVISOR_URL = "http://supervisor"
 
 
 def _parse_reset_iso(value: Any) -> str | None:
@@ -49,7 +50,7 @@ def _parse_reset_iso(value: Any) -> str | None:
 
 
 def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dict[str, Any]:
-    """Normalize quota/account/ToS fields from any backend payload."""
+    """Normalize quota, ToS, and AGY-Context-Plugin fields from any backend payload."""
     reason = str(raw.get("reason") or raw.get("reason_code") or "").lower()
     tos_status = str(raw.get("tos_status") or ("violation" if reason in TOS_SIGNAL_REASONS else "ok"))
     if "tos_healthy" in raw and isinstance(raw["tos_healthy"], bool):
@@ -67,7 +68,10 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         raw.get("backoff_state") or ("paused" if not tos_healthy else ("fallback" if exhausted else "active"))
     )
     active_account = raw.get("active_account") or raw.get("email")
-    accounts = raw.get("accounts") if isinstance(raw.get("accounts"), list) else ([active_account] if active_account else [])
+    raw_accounts = raw.get("accounts")
+    accounts: list[Any] = (
+        raw_accounts if isinstance(raw_accounts, list) else ([active_account] if active_account else [])
+    )
     accounts_count = int(raw.get("accounts_count") or len(accounts))
     raw_quotas = raw.get("account_quotas")
     account_quotas: dict[str, dict[str, Any]] = {}
@@ -112,14 +116,27 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         "tos_status": tos_status,
         "tos_healthy": tos_healthy,
         "quota_exhausted": exhausted,
+        "quota_exhausted_source": raw.get("quota_exhausted_source"),
         "backoff_state": backoff_state,
         "fallback_provider": fallback_provider if exhausted else None,
         "reason": reason or None,
+        "context_plugin_available": bool(raw.get("context_plugin_available", False)),
+        "context_usage_pct": raw.get("context_usage_pct"),
+        "context_tokens_used": raw.get("context_tokens_used"),
+        "context_limit": raw.get("context_limit"),
+        "prompt_cache_hit_pct": raw.get("prompt_cache_hit_pct"),
+        "efficiency_score": raw.get("efficiency_score"),
+        "burn_rate_eta": raw.get("burn_rate_eta"),
+        "cost_today_usd": raw.get("cost_today_usd"),
+        "cost_30d_usd": raw.get("cost_30d_usd"),
+        "cost_session_quota_pct": raw.get("cost_session_quota_pct"),
+        "active_conversations": raw.get("active_conversations"),
+        "accounts_usage": raw.get("accounts_usage"),
     }
 
 
 class AgyHeadlessClient:
-    """Async API client supporting HA Supervisor add-on and remote HTTP endpoints."""
+    """Async API client supporting HA Supervisor add-on (without SUPERVISOR_TOKEN) and remote endpoints."""
 
     def __init__(
         self,
@@ -129,8 +146,10 @@ class AgyHeadlessClient:
         status_url: str = "",
         api_token: str = "",
         fallback_provider: str = "omniroute",
+        hass: HomeAssistant | None = None,
     ) -> None:
         self._session = session
+        self._hass = hass
         self._instance_type = instance_type
         self._addon_slug = addon_slug
         self._status_url = status_url.rstrip("/")
@@ -139,10 +158,7 @@ class AgyHeadlessClient:
         self._fallback_provider = fallback_provider
 
     def _headers(self) -> dict[str, str]:
-        token = self._api_token or (
-            os.environ.get("SUPERVISOR_TOKEN", "") if self._instance_type == INSTANCE_TYPE_ADDON else ""
-        )
-        return {"Authorization": f"Bearer {token}"} if token else {}
+        return {"Authorization": f"Bearer {self._api_token}"} if self._api_token else {}
 
     async def _get_json(self, url: str) -> dict[str, Any]:
         try:
@@ -159,45 +175,51 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnectError(f"Connection failed for {url}") from err
 
-    async def _resolve_addon_slug(self) -> str:
-        """Resolve exact Supervisor add-on slug (e.g. local_antigravity-headless or <repo>_antigravity-headless)."""
+    async def _hassio_addon_info(self) -> dict[str, Any]:
+        """Query add-on metadata via official HA hassio component (never raw SUPERVISOR_TOKEN)."""
+        if self._hass is None:
+            return {}
         try:
-            data = await self._get_json(f"{SUPERVISOR_URL}/addons")
-            for addon in data.get("addons", []):
-                slug = str(addon.get("slug", ""))
-                if slug == self._addon_slug or slug.endswith(f"_{self._addon_slug}") or "antigravity-headless" in slug:
-                    self._addon_slug = slug
-                    return slug
-        except CannotConnectError:
-            pass
-        return self._addon_slug
+            from homeassistant.components.hassio import HassioAPIError, async_get_addon_info
+        except ImportError:
+            return {}
+        try:
+            info = await async_get_addon_info(self._hass, self._addon_slug)
+            return dict(info) if isinstance(info, dict) else {}
+        except HassioAPIError as err:
+            _LOGGER.debug("hassio.async_get_addon_info(%s) failed: %s", self._addon_slug, err)
+            return {}
 
     async def async_get_health(self) -> dict[str, Any]:
-        """Fetch local health without touching external Google APIs."""
+        """Fetch local health without touching external Google APIs or deprecated SUPERVISOR_TOKEN."""
         if self._instance_type == INSTANCE_TYPE_ADDON:
-            try:
-                info = await self._get_json(f"{SUPERVISOR_URL}/addons/{self._addon_slug}/info")
-            except CannotConnectError:
-                resolved = await self._resolve_addon_slug()
-                info = await self._get_json(f"{SUPERVISOR_URL}/addons/{resolved}/info")
+            info = await self._hassio_addon_info()
             hostname = str(info.get("hostname") or self._addon_slug.replace("_", "-")).strip()
-            self._addon_status_url = f"http://{hostname}:8091/status"
-            local: dict[str, Any] = {}
+            if not self._addon_status_url and hostname:
+                self._addon_status_url = f"http://{hostname}:8091/status"
             target_url = self._status_url or self._addon_status_url
+            local: dict[str, Any] = {}
             if target_url:
                 try:
                     local = await self._get_json(target_url.replace("/status", "/health"))
-                except CannotConnectError:
+                except CannotConnectError as err:
+                    if not info:
+                        raise CannotConnectError("Add-on status endpoint unreachable") from err
                     local = {}
             return {
                 "running": bool(local.get("running", False)),
                 "agents_running": int(local.get("agents_running") or 0),
                 "remote_control_active": bool(local.get("remote_control_active", info.get("state") == "started")),
-                "reachable": info.get("state") == "started" or bool(local.get("reachable")),
+                "reachable": bool(local.get("reachable")) or info.get("state") == "started",
+                "authenticated": bool(local.get("authenticated", True)),
                 "version": local.get("version") or info.get("version"),
                 "mac_address": local.get("mac_address"),
-                "state": local.get("state") or info.get("state"),
+                "terminal_port": local.get("terminal_port", 7681),
+                "state": local.get("state") or info.get("state") or "idle",
                 "runtime": local.get("runtime", "ha-addon"),
+                "quota_exhausted": bool(local.get("quota_exhausted", False)),
+                "tos_status": local.get("tos_status"),
+                "quota_exhausted_source": local.get("quota_exhausted_source"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -207,10 +229,15 @@ class AgyHeadlessClient:
             "agents_running": int(data.get("agents_running") or 0),
             "remote_control_active": bool(data.get("remote_control_active", False)),
             "reachable": bool(data.get("reachable", True)),
+            "authenticated": bool(data.get("authenticated", True)),
             "version": data.get("version"),
             "mac_address": data.get("mac_address"),
+            "terminal_port": data.get("terminal_port", 7681),
             "state": data.get("state", "running" if data.get("running") else "idle"),
-            "runtime": data.get("runtime", "remote-headless"),
+            "runtime": data.get("runtime", "standalone-docker"),
+            "quota_exhausted": bool(data.get("quota_exhausted", False)),
+            "tos_status": data.get("tos_status"),
+            "quota_exhausted_source": data.get("quota_exhausted_source"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:
@@ -238,67 +265,56 @@ class AgyHeadlessClient:
             return f"{base[:-7]}/{action}"
         return f"{base}/{action}"
 
-    async def async_restart(self) -> None:
-        """Restart the HA add-on via Supervisor API or remote instance via POST /restart."""
-        if self._instance_type == INSTANCE_TYPE_ADDON and not self._status_url:
-            url = f"{SUPERVISOR_URL}/addons/{self._addon_slug}/restart"
-        else:
-            url = self._action_url("restart")
+    async def _post_action(
+        self, action: str, payload: dict[str, Any] | None = None, timeout: int = 30
+    ) -> dict[str, Any]:
+        url = self._action_url(action)
         try:
-            async with asyncio.timeout(20):
-                async with self._session.post(url, headers=self._headers()) as resp:
+            async with asyncio.timeout(timeout):
+                async with self._session.post(url, headers=self._headers(), json=payload) as resp:
+                    try:
+                        data = await resp.json()
+                    except (aiohttp.ContentTypeError, ValueError):
+                        data = {}
+                    err_msg = ""
+                    if isinstance(data, dict):
+                        err_msg = str(data.get("detail") or data.get("error") or "")
                     if resp.status in (401, 403):
-                        raise InvalidAuthError(f"Restart unauthorized ({resp.status})")
+                        raise InvalidAuthError(err_msg or f"{action} unauthorized ({resp.status})")
+                    if resp.status == 400 and err_msg in {"missing_valid_oauth_json", "invalid_json"}:
+                        raise InvalidAuthError(err_msg)
                     if resp.status >= 400:
-                        raise CannotConnectError(f"Restart failed ({resp.status})")
+                        raise CannotConnectError(err_msg or f"{action} failed ({resp.status})")
+                    return data if isinstance(data, dict) else {"ok": True}
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError("Restart request failed") from err
+            raise CannotConnectError(f"{action} request failed") from err
+
+    async def async_restart(self) -> None:
+        """Restart the HA add-on via official hassio helper or remote instance via POST /restart."""
+        if self._instance_type == INSTANCE_TYPE_ADDON and self._hass is not None and not self._status_url:
+            try:
+                from homeassistant.components.hassio import HassioAPIError, async_restart_addon
+
+                await async_restart_addon(self._hass, self._addon_slug)
+                return
+            except ImportError:
+                pass
+            except HassioAPIError as err:
+                raise CannotConnectError(f"Add-on restart failed: {err}") from err
+        await self._post_action("restart", timeout=20)
 
     async def async_switch_account(self, account: str | None = None) -> dict[str, Any]:
         """Switch to next or specified configured account on the target node."""
-        url = self._action_url("switch")
         payload = {"account": account} if account else {}
-        try:
-            async with asyncio.timeout(45):
-                async with self._session.post(url, headers=self._headers(), json=payload) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"Switch unauthorized ({resp.status})")
-                    if resp.status >= 400:
-                        raise CannotConnectError(f"Switch failed ({resp.status})")
-                    data = await resp.json()
-                    return data if isinstance(data, dict) else {"ok": True}
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError("Switch request failed") from err
+        return await self._post_action("switch", payload=payload, timeout=45)
 
     async def async_login_account(self, oauth_json: str) -> dict[str, Any]:
         """Register/sign in an account on the target node using OAuth JSON."""
-        url = self._action_url("accounts/login")
-        try:
-            async with asyncio.timeout(30):
-                async with self._session.post(url, headers=self._headers(), json={"oauth_json": oauth_json}) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"Login unauthorized ({resp.status})")
-                    if resp.status >= 400:
-                        raise CannotConnectError(f"Login failed ({resp.status})")
-                    data = await resp.json()
-                    return data if isinstance(data, dict) else {"ok": True}
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError("Login request failed") from err
+        return await self._post_action("accounts/login", payload={"oauth_json": oauth_json}, timeout=30)
 
     async def async_logout_account(self, account: str) -> dict[str, Any]:
         """Log out / remove an account from the target node."""
-        url = self._action_url("accounts/logout")
-        try:
-            async with asyncio.timeout(30):
-                async with self._session.post(url, headers=self._headers(), json={"account": account}) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"Logout unauthorized ({resp.status})")
-                    if resp.status >= 400:
-                        raise CannotConnectError(f"Logout failed ({resp.status})")
-                    data = await resp.json()
-                    return data if isinstance(data, dict) else {"ok": True}
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError("Logout request failed") from err
+        return await self._post_action("accounts/logout", payload={"account": account}, timeout=30)
 
     async def async_get_latest_cli_version(self, manifest_url: str) -> dict[str, Any]:
         """Fetch latest Antigravity CLI version from official manifest JSON."""
@@ -312,28 +328,43 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError):
             return {}
 
-    async def async_get_github_release_notes(self, api_url: str) -> str | None:
-        """Fetch Markdown release notes body from GitHub Releases API."""
+    async def async_get_github_release_notes(
+        self, api_url: str, etag: str | None = None
+    ) -> tuple[str | None, str | None, str | None, float | None]:
+        """Fetch release notes & tag with ETag and rate-limit header handling.
+
+        Returns (body, tag_version, new_etag, rate_limit_reset_ts).
+        """
+        headers = {"Accept": "application/vnd.github+json"}
+        if etag:
+            headers["If-None-Match"] = etag
         try:
             async with asyncio.timeout(10):
-                async with self._session.get(api_url, headers={"Accept": "application/vnd.github+json"}) as resp:
+                async with self._session.get(api_url, headers=headers) as resp:
+                    if resp.status == 304:
+                        return None, None, etag, None
+                    remaining = resp.headers.get("X-RateLimit-Remaining")
+                    reset_hdr = resp.headers.get("X-RateLimit-Reset")
+                    retry_after = resp.headers.get("Retry-After")
+                    reset_ts: float | None = None
+                    if reset_hdr and reset_hdr.isdigit():
+                        reset_ts = float(reset_hdr)
+                    elif retry_after and retry_after.isdigit():
+                        reset_ts = datetime.now(tz=timezone.utc).timestamp() + float(retry_after)
+                    if resp.status in (403, 429) or remaining == "0":
+                        return None, None, etag, reset_ts or (datetime.now(tz=timezone.utc).timestamp() + 3600)
                     if resp.status >= 400:
-                        return None
+                        return None, None, etag, None
                     data = await resp.json()
+                    new_etag = resp.headers.get("ETag") or etag
                     body = data.get("body") if isinstance(data, dict) else None
-                    return str(body).strip() if isinstance(body, str) and body.strip() else None
+                    tag = data.get("tag_name") if isinstance(data, dict) else None
+                    clean_body = str(body).strip() if isinstance(body, str) and body.strip() else None
+                    clean_tag = str(tag).strip().lstrip("vV") if isinstance(tag, str) and tag.strip() else None
+                    return clean_body, clean_tag, new_etag, None
         except (aiohttp.ClientError, TimeoutError):
-            return None
+            return None, None, etag, None
 
     async def async_update_cli(self) -> None:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
-        url = self._action_url("update-cli")
-        try:
-            async with asyncio.timeout(90):
-                async with self._session.post(url, headers=self._headers()) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"Update unauthorized ({resp.status})")
-                    if resp.status >= 400:
-                        raise CannotConnectError(f"Update failed ({resp.status})")
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError("Update request failed") from err
+        await self._post_action("update-cli", timeout=90)

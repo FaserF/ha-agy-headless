@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configure Antigravity Headless",
-        "description": "Monitor the Home Assistant Antigravity Headless add-on or any remote headless instance.",
+        "description": "Monitor the Home Assistant Antigravity Headless App or any remote headless instance.",
         "data": {
           "name": "Instance Name",
           "instance_type": "Instance Type (addon or remote)",
@@ -16,22 +16,41 @@
           "refresh_cooldown": "Manual Refresh Cooldown (seconds, min 300)",
           "negative_cache_seconds": "Negative Error Backoff Cache (seconds)",
           "jitter_seconds": "Random Polling Jitter (seconds)",
-          "fallback_provider": "Fallback Provider Name"
+          "fallback_provider": "Fallback Provider Name",
+          "allow_free_accounts": "Allow Free-Tier Accounts for Auto-Switch",
+          "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Google Account",
+        "description": "{terminal_hint}\n\nAlternatively, paste a valid `antigravity-oauth-token` JSON or update your API token.",
+        "data": {
+          "api_token": "Bearer API Token (optional)",
+          "oauth_json": "OAuth Token JSON (optional)"
         }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
-      "invalid_auth": "Invalid authentication token."
+      "invalid_auth": "Invalid authentication token.",
+      "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'."
     },
     "abort": {
-      "already_configured": "This Antigravity Headless instance is already configured."
+      "already_configured": "This Antigravity Headless instance is already configured.",
+      "reauth_successful": "Re-authentication was successful."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Antigravity Headless Options",
+        "menu_options": {
+          "settings": "Polling, Intervals & Endpoints",
+          "accounts": "Manage Google Accounts (Sign In / Log Out)"
+        }
+      },
+      "settings": {
+        "title": "Polling & Endpoint Settings",
         "data": {
           "status_url": "Remote Status URL",
           "api_token": "Bearer API Token",
@@ -44,6 +63,40 @@
           "fallback_provider": "Fallback Provider Name",
           "allow_free_accounts": "Allow Free-Tier Accounts for Auto-Switch",
           "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)"
+        }
+      },
+      "accounts": {
+        "title": "Google Account Management",
+        "description": "**Active Account:** `{active_account}`\n\n{terminal_hint}\n\nTo add an account via JSON or log out an existing account, use the fields below:",
+        "data": {
+          "login_oauth_json": "Sign In via OAuth Token JSON (optional)",
+          "logout_account": "Log Out Google Account"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
+      "invalid_auth": "Invalid authentication token.",
+      "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'."
+    }
+  },
+  "issues": {
+    "reauth_required": {
+      "title": "Google Sign-In / Re-authentication Required ({node})",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Re-authenticate {node}",
+            "description": "{terminal_hint}",
+            "data": {
+              "oauth_json": "OAuth Token JSON (optional)"
+            }
+          }
+        },
+        "error": {
+          "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
+          "invalid_auth": "Invalid authentication token.",
+          "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'."
         }
       }
     }

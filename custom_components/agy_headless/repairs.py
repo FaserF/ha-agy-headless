@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant import data_entry_flow
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -20,7 +19,7 @@ class AgyReauthRepairFlow(RepairsFlow):
     def __init__(self, entry_id: str) -> None:
         self._entry_id = entry_id
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> data_entry_flow.FlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
         """Prompt for OAuth JSON or API token to restore authentication."""
         errors: dict[str, str] = {}
         runtime = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
@@ -33,13 +32,16 @@ class AgyReauthRepairFlow(RepairsFlow):
                 ir.async_delete_issue(self.hass, DOMAIN, f"reauth_{self._entry_id}")
                 return self.async_create_entry(data={})
             except InvalidAuthError:
-                errors["base"] = "invalid_auth"
+                errors["base"] = "invalid_oauth_json" if oauth_json else "invalid_auth"
             except CannotConnectError:
                 errors["base"] = "cannot_connect"
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({vol.Optional("oauth_json", default=""): str}),
+            description_placeholders={
+                "terminal_hint": "Open the Antigravity Web Terminal (Ingress or :7681) and run `agy`, or paste OAuth JSON below."
+            },
             errors=errors,
         )
 

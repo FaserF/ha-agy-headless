@@ -1,43 +1,135 @@
-# Antigravity Headless for Home Assistant
+# 🚀 Antigravity Headless for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+<img src="https://raw.githubusercontent.com/FaserF/ha-agy-headless/main/custom_components/agy_headless/brand/logo.png" width="100" alt="Antigravity Headless Logo">
 
-Universal Home Assistant integration (`agy_headless`) for monitoring and controlling **Antigravity Headless** instances — supporting the `FaserF/hassio-addons` **Home Assistant Add-on**, the **Standalone Docker** image (`ghcr.io/faserf/antigravity-headless:latest`), and optional custom HTTP/JSON endpoints.
+<!-- ha-marketplace:exclude-start -->
+[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/Home_Assistant-Marketplace-41BDF5.svg?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
+[![Downloads (Current release)](<https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&style=flat-square>)](https://github.com/FaserF/ha-agy-headless/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-agy-headless.svg)](https://github.com/FaserF/ha-agy-headless/releases)
+<!-- ha-marketplace:exclude-end -->
 
-## Features
+> Monitor, manage, and automate headless **Google Antigravity CLI (`agy`)** instances directly inside Home Assistant — supporting the **Home Assistant App (Add-on)**, **Standalone Docker**, and **Remote Nodes**.
+>
+> **Works seamlessly with the [Antigravity Headless Home Assistant App](https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless) OR the [Standalone Docker Image (`antigravity-headless`)](https://github.com/FaserF/hassio-addons/pkgs/container/antigravity-headless).**
 
-- **Add-on Autodiscovery (`hassio`)**: Automatically detects `antigravity-headless` on Home Assistant OS via Supervisor Discovery (`:8091/status`).
-- **Standalone Docker & Remote Support**: Monitor and control standalone Docker containers (`ghcr.io/faserf/antigravity-headless`) or remote nodes via HTTP/JSON.
-- **Shared Fleet-Wide Account Pool Cache**: All `agy_headless` entries in Home Assistant share one persistent `AccountPoolCache`. If one node already reported fresh quota/ToS data for an account within `quota_scan_interval`, other nodes reuse it with **0 extra API/CLI requests**.
-- **ToS-Safe Conservative Polling & Caching**:
-  - Local health check: **10 min** default (0 external Google API calls).
-  - Quota & ToS probe: **3 hours** default (**60 min** enforced minimum floor).
-  - Manual Refresh button/service: **15 min** enforced cooldown.
-  - Persistent disk cache + negative caching on HTTP 429 / errors + random jitter.
-- **Multi-Account Auto-Switch & Control**:
-  - `Auto Switch` (`switch.<node>_auto_switch`, enabled by default when `> 1` account is configured) automatically rotates off exhausted or ToS-banned accounts onto the highest-quota healthy paid/Pro backup (configurable `allow_free_accounts` option, default `false`, plus `free_tier_scan_interval`, default `7d`).
-  - `Account` selector (`select.<node>_account`) and `Switch Account` button (`button.<node>_switch_account`) for manual switching.
-  - Built-in **Visit** button (`configuration_url`) per device opening Google `AccountChooser` directly for the active account.
-  - `Antigravity CLI` update entity (`update.<node>_antigravity_cli`) with official changelog link and one-click CLI update.
+---
 
-## Setup
+| Component                | Version                                                                                                                                                                                                                                                                                                           | Status     |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |
+| **App (Stable)**         | [![App Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FFaserF%2Fhassio-addons%2Fmaster%2Fantigravity-headless%2Fconfig.yaml&query=%24.version&label=App&style=flat-square&color=blue)](https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless) | engine     |
+| **Integration (Stable)** | [![Integration Stable](https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square&label=Stable)](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                                                      | interface  |
+| **Integration (Beta)**   | [![Integration Beta](https://img.shields.io/github/v/release/FaserF/ha-agy-headless?include_prereleases&style=flat-square&label=Beta&color=orange)](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                          | testing    |
+| **Activity**             | [![Last Commit](https://img.shields.io/github/last-commit/FaserF/ha-agy-headless?style=flat-square&label=Last%20Update)](https://github.com/FaserF/ha-agy-headless/commits/main)                                                                                                                                |            |
 
-1. **HA Add-on**: Install `Antigravity Headless` from `FaserF/hassio-addons`. Supervisor autodiscovery configures the integration automatically.
-2. **Standalone Docker / Remote Node**:
-   - Run `ghcr.io/faserf/antigravity-headless:latest` (exposes `:8091` `/health`, `/status`, `/switch`, `/restart`, `/update-cli`) or `Jarvis Hub` (`/api/agy/status/<node>`).
-   - Add an entry in **Settings → Devices & Services → Add Integration → Antigravity Headless** with `instance_type: remote` and your `status_url` (plus optional Bearer `api_token`).
+---
 
-## Entities & Services
+## ❤️ Support This Project
 
-- **Sensors**: `Active Account` (attributes: `subscription`, `accounts`, `accounts_count`, `shared_cache_hit`), `Gemini Quota (%)`, `Claude Quota (%)`, `Gemini Reset (5h)`, `Claude Reset (5h)`, `Gemini Weekly Reset`, `Claude Weekly Reset`, `Healthy Accounts` (attribute: `accounts_summary`), `Next Account Ready` (attribute: `next_available_account`), `Active Agents`, `ToS Status`, `Backoff State`, `Last Probe`, `Version`.
-- **Binary Sensors**: `Running`, `Reachable`, `ToS Healthy`, `Quota Exhausted`.
-- **Controls**: `Auto Switch` (switch), `Account` (select), `Switch Account` (button), `Refresh Status` (button), `Restart Instance` (button), `Antigravity CLI` (update).
-- **Services**:
-  - `agy_headless.refresh_quota` (`entry_id`, `force`)
-  - `agy_headless.restart_instance` (`entry_id`)
-  - `agy_headless.handoff_to_paseo` (`entry_id`, `reason`, `target_node`)
+> I maintain this integration in my **free time alongside my regular job** — bug hunting, new features, and testing across Home Assistant OS and Docker nodes.
+>
+> **This project is and will always remain 100% free.** Every feature is available to everyone.
 
-## Home Assistant Telegram Automation Examples
+<div align="center">
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/FaserF)
+
+</div>
+
+---
+
+> [!CAUTION]
+> **Terms of Service & Rate-Limit Notice**
+>
+> This integration is designed with strict ToS-safe defaults: local-only health checks, 100% local SQLite/transcript telemetry via [`blx10/AGY-Context-Plugin`](https://github.com/blx10/AGY-Context-Plugin), 3-hour quota polling (60 min enforced floor), 24-hour GitHub API caching with ETag/rate-limit backoff, and instant local log-based quota exhaustion detection.
+>
+> Avoid aggressive manual polling or automated multi-account rotation that violates Google's **[Terms of Service](https://policies.google.com/terms)**. Use at your own risk.
+
+---
+
+<!-- ha-marketplace:exclude-start -->
+## 📥 Installation
+
+### Home Assistant Marketplace (fka HACS) (Recommended)
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=FaserF&repository=ha-agy-headless&category=integration)
+
+1. Click the button above or add `https://github.com/FaserF/ha-agy-headless` (Category: **Integration**) as a custom repository in HACS.
+2. Install **Antigravity Headless** and restart Home Assistant.
+3. For the Home Assistant App, Supervisor autodiscovery configures **Antigravity Home Assistant App** automatically.
+
+### Manual Installation
+
+1. Download `agy_headless.zip` from [GitHub Releases](https://github.com/FaserF/ha-agy-headless/releases).
+2. Extract into `config/custom_components/agy_headless/`.
+3. Restart Home Assistant.
+
+---
+<!-- ha-marketplace:exclude-end -->
+
+## 🌟 Features
+
+- **🔍 Zero-Config App Discovery**: Automatically discovers the **Antigravity Home Assistant App** via Supervisor without using deprecated `SUPERVISOR_TOKEN` calls.
+- **🐳 Standalone Docker & Remote Nodes**: Monitor and control Docker containers (`:8091` + `:7681` Web Terminal) or remote HTTP/JSON endpoints.
+- **📊 `blx10/AGY-Context-Plugin` Telemetry**: When installed in the container, exposes **Context Usage (%)**, **Prompt Cache Hit Rate (%)**, **Efficiency Score**, **Quota Burn-Rate ETA**, and **Estimated Cost (Today / 30d USD)** — 100% locally from SQLite and transcripts with zero extra LLM or API calls.
+- **⚡ Instant Local Quota Exhaustion Detection**: Detects `429` / `RESOURCE_EXHAUSTED` from local transcripts and `tmux` logs immediately without waiting for the 3-hour quota probe or spamming `agy` CLI/APIs.
+- **🔐 Hybrid Google Account Management**: Guided Web Terminal sign-in banner (`agy` wizard), OAuth JSON import, 1-click logout, account selector (`select`), and fleet-wide `AccountPoolCache` sharing.
+- **🔄 Transparent CLI Updates**: Tracks `Antigravity CLI` updates with official [Antigravity CLI Changelog](https://antigravity.google/docs/changelog/?tab=cli) links, 24h-cached GitHub release notes, and clear notice when managed by the Home Assistant App.
+
+---
+
+## 🔐 Google Sign-In & Account Management
+
+### Home Assistant App (Preferred)
+1. Open **Settings → Devices & Services → Antigravity Home Assistant App → Configure → Manage Google Accounts**.
+2. Open the **Antigravity** Web Terminal in your Home Assistant sidebar (Ingress). If no account is signed in yet, the terminal automatically shows a sign-in banner — press **Enter** to walk through `agy`'s interactive Google login.
+3. Alternatively, paste an existing `antigravity-oauth-token` JSON directly in the integration options or log out accounts with 1 click.
+
+### Standalone Docker
+1. Open the container Web Terminal on `:7681` (or run `docker exec -it antigravity-remote agy-attach`) to walk through `agy`'s interactive login.
+2. Add the node in Home Assistant via **Settings → Devices & Services → Add Integration → Antigravity Headless** (`instance_type: remote`, `status_url: http://<host>:8091/status`).
+
+---
+
+## 📊 Entities, Services & Events
+
+### Sensors & Binary Sensors
+
+| Entity | Unit / Class | Description |
+| :--- | :--- | :--- |
+| `Active Account` | — | Active Google email (`subscription`, `accounts`, `accounts_count`, `shared_cache_hit`) |
+| `Gemini Quota` / `Claude Quota` | `%` | Remaining 5h quota pool |
+| `Gemini Reset (5h)` / `Claude Reset (5h)` | Timestamp | Next 5h quota reset time |
+| `Healthy Accounts` | Count | Healthy accounts in shared pool (`accounts_summary`) |
+| `Next Account Ready` | Timestamp | Earliest reset among exhausted accounts |
+| `Active Agents` | Count | Running `agy` agent processes (`running`, `reachable`, `remote_control_active`) |
+| `Backoff State` / `Last Probe` | — / Timestamp | Current backoff state & last quota probe timestamp |
+| `Context Usage` *(Plugin)* | `%` | Active context window usage (`tokens_used`, `context_limit`, `active_conversations`) |
+| `Prompt Cache Hit Rate` *(Plugin)* | `%` | Session prompt cache efficiency |
+| `Efficiency Score` *(Plugin)* | `0–100` | Context efficiency score |
+| `Quota Burn-Rate ETA` *(Plugin)* | — | Estimated time until quota depletion |
+| `Estimated Cost (Today)` *(Plugin)* | `USD` | API-equivalent daily cost (`cost_30d_usd`, `cost_session_quota_pct`, `accounts_usage`) |
+| `ToS Healthy` / `Quota Exhausted` | Binary | Instant ToS health & quota exhaustion problem state |
+
+### Controls & Update
+
+| Entity | Type | Description |
+| :--- | :--- | :--- |
+| `Account` | `select` | Switch active Google account manually |
+| `Switch Account` | `button` | Cycle/switch to next healthy Google account |
+| `Auto Switch` | `switch` | Toggle automatic failover on exhaustion/ToS alert |
+| `Refresh Status` | `button` | Cooldown-guarded health & quota refresh |
+| `Restart Instance` | `button` | Restart the HA App or remote `agy --remote-control` session |
+| `Antigravity CLI` | `update` | CLI version tracking, 24h-cached release notes & manual update |
+
+### Services
+- `agy_headless.refresh_quota` (`entry_id`, `force`)
+- `agy_headless.restart_instance` (`entry_id`)
+- `agy_headless.handoff_to_paseo` (`entry_id`, `reason`, `target_node`)
+
+---
+
+## 🤖 Home Assistant Telegram Automation Examples
 
 All events (`agy_headless_tos_alert`, `agy_headless_quota_exhausted`, `agy_headless_account_switched`, `agy_headless_account_reactivated`, `agy_headless_handoff_triggered`) include `node_name`, `subscription`, `gemini_rem`, `gemini_reset`, `healthy_accounts`, `total_accounts`, `next_available_account`, `next_account_ready`, and `remote_control_url`.
 

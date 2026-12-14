@@ -87,9 +87,14 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
 
     async def async_press(self) -> None:
         """Switch active account and refresh quota status."""
-        cur = (self.coordinator.data or {}).get("active_account")
+        data = self.coordinator.data or {}
+        cur = str(data.get("active_account") or "").strip()
         candidate = self._runtime.quota_coordinator._account_pool.best_switch_candidate(
-            exclude_emails={str(cur)} if cur else set()
+            exclude_emails={cur} if cur else set()
         )
+        if not candidate:
+            accounts = [str(a) for a in (data.get("accounts") or []) if a]
+            if len(accounts) > 1:
+                candidate = accounts[(accounts.index(cur) + 1) % len(accounts)] if cur in accounts else accounts[0]
         await self._runtime.client.async_switch_account(candidate)
         await self._runtime.quota_coordinator.async_force_refresh()

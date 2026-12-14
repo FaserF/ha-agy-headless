@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
@@ -14,7 +14,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE
+from homeassistant.const import CURRENCY_DOLLAR, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -36,14 +36,14 @@ class AgySensorDescription(SensorEntityDescription):
 
 def _to_dt(value: Any) -> datetime | None:
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
     if isinstance(value, (int, float)) and value > 0:
         ts = float(value)
-        return datetime.fromtimestamp(ts / 1000.0 if ts > 1e12 else ts, tz=timezone.utc)
+        return datetime.fromtimestamp(ts / 1000.0 if ts > 1e12 else ts, tz=UTC)
     if isinstance(value, str) and value.strip():
         try:
             dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+            return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
         except ValueError:
             return None
     return None
@@ -142,10 +142,63 @@ SENSORS: tuple[AgySensorDescription, ...] = (
     ),
 )
 
+CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
+    AgySensorDescription(
+        key="context_usage",
+        translation_key="context_usage",
+        name="Context Usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:memory",
+        source="quota",
+        value_fn=lambda d: d.get("context_usage_pct"),
+    ),
+    AgySensorDescription(
+        key="prompt_cache_hit",
+        translation_key="prompt_cache_hit",
+        name="Prompt Cache Hit Rate",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:cached",
+        source="quota",
+        value_fn=lambda d: d.get("prompt_cache_hit_pct"),
+    ),
+    AgySensorDescription(
+        key="efficiency_score",
+        translation_key="efficiency_score",
+        name="Efficiency Score",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:speedometer",
+        source="quota",
+        value_fn=lambda d: d.get("efficiency_score"),
+    ),
+    AgySensorDescription(
+        key="burn_rate_eta",
+        translation_key="burn_rate_eta",
+        name="Quota Burn-Rate ETA",
+        icon="mdi:timer-sand",
+        source="quota",
+        value_fn=lambda d: d.get("burn_rate_eta"),
+    ),
+    AgySensorDescription(
+        key="cost_today_usd",
+        translation_key="cost_today_usd",
+        name="Estimated Cost (Today)",
+        native_unit_of_measurement=CURRENCY_DOLLAR,
+        state_class=SensorStateClass.TOTAL,
+        icon="mdi:currency-usd",
+        source="quota",
+        value_fn=lambda d: d.get("cost_today_usd"),
+    ),
+)
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     """Set up sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
+    descriptions = list(SENSORS)
+    if (runtime.quota_coordinator.data or {}).get("context_plugin_available"):
+        descriptions.extend(CONTEXT_SENSORS)
     entities = [
         AgyHeadlessSensor(
             runtime.quota_coordinator if desc.source == "quota" else runtime.health_coordinator,
@@ -153,7 +206,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             runtime.device_info,
             desc,
         )
-        for desc in SENSORS
+        for desc in descriptions
     ]
     async_add_entities(entities)
 
@@ -207,4 +260,16 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
             }
         if self.entity_description.key == "next_account_ready":
             return {"next_available_account": data.get("next_available_account")}
+        if self.entity_description.key == "context_usage":
+            return {
+                "tokens_used": data.get("context_tokens_used"),
+                "context_limit": data.get("context_limit"),
+                "active_conversations": data.get("active_conversations"),
+            }
+        if self.entity_description.key == "cost_today_usd":
+            return {
+                "cost_30d_usd": data.get("cost_30d_usd"),
+                "cost_session_quota_pct": data.get("cost_session_quota_pct"),
+                "accounts_usage": data.get("accounts_usage"),
+            }
         return None

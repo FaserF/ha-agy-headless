@@ -8,14 +8,14 @@ PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update"]
 AGY_CLI_MANIFEST_URL = (
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
 )
-AGY_CLI_RELEASE_URL = "https://github.com/google-antigravity/antigravity-cli/releases"
+AGY_CLI_RELEASE_URL = "https://antigravity.google/docs/changelog/?tab=cli"
 AGY_CLI_GITHUB_RELEASES_API = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest"
 
 INSTANCE_TYPE_ADDON = "addon"
 INSTANCE_TYPE_REMOTE = "remote"
 
 DEFAULT_ADDON_SLUG = "antigravity-headless"
-DEFAULT_ADDON_NAME = "Antigravity Headless"
+DEFAULT_ADDON_NAME = "Antigravity Home Assistant App"
 DEFAULT_FALLBACK_PROVIDER = "omniroute"
 
 CONF_INSTANCE_TYPE = "instance_type"
@@ -50,6 +50,9 @@ CACHE_STORAGE_KEY = "agy_headless_cache"
 CACHE_STORAGE_VERSION = 1
 POOL_STORAGE_KEY = "agy_headless_account_pool"
 POOL_STORAGE_VERSION = 1
+GITHUB_RELEASE_CACHE_SECONDS = 86400  # 24 hours max GitHub API query frequency
+GITHUB_STORAGE_KEY = "agy_headless_github_cache"
+GITHUB_STORAGE_VERSION = 1
 
 TOS_SIGNAL_REASONS = frozenset(
     {

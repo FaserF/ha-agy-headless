@@ -17,6 +17,8 @@ def test_manifest_and_hacs_valid() -> None:
     assert manifest["config_flow"] is True
     assert "hassio" in manifest["after_dependencies"]
     assert hacs["name"] == "Antigravity Headless"
+    assert hacs["zip_release"] is True
+    assert hacs["filename"] == "agy_headless.zip"
 
 
 def test_translations_parity() -> None:
@@ -27,4 +29,6 @@ def test_translations_parity() -> None:
 
     assert set(strings["config"]["step"]["user"]["data"]) == set(en["config"]["step"]["user"]["data"])
     assert set(strings["config"]["step"]["user"]["data"]) == set(de["config"]["step"]["user"]["data"])
-    assert set(strings["options"]["step"]["init"]["data"]) == set(de["options"]["step"]["init"]["data"])
+    assert set(strings["options"]["step"]["init"]["menu_options"]) == set(de["options"]["step"]["init"]["menu_options"])
+    assert set(strings["options"]["step"]["settings"]["data"]) == set(de["options"]["step"]["settings"]["data"])
+    assert set(strings["options"]["step"]["accounts"]["data"]) == set(de["options"]["step"]["accounts"]["data"])

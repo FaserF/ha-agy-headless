@@ -74,3 +74,29 @@ def test_client_normalize_timestamps_and_accounts() -> None:
     assert norm["gemini_weekly_reset"].startswith("2026-12-18")
     assert norm["accounts_count"] == 2
     assert norm["tos_healthy"] is True
+
+
+def test_client_no_supervisor_token_and_context_plugin_fields(monkeypatch) -> None:
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "should-never-be-sent")
+    client_mod = _load_client()
+    client = client_mod.AgyHeadlessClient(session=None, instance_type="addon")
+    assert "Authorization" not in client._headers()
+
+    norm = client_mod._normalize_quota_payload(
+        {
+            "active_account": "ctx@example.com",
+            "context_plugin_available": True,
+            "context_usage_pct": 42.5,
+            "prompt_cache_hit_pct": 88.2,
+            "efficiency_score": 94,
+            "burn_rate_eta": "~26m",
+            "cost_today_usd": 1.23,
+        },
+        fallback_provider="omniroute",
+    )
+    assert norm["context_plugin_available"] is True
+    assert norm["context_usage_pct"] == 42.5
+    assert norm["prompt_cache_hit_pct"] == 88.2
+    assert norm["efficiency_score"] == 94
+    assert norm["burn_rate_eta"] == "~26m"
+    assert norm["cost_today_usd"] == 1.23

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant import config_entries
@@ -46,6 +46,20 @@ from .const import (
     MIN_REFRESH_COOLDOWN,
 )
 from .exceptions import CannotConnectError, InvalidAuthError
+
+
+def _format_terminal_hint(cfg: dict[str, Any]) -> str:
+    """Return user-friendly Web Terminal / CLI login instructions for this instance."""
+    if cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON) == INSTANCE_TYPE_ADDON:
+        return (
+            "Open the **Antigravity** panel in the Home Assistant sidebar (Ingress Web Terminal). "
+            "If no Google account is signed in, press Enter in the terminal to start the `agy` login wizard."
+        )
+    status_url = str(cfg.get(CONF_STATUS_URL) or "").strip()
+    if ":8091" in status_url:
+        term_url = status_url.split("/status", 1)[0].replace(":8091", ":7681")
+        return f"Open Web Terminal at {term_url} or run `docker exec -it antigravity-remote agy`."
+    return "Open the container Web Terminal (`:7681`) or run `docker exec -it antigravity-remote agy`."
 
 
 def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
@@ -99,9 +113,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             vol.Optional(
                 CONF_FALLBACK_PROVIDER, default=defaults.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER)
             ): str,
-            vol.Optional(
-                CONF_ALLOW_FREE_ACCOUNTS, default=defaults.get(CONF_ALLOW_FREE_ACCOUNTS, False)
-            ): bool,
+            vol.Optional(CONF_ALLOW_FREE_ACCOUNTS, default=defaults.get(CONF_ALLOW_FREE_ACCOUNTS, False)): bool,
             vol.Optional(
                 CONF_FREE_TIER_SCAN_INTERVAL,
                 default=defaults.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL),
@@ -176,7 +188,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)  # type: ignore[arg-type]
+        return self.async_show_form(step_id="user", data_schema=cast(Any, schema), errors=errors)
 
     async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
         """Handle Supervisor add-on autodiscovery for antigravity-headless."""
@@ -222,13 +234,14 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Update API token or OAuth JSON during HA reauth flow."""
+        """Update API token or OAuth JSON during HA reauth flow with Web Terminal guidance."""
         errors: dict[str, str] = {}
         reauth_entry = self._get_reauth_entry()
+        cfg = {**reauth_entry.data, **reauth_entry.options}
+        terminal_hint = _format_terminal_hint(cfg)
         if user_input is not None:
             new_token = str(user_input.get(CONF_API_TOKEN) or "").strip()
             oauth_json = str(user_input.get("oauth_json") or "").strip()
-            cfg = {**reauth_entry.data, **reauth_entry.options}
             if new_token:
                 cfg[CONF_API_TOKEN] = new_token
             client = AgyHeadlessClient(
@@ -238,13 +251,14 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 status_url=cfg.get(CONF_STATUS_URL, ""),
                 api_token=cfg.get(CONF_API_TOKEN, ""),
                 fallback_provider=cfg.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+                hass=self.hass,
             )
             try:
                 if oauth_json:
                     await client.async_login_account(oauth_json)
                 await client.async_get_health()
             except InvalidAuthError:
-                errors["base"] = "invalid_auth"
+                errors["base"] = "invalid_oauth_json" if oauth_json else "invalid_auth"
             except CannotConnectError:
                 errors["base"] = "cannot_connect"
             else:
@@ -252,12 +266,16 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(CONF_API_TOKEN, default=""): str,
-                    vol.Optional("oauth_json", default=""): str,
-                }
+            data_schema=cast(
+                Any,
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_API_TOKEN, default=""): str,
+                        vol.Optional("oauth_json", default=""): str,
+                    }
+                ),
             ),
+            description_placeholders={"terminal_hint": terminal_hint},
             errors=errors,
         )
 
@@ -286,12 +304,14 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=_clamp_settings(user_input))
         defaults = {**self._entry.data, **self._entry.options}
-        return self.async_show_form(step_id="settings", data_schema=_options_schema(defaults))  # type: ignore[arg-type]
+        return self.async_show_form(step_id="settings", data_schema=cast(Any, _options_schema(defaults)))
 
     async def async_step_accounts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Sign in or log out Google accounts on this node."""
+        """Sign in or log out Google accounts on this node with Web Terminal guidance."""
         errors: dict[str, str] = {}
         runtime = self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id)
+        cfg = {**self._entry.data, **self._entry.options}
+        terminal_hint = _format_terminal_hint(cfg)
         if user_input is not None and runtime is not None:
             oauth_json = str(user_input.get("login_oauth_json") or "").strip()
             logout_acc = str(user_input.get("logout_account") or "").strip()
@@ -303,20 +323,27 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
                 await runtime.quota_coordinator.async_force_refresh()
                 return self.async_create_entry(title="", data=dict(self._entry.options))
             except InvalidAuthError:
-                errors["base"] = "invalid_auth"
+                errors["base"] = "invalid_oauth_json" if oauth_json else "invalid_auth"
             except CannotConnectError:
                 errors["base"] = "cannot_connect"
 
         accounts: list[str] = []
+        active_account = "None"
         if runtime is not None:
-            accounts = list((runtime.quota_coordinator.data or {}).get("accounts") or [])
+            qdata = runtime.quota_coordinator.data or {}
+            accounts = list(qdata.get("accounts") or [])
+            active_account = str(qdata.get("active_account") or "None")
         return self.async_show_form(
             step_id="accounts",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional("login_oauth_json", default=""): str,
-                    vol.Optional("logout_account", default=""): vol.In(["", *accounts]),
-                }
+            data_schema=cast(
+                Any,
+                vol.Schema(
+                    {
+                        vol.Optional("login_oauth_json", default=""): str,
+                        vol.Optional("logout_account", default=""): vol.In(["", *accounts]),
+                    }
+                ),
             ),
+            description_placeholders={"terminal_hint": terminal_hint, "active_account": active_account},
             errors=errors,
         )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -31,8 +31,14 @@ def _iter_runtimes(hass: HomeAssistant, entry_id: str | None) -> list[tuple[str,
     entries: dict[str, Any] = hass.data.get(DOMAIN, {})
     if entry_id:
         rt = entries.get(entry_id)
-        return [(entry_id, rt)] if rt and not entry_id.startswith("_") else []
-    return [(eid, rt) for eid, rt in entries.items() if not eid.startswith("_")]
+        if rt is not None and not entry_id.startswith("_") and hasattr(rt, "health_coordinator"):
+            return [(entry_id, cast("AgyHeadlessRuntimeData", rt))]
+        return []
+    return [
+        (eid, cast("AgyHeadlessRuntimeData", rt))
+        for eid, rt in entries.items()
+        if not eid.startswith("_") and hasattr(rt, "health_coordinator")
+    ]
 
 
 async def async_register_services(hass: HomeAssistant) -> None:
@@ -73,23 +79,28 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         SERVICE_REFRESH_QUOTA,
         _handle_refresh,
-        schema=vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean}),  # type: ignore[arg-type]
+        schema=cast(
+            Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean})
+        ),
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_RESTART_INSTANCE,
         _handle_restart,
-        schema=vol.Schema({vol.Optional("entry_id"): cv.string}),  # type: ignore[arg-type]
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string})),
     )
     hass.services.async_register(
         DOMAIN,
         SERVICE_HANDOFF_TO_PASEO,
         _handle_handoff,
-        schema=vol.Schema(  # type: ignore[arg-type]
-            {
-                vol.Optional("entry_id"): cv.string,
-                vol.Optional("reason", default="quota_exhausted"): cv.string,
-                vol.Optional("target_node", default="dell"): cv.string,
-            }
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("reason", default="quota_exhausted"): cv.string,
+                    vol.Optional("target_node", default="dell"): cv.string,
+                }
+            ),
         ),
     )

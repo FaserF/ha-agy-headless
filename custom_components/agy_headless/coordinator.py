@@ -145,6 +145,23 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._bypass_next_cache = True
         await self.async_refresh()
 
+    async def async_notify_local_exhaustion(self, health_data: dict[str, Any] | None) -> None:
+        """Immediately propagate local log-detected quota exhaustion without external API calls."""
+        if not self.enabled or not isinstance(health_data, dict):
+            return
+        if not (health_data.get("quota_exhausted") or health_data.get("tos_status") == "rate_limited"):
+            return
+        cur_data = dict(self.data or {})
+        if cur_data.get("quota_exhausted") and cur_data.get("tos_status") == "rate_limited":
+            return
+        cur_data["quota_exhausted"] = True
+        cur_data["tos_status"] = "rate_limited"
+        cur_data["backoff_state"] = "fallback"
+        cur_data["quota_exhausted_source"] = health_data.get("quota_exhausted_source") or "local_logs"
+        await self._maybe_auto_switch(cur_data)
+        self._emit_transition_events(cur_data)
+        self.async_set_updated_data(cur_data)
+
     def _emit_transition_events(self, data: dict[str, Any]) -> None:
         """Fire HA bus events on ToS or quota state transitions for Telegram automations."""
         tos_ok = bool(data.get("tos_healthy", True))
@@ -249,7 +266,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "tos_healthy": shared.get("tos_healthy", True),
                         "quota_exhausted": shared.get("quota_exhausted", False),
                         "backoff_state": "active" if shared.get("tos_healthy", True) else "paused",
-                        "last_probe": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(shared.get("last_checked") or time.time()))),
+                        "last_probe": time.strftime(
+                            "%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(shared.get("last_checked") or time.time()))
+                        ),
                         "shared_cache_hit": True,
                         **self._account_pool.summary(),
                     }

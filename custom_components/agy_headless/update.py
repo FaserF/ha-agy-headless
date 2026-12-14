@@ -10,11 +10,24 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import AGY_CLI_GITHUB_RELEASES_API, AGY_CLI_MANIFEST_URL, AGY_CLI_RELEASE_URL, DOMAIN
+from .const import (
+    AGY_CLI_GITHUB_RELEASES_API,
+    AGY_CLI_MANIFEST_URL,
+    AGY_CLI_RELEASE_URL,
+    DOMAIN,
+    GITHUB_RELEASE_CACHE_SECONDS,
+    INSTANCE_TYPE_ADDON,
+)
 from .coordinator import AgyHealthCoordinator
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
+
+_ADDON_MANAGED_NOTE = (
+    "> **Note (Home Assistant App):** Antigravity CLI updates are also delivered automatically via "
+    "**Antigravity Headless App** updates. You can still trigger an immediate CLI update here, though "
+    "manual updates may be reverted on App restart until the App image is updated.\n\n"
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
@@ -37,9 +50,13 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         self._attr_unique_id = f"{entry_id}_cli_update"
         self._attr_device_info = runtime.device_info
         self._latest_version: str | None = None
-        self._latest_url: str | None = None
         self._release_notes: str | None = None
         self._attr_release_url = AGY_CLI_RELEASE_URL
+
+    async def async_added_to_hass(self) -> None:
+        """Populate cached version & release notes on startup without waiting for manual poll."""
+        await super().async_added_to_hass()
+        await self._async_refresh_release_metadata()
 
     @property
     def installed_version(self) -> str | None:
@@ -48,30 +65,79 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
 
     @property
     def latest_version(self) -> str | None:
-        """Return latest Antigravity CLI version from cached manifest."""
-        return self._latest_version or self.installed_version
+        """Return latest Antigravity CLI version from cached manifest/GitHub."""
+        cache = self._runtime.github_cache
+        return self._latest_version or (cache.latest_version if cache else None) or self.installed_version
 
-    async def async_update(self) -> None:
-        """Refresh installed version and fetch latest manifest version."""
-        await super().async_update()
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose transparent App-managed update notice on HA App instances."""
+        if self._runtime.instance_type == INSTANCE_TYPE_ADDON:
+            return {
+                "managed_by_addon": True,
+                "update_note": (
+                    "CLI updates also ship with Antigravity Home Assistant App updates; "
+                    "manual CLI updates may reset on App restart."
+                ),
+            }
+        return None
+
+    async def _async_refresh_release_metadata(self) -> None:
+        """Fetch manifest + GitHub release notes at most once per 24h with rate-limit backoff."""
+        cache = self._runtime.github_cache
+        if cache is not None and not cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS):
+            if cache.latest_version:
+                self._latest_version = cache.latest_version
+            if cache.release_notes:
+                self._release_notes = cache.release_notes
+            return
+
         manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
         ver = manifest.get("version")
-        if isinstance(ver, str) and ver.strip():
-            self._latest_version = ver.strip()
-        url = manifest.get("url")
-        if isinstance(url, str) and url.strip():
-            self._latest_url = url.strip()
-        notes = await self._runtime.client.async_get_github_release_notes(AGY_CLI_GITHUB_RELEASES_API)
+        latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
+        if latest_ver:
+            self._latest_version = latest_ver
+
+        etag = cache.etag if cache else None
+        notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
+            AGY_CLI_GITHUB_RELEASES_API, etag=etag
+        )
+        if not self._latest_version and gh_tag:
+            self._latest_version = gh_tag
         if notes:
             self._release_notes = notes
 
+        if cache is not None:
+            if reset_ts is not None:
+                cache.record_rate_limit(reset_ts)
+            elif notes is None and etag and new_etag == etag and not reset_ts:
+                cache.record_not_modified()
+            else:
+                cache.record_success(
+                    latest_version=self._latest_version,
+                    release_notes=self._release_notes,
+                    etag=new_etag,
+                )
+            if self._runtime.save_github_cache_cb:
+                await self._runtime.save_github_cache_cb()
+
+    async def async_update(self) -> None:
+        """Refresh installed version and (when 24h TTL elapsed) latest manifest & GitHub notes."""
+        await super().async_update()
+        await self._async_refresh_release_metadata()
+
     async def async_release_notes(self) -> str | None:
-        """Return Markdown release notes from GitHub Releases API."""
+        """Return Markdown release notes from 24h-cached GitHub Releases API + App notice."""
+        await self._async_refresh_release_metadata()
+        prefix = _ADDON_MANAGED_NOTE if self._runtime.instance_type == INSTANCE_TYPE_ADDON else ""
         if self._release_notes:
-            return self._release_notes
+            return f"{prefix}{self._release_notes}"
+        cache = self._runtime.github_cache
+        if cache and cache.release_notes:
+            return f"{prefix}{cache.release_notes}"
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
-        return f"### Antigravity CLI `{inst}` → `{lat}`"
+        return f"{prefix}### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Install/update Antigravity CLI on the target node."""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -14,7 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
 
-from .cache import AccountPoolCache
+from .cache import AccountPoolCache, GitHubReleaseCache
 from .client import AgyHeadlessClient
 from .const import (
     CONF_ADDON_SLUG,
@@ -30,6 +31,7 @@ from .const import (
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
+    DEFAULT_ADDON_NAME,
     DEFAULT_ADDON_SLUG,
     DEFAULT_FALLBACK_PROVIDER,
     DEFAULT_HEALTH_SCAN_INTERVAL,
@@ -38,6 +40,8 @@ from .const import (
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
     DOMAIN,
+    GITHUB_STORAGE_KEY,
+    GITHUB_STORAGE_VERSION,
     INSTANCE_TYPE_ADDON,
     PLATFORMS,
     POOL_STORAGE_KEY,
@@ -55,6 +59,9 @@ class AgyHeadlessRuntimeData:
     health_coordinator: AgyHealthCoordinator
     quota_coordinator: AgyQuotaCoordinator
     device_info: DeviceInfo
+    instance_type: str = INSTANCE_TYPE_ADDON
+    github_cache: GitHubReleaseCache | None = None
+    save_github_cache_cb: Callable[[], Awaitable[None]] | None = None
 
 
 def _build_visit_url(active_account: str | None) -> str:
@@ -69,6 +76,16 @@ def _build_visit_url(active_account: str | None) -> str:
     return "https://antigravity.google.com/"
 
 
+def _resolve_device_model(instance_type: str, runtime: str | None) -> str:
+    """Return dynamic human-friendly DeviceInfo model string."""
+    rt = str(runtime or "").strip().lower()
+    if instance_type == INSTANCE_TYPE_ADDON or rt == "ha-addon":
+        return "Antigravity CLI (Home Assistant App)"
+    if rt == "standalone-docker":
+        return "Antigravity CLI (Docker)"
+    return "Antigravity CLI (Remote)"
+
+
 async def _async_get_account_pool(hass: HomeAssistant) -> tuple[AccountPoolCache, Store[dict[str, Any]]]:
     domain_data = hass.data.setdefault(DOMAIN, {})
     if "_account_pool" not in domain_data:
@@ -79,21 +96,40 @@ async def _async_get_account_pool(hass: HomeAssistant) -> tuple[AccountPoolCache
     return domain_data["_account_pool"], domain_data["_account_pool_store"]
 
 
+async def _async_get_github_cache(hass: HomeAssistant) -> tuple[GitHubReleaseCache, Store[dict[str, Any]]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if "_github_release_cache" not in domain_data:
+        store: Store[dict[str, Any]] = Store(hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY)
+        loaded = await store.async_load()
+        domain_data["_github_release_cache"] = GitHubReleaseCache(loaded if isinstance(loaded, dict) else None)
+        domain_data["_github_release_store"] = store
+    return domain_data["_github_release_cache"], domain_data["_github_release_store"]
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Antigravity Headless from a config entry."""
     cfg = {**entry.data, **entry.options}
+    instance_type = str(cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON))
+    if instance_type == INSTANCE_TYPE_ADDON and entry.title in {"Antigravity Headless", "antigravity-headless"}:
+        hass.config_entries.async_update_entry(entry, title=DEFAULT_ADDON_NAME)
+
     pool, pool_store = await _async_get_account_pool(hass)
+    github_cache, github_store = await _async_get_github_cache(hass)
 
     async def _save_pool() -> None:
         await pool_store.async_save(pool.export())
 
+    async def _save_github_cache() -> None:
+        await github_store.async_save(github_cache.export())
+
     client = AgyHeadlessClient(
         session=async_get_clientsession(hass),
-        instance_type=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
+        instance_type=instance_type,
         addon_slug=cfg.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG),
         status_url=cfg.get(CONF_STATUS_URL, ""),
         api_token=cfg.get(CONF_API_TOKEN, ""),
         fallback_provider=cfg.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+        hass=hass,
     )
     health_coord = AgyHealthCoordinator(
         hass,
@@ -119,31 +155,46 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await health_coord.async_config_entry_first_refresh()
     await quota_coord.async_config_entry_first_refresh()
 
+    health_data = health_coord.data or {}
     visit_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
-    mac = (health_coord.data or {}).get("mac_address") or (quota_coord.data or {}).get("mac_address")
+    mac = health_data.get("mac_address") or (quota_coord.data or {}).get("mac_address")
     connections = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
+    device_name = DEFAULT_ADDON_NAME if instance_type == INSTANCE_TYPE_ADDON else cfg.get(CONF_NAME, entry.title)
     device_info = DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         connections=connections,
-        name=cfg.get(CONF_NAME, entry.title),
-        manufacturer="FaserF / Antigravity Headless",
-        model=cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON),
+        name=device_name,
+        manufacturer="Google",
+        model=_resolve_device_model(instance_type, health_data.get("runtime")),
+        sw_version=health_data.get("version"),
         configuration_url=visit_url,
     )
 
     def _sync_visit_url() -> None:
         new_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
         dev_reg = dr.async_get(hass)
-        dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+        if hasattr(dev_reg, "async_get_device_by_identifier"):
+            dev = dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id))
+        else:
+            dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
         if dev and dev.configuration_url != new_url:
             dev_reg.async_update_device(dev.id, configuration_url=new_url)
 
+    def _on_health_update() -> None:
+        h_data = health_coord.data or {}
+        if h_data.get("quota_exhausted") or h_data.get("tos_status") == "rate_limited":
+            hass.async_create_task(quota_coord.async_notify_local_exhaustion(h_data))
+
     entry.async_on_unload(quota_coord.async_add_listener(_sync_visit_url))
+    entry.async_on_unload(health_coord.async_add_listener(_on_health_update))
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = AgyHeadlessRuntimeData(
         client=client,
         health_coordinator=health_coord,
         quota_coordinator=quota_coord,
         device_info=device_info,
+        instance_type=instance_type,
+        github_cache=github_cache,
+        save_github_cache_cb=_save_github_cache,
     )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
