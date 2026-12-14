@@ -54,8 +54,12 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
 
     async def async_select_option(self, option: str) -> None:
         """Switch node to the selected account."""
-        await self._runtime.client.async_switch_account(option)
+        res = await self._runtime.client.async_switch_account(option)
+        switched_to = str((res or {}).get("active_account") or option).strip() or option
         cur_data = dict(self.coordinator.data or {})
-        cur_data["active_account"] = option
+        cur_data["active_account"] = switched_to
+        cur_data["quota_exhausted"] = False
+        cur_data["tos_status"] = "ok"
+        cur_data["tos_healthy"] = True
+        self.coordinator.update_cached_active_account(switched_to, cur_data)
         self.coordinator.async_set_updated_data(cur_data)
-        await self._runtime.quota_coordinator.async_force_refresh()

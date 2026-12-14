@@ -16,7 +16,7 @@ INSTANCE_TYPE_REMOTE = "remote"
 
 DEFAULT_ADDON_SLUG = "antigravity-headless"
 DEFAULT_ADDON_NAME = "Antigravity Home Assistant App"
-DEFAULT_FALLBACK_PROVIDER = "omniroute"
+DEFAULT_FALLBACK_PROVIDER = "none"
 
 CONF_INSTANCE_TYPE = "instance_type"
 CONF_ADDON_SLUG = "addon_slug"
@@ -37,7 +37,7 @@ CONF_FREE_TIER_SCAN_INTERVAL = "free_tier_scan_interval"
 # Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
 DEFAULT_HEALTH_SCAN_INTERVAL = 60  # 60s local health & log-watcher poll (0 external API calls)
 MIN_HEALTH_SCAN_INTERVAL = 30  # 30s floor
-DEFAULT_QUOTA_SCAN_INTERVAL = 120  # 120s local /status poll (container caches external probe)
+DEFAULT_QUOTA_SCAN_INTERVAL = 60  # 60s local /status poll (container caches external probe)
 MIN_QUOTA_SCAN_INTERVAL = 30  # 30s floor
 DEFAULT_REFRESH_COOLDOWN = 30  # 30s manual refresh cooldown
 MIN_REFRESH_COOLDOWN = 15  # 15s floor

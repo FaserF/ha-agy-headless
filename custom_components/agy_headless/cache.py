@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -108,18 +109,20 @@ class AccountPoolCache:
                     continue
             g_rem = info.get("gemini_rem")
             rem = float(g_rem) if isinstance(g_rem, (int, float)) else 0.0
-            if rem <= 5.0 and g_rem is not None:
+            rem_pct = rem * 100.0 if rem <= 1.0 else rem
+            if g_rem is not None and rem_pct <= 5.0:
                 continue
             unassigned_rank = 0 if email.lower() in assigned else 1
-            candidates.append((unassigned_rank, rem, email))
+            candidates.append((unassigned_rank, rem_pct, email))
         if not candidates:
             return None
         candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return candidates[0][2]
 
-    def next_ready_account(self) -> tuple[str | None, str | None]:
-        """Return (earliest_reset_iso, email) among non-banned accounts waiting for reset."""
-        earliest: tuple[str, str] | None = None
+    def next_ready_account(self, now: float | None = None) -> tuple[str | None, str | None]:
+        """Return (earliest_future_reset_iso, email) among non-banned accounts waiting for reset."""
+        cur = time.time() if now is None else now
+        earliest: tuple[float, str, str] | None = None
         for email, info in self._accounts.items():
             if not bool(info.get("tos_healthy", True)) or not bool(info.get("eligible", True)):
                 continue
@@ -127,9 +130,17 @@ class AccountPoolCache:
                 continue
             rst = info.get("gemini_reset") or info.get("claude_reset")
             if isinstance(rst, str) and rst.strip():
-                if earliest is None or rst < earliest[0]:
-                    earliest = (rst, email)
-        return earliest if earliest else (None, None)
+                try:
+                    dt = datetime.fromisoformat(rst.strip().replace("Z", "+00:00"))
+                    dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+                    rst_ts = dt.timestamp()
+                except ValueError:
+                    continue
+                if rst_ts <= cur:
+                    continue
+                if earliest is None or rst_ts < earliest[0]:
+                    earliest = (rst_ts, rst.strip(), email)
+        return (earliest[1], earliest[2]) if earliest else (None, None)
 
     def summary(self) -> dict[str, Any]:
         """Compute fleet-wide account summary for sensors & attributes."""
@@ -171,12 +182,14 @@ class GitHubReleaseCache:
         return dict(self._data)
 
     def should_fetch(self, ttl_seconds: int = 86400, now: float | None = None) -> bool:
-        """Return True only when 24h TTL and any active rate-limit backoff have elapsed."""
+        """Return True when TTL (or short retry window if notes are missing) and rate-limit backoff have elapsed."""
         cur = time.time() if now is None else now
         rate_limit_until = float(self._data.get("rate_limit_until") or 0)
         if cur < rate_limit_until:
             return False
         last_checked = float(self._data.get("last_checked") or 0)
+        if not self.release_notes:
+            return (cur - last_checked) >= min(900, max(60, ttl_seconds))
         return (cur - last_checked) >= max(3600, ttl_seconds)
 
     @property
@@ -224,4 +237,3 @@ class GitHubReleaseCache:
         cur = time.time() if now is None else now
         until = max(cur + 3600, float(reset_ts or 0))
         self._data["rate_limit_until"] = until
-        self._data["last_checked"] = cur
