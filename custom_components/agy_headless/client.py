@@ -183,18 +183,30 @@ class AgyHeadlessClient:
             raise CannotConnectError(f"Connection failed for {url}") from err
 
     async def _hassio_addon_info(self) -> dict[str, Any]:
-        """Query add-on metadata via official HA hassio component (never raw SUPERVISOR_TOKEN)."""
+        """Query add-on metadata via official HA hassio SupervisorClient (never raw SUPERVISOR_TOKEN)."""
         if self._hass is None:
             return {}
         try:
-            from homeassistant.components.hassio import HassioAPIError, async_get_addon_info
+            from homeassistant.components import hassio
         except ImportError:
             return {}
+        get_client = getattr(hassio, "get_supervisor_client", None)
+        if not callable(get_client):
+            return {}
         try:
-            info = await async_get_addon_info(self._hass, self._addon_slug)
-            return dict(info) if isinstance(info, dict) else {}
-        except HassioAPIError as err:
-            _LOGGER.debug("hassio.async_get_addon_info(%s) failed: %s", self._addon_slug, err)
+            sup = get_client(self._hass)
+            info = await sup.addons.addon_info(self._addon_slug)
+            if isinstance(info, dict):
+                return dict(info)
+            state_val = getattr(info, "state", None)
+            state_str = getattr(state_val, "value", state_val)
+            return {
+                "hostname": getattr(info, "hostname", None),
+                "state": state_str,
+                "version": getattr(info, "version", None),
+            }
+        except Exception as err:
+            _LOGGER.debug("hassio.get_supervisor_client.addons.addon_info(%s) failed: %s", self._addon_slug, err)
             return {}
 
     async def async_get_health(self) -> dict[str, Any]:
@@ -311,17 +323,18 @@ class AgyHeadlessClient:
             raise CannotConnectError(f"{action} request failed") from err
 
     async def async_restart(self) -> None:
-        """Restart the HA add-on via official hassio helper or remote instance via POST /restart."""
+        """Restart the HA add-on via official hassio SupervisorClient or remote POST /restart."""
         if self._instance_type == INSTANCE_TYPE_ADDON and self._hass is not None and not self._status_url:
             try:
-                from homeassistant.components.hassio import HassioAPIError, async_restart_addon
+                from homeassistant.components import hassio
 
-                await async_restart_addon(self._hass, self._addon_slug)
-                return
-            except ImportError:
-                pass
-            except HassioAPIError as err:
-                raise CannotConnectError(f"Add-on restart failed: {err}") from err
+                get_client = getattr(hassio, "get_supervisor_client", None)
+                if callable(get_client):
+                    sup = get_client(self._hass)
+                    await sup.addons.restart_addon(self._addon_slug)
+                    return
+            except Exception as err:
+                _LOGGER.debug("SupervisorClient restart_addon(%s) failed, trying HTTP: %s", self._addon_slug, err)
         await self._post_action("restart", timeout=20)
 
     async def async_switch_account(self, account: str | None = None, auto_resume: bool | None = None) -> dict[str, Any]:
