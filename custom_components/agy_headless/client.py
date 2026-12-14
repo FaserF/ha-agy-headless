@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
@@ -23,15 +23,15 @@ def _parse_reset_iso(value: Any) -> str | None:
     if value is None or value == "" or value == 0 or value == 0.0:
         return None
     if isinstance(value, datetime):
-        dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc).isoformat()
+        dt = value if value.tzinfo else value.replace(tzinfo=UTC)
+        return dt.astimezone(UTC).isoformat()
     if isinstance(value, (int, float)):
         ts = float(value)
         if ts <= 0:
             return None
         if ts > 1e12:
             ts /= 1000.0
-        return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+        return datetime.fromtimestamp(ts, tz=UTC).isoformat()
     if isinstance(value, str):
         text = value.strip()
         if not text:
@@ -42,8 +42,8 @@ def _parse_reset_iso(value: Any) -> str | None:
             pass
         try:
             dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
-            dt = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-            return dt.astimezone(timezone.utc).isoformat()
+            dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+            return dt.astimezone(UTC).isoformat()
         except ValueError:
             return None
     return None
@@ -350,9 +350,9 @@ class AgyHeadlessClient:
                     if reset_hdr and reset_hdr.isdigit():
                         reset_ts = float(reset_hdr)
                     elif retry_after and retry_after.isdigit():
-                        reset_ts = datetime.now(tz=timezone.utc).timestamp() + float(retry_after)
+                        reset_ts = datetime.now(tz=UTC).timestamp() + float(retry_after)
                     if resp.status in (403, 429) or remaining == "0":
-                        return None, None, etag, reset_ts or (datetime.now(tz=timezone.utc).timestamp() + 3600)
+                        return None, None, etag, reset_ts or (datetime.now(tz=UTC).timestamp() + 3600)
                     if resp.status >= 400:
                         return None, None, etag, None
                     data = await resp.json()

@@ -14,8 +14,8 @@ def test_conservative_constants() -> None:
     const = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(const)
 
-    assert const.DEFAULT_HEALTH_SCAN_INTERVAL == 600
-    assert const.DEFAULT_QUOTA_SCAN_INTERVAL == 10800
-    assert const.MIN_QUOTA_SCAN_INTERVAL == 3600
-    assert const.DEFAULT_REFRESH_COOLDOWN == 900
-    assert const.MIN_REFRESH_COOLDOWN == 300
+    assert const.DEFAULT_HEALTH_SCAN_INTERVAL == 30
+    assert const.DEFAULT_QUOTA_SCAN_INTERVAL == 60
+    assert const.MIN_QUOTA_SCAN_INTERVAL == 15
+    assert const.DEFAULT_REFRESH_COOLDOWN == 10
+    assert const.MIN_REFRESH_COOLDOWN == 5

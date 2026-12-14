@@ -33,13 +33,13 @@ CONF_AUTO_SWITCH = "auto_switch"
 CONF_ALLOW_FREE_ACCOUNTS = "allow_free_accounts"
 CONF_FREE_TIER_SCAN_INTERVAL = "free_tier_scan_interval"
 
-# Conservative ToS-safe defaults (seconds)
-DEFAULT_HEALTH_SCAN_INTERVAL = 600  # 10 min (local health only, 0 Google API calls)
-MIN_HEALTH_SCAN_INTERVAL = 60  # 1 min floor
-DEFAULT_QUOTA_SCAN_INTERVAL = 10800  # 3 hours
-MIN_QUOTA_SCAN_INTERVAL = 3600  # 60 min ToS-safe floor
-DEFAULT_REFRESH_COOLDOWN = 900  # 15 min manual refresh cooldown
-MIN_REFRESH_COOLDOWN = 300  # 5 min floor
+# Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
+DEFAULT_HEALTH_SCAN_INTERVAL = 30  # 30s local health & log-watcher poll (0 external API calls)
+MIN_HEALTH_SCAN_INTERVAL = 10  # 10s floor
+DEFAULT_QUOTA_SCAN_INTERVAL = 60  # 60s local /status poll (container caches external probe)
+MIN_QUOTA_SCAN_INTERVAL = 15  # 15s floor
+DEFAULT_REFRESH_COOLDOWN = 10  # 10s manual refresh cooldown
+MIN_REFRESH_COOLDOWN = 5  # 5s floor
 DEFAULT_NEGATIVE_CACHE_SECONDS = 1800  # 30 min backoff on 429/errors
 DEFAULT_JITTER_SECONDS = 30
 MAX_JITTER_SECONDS = 300

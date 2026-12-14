@@ -104,7 +104,7 @@ class AccountPoolCache:
                 continue
             if paid_only:
                 sub = str(info.get("subscription") or "").strip().lower()
-                if not sub or "free" in sub:
+                if sub and "free" in sub:
                     continue
             g_rem = info.get("gemini_rem")
             rem = float(g_rem) if isinstance(g_rem, (int, float)) else 0.0

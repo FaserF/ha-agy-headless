@@ -40,3 +40,16 @@ def test_updated_constants() -> None:
     assert const.AGY_CLI_RELEASE_URL == "https://antigravity.google/docs/changelog/?tab=cli"
     assert const.DEFAULT_ADDON_NAME == "Antigravity Home Assistant App"
     assert const.GITHUB_RELEASE_CACHE_SECONDS == 86400
+
+
+def test_account_pool_auto_switch_unknown_vs_free_subscription() -> None:
+    cache_mod = _load_mod("cache_switch_test", "cache.py")
+    pool = cache_mod.AccountPoolCache(
+        {
+            "active@example.com": {"tos_healthy": True, "quota_exhausted": True},
+            "free@example.com": {"tos_healthy": True, "quota_exhausted": False, "subscription": "free"},
+            "backup@example.com": {"tos_healthy": True, "quota_exhausted": False},
+        }
+    )
+    cand = pool.best_switch_candidate(exclude_emails={"active@example.com"}, paid_only=True)
+    assert cand == "backup@example.com"

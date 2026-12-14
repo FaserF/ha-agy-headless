@@ -205,6 +205,14 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             paid_only=not self._allow_free_accounts,
         )
         if not candidate:
+            pool_data = self._account_pool.export()
+            accounts = [str(a).strip() for a in (data.get("accounts") or []) if a and str(a).strip() != cur]
+            for acc in accounts:
+                acc_info = pool_data.get(acc) or {}
+                if bool(acc_info.get("tos_healthy", True)) and not bool(acc_info.get("quota_exhausted", False)):
+                    candidate = acc
+                    break
+        if not candidate:
             return
         try:
             await self.client.async_switch_account(candidate)
@@ -220,6 +228,10 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             + quote(candidate, safe="")
         )
         data["active_account"] = candidate
+        data["quota_exhausted"] = False
+        data["tos_status"] = "ok"
+        data["tos_healthy"] = True
+        data["backoff_state"] = "active"
         self._last_active_account = candidate
         self.hass.bus.async_fire(
             f"{DOMAIN}_account_switched",
@@ -247,39 +259,24 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._bypass_next_cache = False
         if not bypass:
             cached = self._cache.get_valid("quota", self.quota_interval)
-            if cached is not None:
+            if cached is not None and cached.get("tos_status") == "rate_limited":
                 return {**cached, **self._account_pool.summary()}
-            if self._last_active_account:
-                shared = self._account_pool.get_fresh_account(self._last_active_account, self.quota_interval)
-                if shared is not None:
-                    merged = {
-                        "active_account": self._last_active_account,
-                        "accounts": list(self._account_pool.export().keys()),
-                        "accounts_count": len(self._account_pool.export()),
-                        "gemini_rem": shared.get("gemini_rem"),
-                        "claude_rem": shared.get("claude_rem"),
-                        "gemini_reset": shared.get("gemini_reset"),
-                        "claude_reset": shared.get("claude_reset"),
-                        "gemini_weekly_reset": shared.get("gemini_weekly_reset"),
-                        "claude_weekly_reset": shared.get("claude_weekly_reset"),
-                        "tos_status": shared.get("tos_status", "ok"),
-                        "tos_healthy": shared.get("tos_healthy", True),
-                        "quota_exhausted": shared.get("quota_exhausted", False),
-                        "backoff_state": "active" if shared.get("tos_healthy", True) else "paused",
-                        "last_probe": time.strftime(
-                            "%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(shared.get("last_checked") or time.time()))
-                        ),
-                        "shared_cache_hit": True,
-                        **self._account_pool.summary(),
-                    }
-                    self._cache.set_success("quota", merged)
-                    return merged
         try:
             data = await self.client.async_get_quota()
             data["last_probe"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             if data.get("active_account"):
                 self._last_active_account = str(data["active_account"])
             quotas = dict(data.get("account_quotas") or {})
+            existing_pool = self._account_pool.export()
+            for acc in data.get("accounts") or []:
+                acc_str = str(acc).strip()
+                if acc_str and acc_str not in quotas and acc_str not in existing_pool:
+                    quotas[acc_str] = {
+                        "email": acc_str,
+                        "tos_healthy": True,
+                        "eligible": True,
+                        "quota_exhausted": False,
+                    }
             if data.get("active_account") and data["active_account"] not in quotas:
                 quotas[str(data["active_account"])] = {
                     "email": data["active_account"],
