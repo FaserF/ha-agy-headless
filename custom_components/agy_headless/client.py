@@ -118,7 +118,9 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         "quota_exhausted": exhausted,
         "quota_exhausted_source": raw.get("quota_exhausted_source"),
         "backoff_state": backoff_state,
-        "fallback_provider": fallback_provider if exhausted else None,
+        "fallback_provider": fallback_provider
+        if (exhausted and fallback_provider and fallback_provider.lower() != "none")
+        else None,
         "reason": reason or None,
         "context_plugin_available": bool(raw.get("context_plugin_available", False)),
         "context_usage_pct": raw.get("context_usage_pct"),
@@ -195,7 +197,28 @@ class AgyHeadlessClient:
             return {}
         try:
             sup = get_client(self._hass)
-            info = await sup.addons.addon_info(self._addon_slug)
+            candidates = [self._addon_slug]
+            if not self._addon_slug.startswith("local_"):
+                candidates.append(f"local_{self._addon_slug}")
+            info = None
+            for slug in candidates:
+                try:
+                    info = await sup.addons.addon_info(slug)
+                    self._addon_slug = slug
+                    break
+                except Exception:
+                    continue
+            if info is None:
+                addons = await sup.addons.list()
+                suffix = f"_{self._addon_slug}"
+                for item in addons or []:
+                    s = item.get("slug") if isinstance(item, dict) else getattr(item, "slug", None)
+                    if isinstance(s, str) and (s == self._addon_slug or s.endswith(suffix)):
+                        info = await sup.addons.addon_info(s)
+                        self._addon_slug = s
+                        break
+            if info is None:
+                return {}
             if isinstance(info, dict):
                 return dict(info)
             state_val = getattr(info, "state", None)
@@ -384,7 +407,10 @@ class AgyHeadlessClient:
 
         Returns (body, tag_version, new_etag, rate_limit_reset_ts).
         """
-        headers = {"Accept": "application/vnd.github+json"}
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "ha-agy-headless",
+        }
         if etag:
             headers["If-None-Match"] = etag
         try:
