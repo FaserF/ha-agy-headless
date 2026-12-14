@@ -118,7 +118,9 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         "quota_exhausted": exhausted,
         "quota_exhausted_source": raw.get("quota_exhausted_source"),
         "backoff_state": backoff_state,
-        "fallback_provider": fallback_provider if exhausted else None,
+        "fallback_provider": fallback_provider
+        if (exhausted and fallback_provider and fallback_provider.lower() != "none")
+        else None,
         "reason": reason or None,
         "context_plugin_available": bool(raw.get("context_plugin_available", False)),
         "context_usage_pct": raw.get("context_usage_pct"),
@@ -183,18 +185,51 @@ class AgyHeadlessClient:
             raise CannotConnectError(f"Connection failed for {url}") from err
 
     async def _hassio_addon_info(self) -> dict[str, Any]:
-        """Query add-on metadata via official HA hassio component (never raw SUPERVISOR_TOKEN)."""
+        """Query add-on metadata via official HA hassio SupervisorClient (never raw SUPERVISOR_TOKEN)."""
         if self._hass is None:
             return {}
         try:
-            from homeassistant.components.hassio import HassioAPIError, async_get_addon_info
+            from homeassistant.components import hassio
         except ImportError:
             return {}
+        get_client = getattr(hassio, "get_supervisor_client", None)
+        if not callable(get_client):
+            return {}
         try:
-            info = await async_get_addon_info(self._hass, self._addon_slug)
-            return dict(info) if isinstance(info, dict) else {}
-        except HassioAPIError as err:
-            _LOGGER.debug("hassio.async_get_addon_info(%s) failed: %s", self._addon_slug, err)
+            sup = get_client(self._hass)
+            candidates = [self._addon_slug]
+            if not self._addon_slug.startswith("local_"):
+                candidates.append(f"local_{self._addon_slug}")
+            info = None
+            for slug in candidates:
+                try:
+                    info = await sup.addons.addon_info(slug)
+                    self._addon_slug = slug
+                    break
+                except Exception:
+                    continue
+            if info is None:
+                addons = await sup.addons.list()
+                suffix = f"_{self._addon_slug}"
+                for item in addons or []:
+                    s = item.get("slug") if isinstance(item, dict) else getattr(item, "slug", None)
+                    if isinstance(s, str) and (s == self._addon_slug or s.endswith(suffix)):
+                        info = await sup.addons.addon_info(s)
+                        self._addon_slug = s
+                        break
+            if info is None:
+                return {}
+            if isinstance(info, dict):
+                return dict(info)
+            state_val = getattr(info, "state", None)
+            state_str = getattr(state_val, "value", state_val)
+            return {
+                "hostname": getattr(info, "hostname", None),
+                "state": state_str,
+                "version": getattr(info, "version", None),
+            }
+        except Exception as err:
+            _LOGGER.debug("hassio.get_supervisor_client.addons.addon_info(%s) failed: %s", self._addon_slug, err)
             return {}
 
     async def async_get_health(self) -> dict[str, Any]:
@@ -311,17 +346,18 @@ class AgyHeadlessClient:
             raise CannotConnectError(f"{action} request failed") from err
 
     async def async_restart(self) -> None:
-        """Restart the HA add-on via official hassio helper or remote instance via POST /restart."""
+        """Restart the HA add-on via official hassio SupervisorClient or remote POST /restart."""
         if self._instance_type == INSTANCE_TYPE_ADDON and self._hass is not None and not self._status_url:
             try:
-                from homeassistant.components.hassio import HassioAPIError, async_restart_addon
+                from homeassistant.components import hassio
 
-                await async_restart_addon(self._hass, self._addon_slug)
-                return
-            except ImportError:
-                pass
-            except HassioAPIError as err:
-                raise CannotConnectError(f"Add-on restart failed: {err}") from err
+                get_client = getattr(hassio, "get_supervisor_client", None)
+                if callable(get_client):
+                    sup = get_client(self._hass)
+                    await sup.addons.restart_addon(self._addon_slug)
+                    return
+            except Exception as err:
+                _LOGGER.debug("SupervisorClient restart_addon(%s) failed, trying HTTP: %s", self._addon_slug, err)
         await self._post_action("restart", timeout=20)
 
     async def async_switch_account(self, account: str | None = None, auto_resume: bool | None = None) -> dict[str, Any]:
@@ -371,7 +407,10 @@ class AgyHeadlessClient:
 
         Returns (body, tag_version, new_etag, rate_limit_reset_ts).
         """
-        headers = {"Accept": "application/vnd.github+json"}
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "ha-agy-headless",
+        }
         if etag:
             headers["If-None-Match"] = etag
         try:

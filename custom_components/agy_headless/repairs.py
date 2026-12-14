@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.components.repairs import RepairsFlow
@@ -38,7 +38,7 @@ class AgyReauthRepairFlow(RepairsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema({vol.Optional("oauth_json", default=""): str}),
+            data_schema=cast(Any, vol.Schema({vol.Optional("oauth_json", default=""): str})),
             description_placeholders={
                 "terminal_hint": "Open the Antigravity Web Terminal (Ingress or :7681) and run `agy`, or paste OAuth JSON below."
             },
