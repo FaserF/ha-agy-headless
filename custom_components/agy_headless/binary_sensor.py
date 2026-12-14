@@ -106,9 +106,11 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
         data = self.coordinator.data or {}
         return {
             "count": int(data.get("unfinished_tasks_count") or 0),
-            "conversation_id": data.get("unfinished_task_id"),
-            "age_minutes": data.get("unfinished_task_age_minutes"),
-            "reason": data.get("unfinished_task_reason"),
-            "last_resumed_task_id": data.get("last_resumed_task_id"),
-            "last_resumed_at": data.get("last_resumed_at"),
+            "conversation_id": data.get("unfinished_task_id") or "none",
+            "age_minutes": (
+                data.get("unfinished_task_age_minutes") if data.get("unfinished_task_age_minutes") is not None else 0
+            ),
+            "reason": data.get("unfinished_task_reason") or "none",
+            "last_resumed_task_id": data.get("last_resumed_task_id") or "none",
+            "last_resumed_at": data.get("last_resumed_at") or "none",
         }

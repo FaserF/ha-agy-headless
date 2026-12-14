@@ -122,7 +122,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
 
 
-class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     """Handle a config flow for Antigravity Headless."""
 
     VERSION = 1
@@ -139,6 +139,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 status_url=clean.get(CONF_STATUS_URL, ""),
                 api_token=clean.get(CONF_API_TOKEN, ""),
                 fallback_provider=clean.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER),
+                hass=self.hass,
             )
             try:
                 await client.async_get_health()
@@ -283,14 +284,11 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> AgyHeadlessOptionsFlow:
         """Return the options flow."""
-        return AgyHeadlessOptionsFlow(config_entry)
+        return AgyHeadlessOptionsFlow()
 
 
 class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
     """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self._entry = config_entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show options menu: general settings or account login/logout."""
@@ -303,14 +301,14 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
         """Manage intervals, cooldowns, endpoints, and free-tier settings."""
         if user_input is not None:
             return self.async_create_entry(title="", data=_clamp_settings(user_input))
-        defaults = {**self._entry.data, **self._entry.options}
+        defaults = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="settings", data_schema=cast(Any, _options_schema(defaults)))
 
     async def async_step_accounts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Sign in or log out Google accounts on this node with Web Terminal guidance."""
         errors: dict[str, str] = {}
-        runtime = self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id)
-        cfg = {**self._entry.data, **self._entry.options}
+        runtime = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        cfg = {**self.config_entry.data, **self.config_entry.options}
         terminal_hint = _format_terminal_hint(cfg)
         if user_input is not None and runtime is not None:
             oauth_json = str(user_input.get("login_oauth_json") or "").strip()
@@ -321,7 +319,7 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
                 if logout_acc:
                     await runtime.client.async_logout_account(logout_acc)
                 await runtime.quota_coordinator.async_force_refresh()
-                return self.async_create_entry(title="", data=dict(self._entry.options))
+                return self.async_create_entry(title="", data=dict(self.config_entry.options))
             except InvalidAuthError:
                 errors["base"] = "invalid_oauth_json" if oauth_json else "invalid_auth"
             except CannotConnectError:

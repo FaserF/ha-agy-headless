@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -97,18 +98,23 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
                 "assigned_node": info.get("assigned_node"),
                 "last_checked": info.get("last_checked"),
             }
+    ctx_avail = bool(raw.get("context_plugin_available", False))
+    g_val = (
+        round(float(gemini_rem) * 100, 1) if isinstance(gemini_rem, (int, float)) and gemini_rem <= 1.0 else gemini_rem
+    )
+    if g_val is None and exhausted:
+        g_val = 0.0
+    c_val = (
+        round(float(claude_rem) * 100, 1) if isinstance(claude_rem, (int, float)) and claude_rem <= 1.0 else claude_rem
+    )
     return {
         "active_account": active_account,
         "subscription": raw.get("subscription"),
         "accounts": accounts,
         "accounts_count": accounts_count,
         "account_quotas": account_quotas,
-        "gemini_rem": round(float(gemini_rem) * 100, 1)
-        if isinstance(gemini_rem, (int, float)) and gemini_rem <= 1.0
-        else gemini_rem,
-        "claude_rem": round(float(claude_rem) * 100, 1)
-        if isinstance(claude_rem, (int, float)) and claude_rem <= 1.0
-        else claude_rem,
+        "gemini_rem": g_val,
+        "claude_rem": c_val,
         "gemini_reset": _parse_reset_iso(raw.get("gemini_reset")),
         "claude_reset": _parse_reset_iso(raw.get("claude_reset")),
         "gemini_weekly_reset": _parse_reset_iso(raw.get("gemini_weekly_reset")),
@@ -122,18 +128,39 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         if (exhausted and fallback_provider and fallback_provider.lower() != "none")
         else None,
         "reason": reason or None,
-        "context_plugin_available": bool(raw.get("context_plugin_available", False)),
-        "context_usage_pct": raw.get("context_usage_pct"),
-        "context_tokens_used": raw.get("context_tokens_used"),
-        "context_limit": raw.get("context_limit"),
-        "prompt_cache_hit_pct": raw.get("prompt_cache_hit_pct"),
-        "efficiency_score": raw.get("efficiency_score"),
-        "burn_rate_eta": raw.get("burn_rate_eta"),
-        "cost_today_usd": raw.get("cost_today_usd"),
-        "cost_30d_usd": raw.get("cost_30d_usd"),
-        "cost_session_quota_pct": raw.get("cost_session_quota_pct"),
-        "active_conversations": raw.get("active_conversations"),
-        "accounts_usage": raw.get("accounts_usage"),
+        "last_probe": _parse_reset_iso(raw.get("last_probe")),
+        "context_plugin_available": ctx_avail,
+        "context_usage_pct": raw.get("context_usage_pct")
+        if raw.get("context_usage_pct") is not None
+        else (0.0 if ctx_avail else None),
+        "context_tokens_used": raw.get("context_tokens_used")
+        if raw.get("context_tokens_used") is not None
+        else (0 if ctx_avail else None),
+        "context_limit": raw.get("context_limit")
+        if raw.get("context_limit") is not None
+        else (0 if ctx_avail else None),
+        "prompt_cache_hit_pct": raw.get("prompt_cache_hit_pct")
+        if raw.get("prompt_cache_hit_pct") is not None
+        else (0.0 if ctx_avail else None),
+        "efficiency_score": raw.get("efficiency_score")
+        if raw.get("efficiency_score") is not None
+        else (0.0 if ctx_avail else None),
+        "burn_rate_eta": raw.get("burn_rate_eta") or ("Idle" if ctx_avail else None),
+        "cost_today_usd": raw.get("cost_today_usd")
+        if raw.get("cost_today_usd") is not None
+        else (0.0 if ctx_avail else None),
+        "cost_30d_usd": raw.get("cost_30d_usd")
+        if raw.get("cost_30d_usd") is not None
+        else (0.0 if ctx_avail else None),
+        "cost_session_quota_pct": raw.get("cost_session_quota_pct")
+        if raw.get("cost_session_quota_pct") is not None
+        else (0.0 if ctx_avail else None),
+        "active_conversations": raw.get("active_conversations")
+        if raw.get("active_conversations") is not None
+        else (0 if ctx_avail else None),
+        "accounts_usage": raw.get("accounts_usage")
+        if raw.get("accounts_usage") is not None
+        else ({} if ctx_avail else None),
         "unfinished_tasks_count": int(raw.get("unfinished_tasks_count") or 0),
         "unfinished_task_id": raw.get("unfinished_task_id"),
         "unfinished_task_age_minutes": raw.get("unfinished_task_age_minutes"),
@@ -243,7 +270,8 @@ class AgyHeadlessClient:
             local: dict[str, Any] = {}
             if target_url:
                 try:
-                    local = await self._get_json(target_url.replace("/status", "/health"))
+                    health_url = re.sub(r"/status/?$", "/health", target_url)
+                    local = await self._get_json(health_url)
                 except CannotConnectError as err:
                     if not info:
                         raise CannotConnectError("Add-on status endpoint unreachable") from err
@@ -298,6 +326,11 @@ class AgyHeadlessClient:
 
     async def async_get_quota(self) -> dict[str, Any]:
         """Fetch quota/ToS status from remote status endpoint or add-on local server."""
+        if not self._status_url and not self._addon_status_url and self._instance_type == INSTANCE_TYPE_ADDON:
+            info = await self._hassio_addon_info()
+            hostname = str(info.get("hostname") or self._addon_slug.replace("_", "-")).strip()
+            if hostname:
+                self._addon_status_url = f"http://{hostname}:8091/status"
         target_url = self._status_url or self._addon_status_url
         if not target_url:
             return _normalize_quota_payload({"tos_status": "ok"}, self._fallback_provider)
