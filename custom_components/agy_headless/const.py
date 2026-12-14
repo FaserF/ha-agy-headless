@@ -34,12 +34,12 @@ CONF_ALLOW_FREE_ACCOUNTS = "allow_free_accounts"
 CONF_FREE_TIER_SCAN_INTERVAL = "free_tier_scan_interval"
 
 # Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
-DEFAULT_HEALTH_SCAN_INTERVAL = 30  # 30s local health & log-watcher poll (0 external API calls)
-MIN_HEALTH_SCAN_INTERVAL = 10  # 10s floor
-DEFAULT_QUOTA_SCAN_INTERVAL = 60  # 60s local /status poll (container caches external probe)
-MIN_QUOTA_SCAN_INTERVAL = 15  # 15s floor
-DEFAULT_REFRESH_COOLDOWN = 10  # 10s manual refresh cooldown
-MIN_REFRESH_COOLDOWN = 5  # 5s floor
+DEFAULT_HEALTH_SCAN_INTERVAL = 60  # 60s local health & log-watcher poll (0 external API calls)
+MIN_HEALTH_SCAN_INTERVAL = 30  # 30s floor
+DEFAULT_QUOTA_SCAN_INTERVAL = 120  # 120s local /status poll (container caches external probe)
+MIN_QUOTA_SCAN_INTERVAL = 30  # 30s floor
+DEFAULT_REFRESH_COOLDOWN = 30  # 30s manual refresh cooldown
+MIN_REFRESH_COOLDOWN = 15  # 15s floor
 DEFAULT_NEGATIVE_CACHE_SECONDS = 1800  # 30 min backoff on 429/errors
 DEFAULT_JITTER_SECONDS = 30
 MAX_JITTER_SECONDS = 300
