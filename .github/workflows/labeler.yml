@@ -30,12 +30,13 @@ jobs:
 
       - name: Generate Bot Token
         id: app-token
-        if: steps.app-token-check.outputs.ready == 'true'
+        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
 
       - uses: actions/labeler@v7
         if: github.event_name == 'pull_request_target'
