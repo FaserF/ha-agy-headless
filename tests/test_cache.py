@@ -73,7 +73,20 @@ def test_account_pool_cache_dedup_and_tos_filter() -> None:
     assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=2000.0) is not None
     assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=12000.0) is None
     assert pool.best_switch_candidate(exclude_emails={"empty@example.com"}) == "healthy@example.com"
-    assert pool.next_ready_account() == ("2026-12-13T20:00:00+00:00", "empty@example.com")
+    assert pool.next_ready_account(now=1000.0) == ("2026-12-13T20:00:00+00:00", "empty@example.com")
+    # Past reset timestamps must not be returned as next_ready_account
+    assert pool.next_ready_account(now=2_000_000_000.0) == (None, None)
     summary = pool.summary()
     assert summary["healthy_accounts"] == 2
     assert summary["total_accounts"] == 4
+
+
+def test_account_pool_fractional_quota_selection() -> None:
+    cache_mod = _load_module("cache")
+    pool = cache_mod.AccountPoolCache(
+        {
+            "low@example.com": {"gemini_rem": 0.04, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "ready@example.com": {"gemini_rem": 0.85, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        }
+    )
+    assert pool.best_switch_candidate() == "ready@example.com"

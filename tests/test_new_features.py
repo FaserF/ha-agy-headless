@@ -34,6 +34,12 @@ def test_github_release_cache_24h_and_rate_limit() -> None:
     assert cache.should_fetch(86400, now=195_000.0) is False
     assert cache.should_fetch(86400, now=290_000.0) is True
 
+    # Missing release notes must retry after a short backoff (15 min), not lock out for 24h
+    empty_cache = cache_mod.GitHubReleaseCache()
+    empty_cache.record_not_modified(now=100_000.0)
+    assert empty_cache.should_fetch(86400, now=100_300.0) is False
+    assert empty_cache.should_fetch(86400, now=100_900.0) is True
+
 
 def test_updated_constants() -> None:
     const = _load_mod("const_test", "const.py")

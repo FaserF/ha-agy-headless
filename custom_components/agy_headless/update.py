@@ -98,7 +98,7 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         if latest_ver:
             self._latest_version = latest_ver
 
-        etag = cache.etag if cache else None
+        etag = cache.etag if (cache and cache.release_notes) else None
         notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
             AGY_CLI_GITHUB_RELEASES_API, etag=etag
         )
@@ -112,12 +112,15 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
                 cache.record_rate_limit(reset_ts)
             elif notes is None and etag and new_etag == etag and not reset_ts:
                 cache.record_not_modified()
-            else:
+            elif notes or new_etag:
                 cache.record_success(
                     latest_version=self._latest_version,
                     release_notes=self._release_notes,
                     etag=new_etag,
                 )
+            else:
+                # Failed to fetch release notes; record timestamp only so short retry window applies
+                cache.record_not_modified()
             if self._runtime.save_github_cache_cb:
                 await self._runtime.save_github_cache_cb()
 
