@@ -122,7 +122,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
 
 
-class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
+class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Antigravity Headless."""
 
     VERSION = 1
