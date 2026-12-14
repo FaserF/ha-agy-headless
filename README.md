@@ -81,11 +81,13 @@
 ## 🔐 Google Sign-In & Account Management
 
 ### Home Assistant App (Preferred)
+
 1. Open **Settings → Devices & Services → Antigravity Home Assistant App → Configure → Manage Google Accounts**.
 2. Open the **Antigravity** Web Terminal in your Home Assistant sidebar (Ingress). If no account is signed in yet, the terminal automatically shows a sign-in banner — press **Enter** to walk through `agy`'s interactive Google login.
 3. Alternatively, paste an existing `antigravity-oauth-token` JSON directly in the integration options or log out accounts with 1 click.
 
 ### Standalone Docker
+
 1. Open the container Web Terminal on `:7681` (or run `docker exec -it antigravity-remote agy-attach`) to walk through `agy`'s interactive login.
 2. Add the node in Home Assistant via **Settings → Devices & Services → Add Integration → Antigravity Headless** (`instance_type: remote`, `status_url: http://<host>:8091/status`).
 
@@ -123,6 +125,7 @@
 | `Antigravity CLI` | `update` | CLI version tracking, 24h-cached release notes & manual update |
 
 ### Services
+
 - `agy_headless.refresh_quota` (`entry_id`, `force`)
 - `agy_headless.restart_instance` (`entry_id`)
 - `agy_headless.handoff_to_paseo` (`entry_id`, `reason`, `target_node`)
