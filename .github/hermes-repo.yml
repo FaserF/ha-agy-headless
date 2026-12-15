@@ -73,3 +73,10 @@ permissions:
     - resolve
     - autofix
     - pause
+
+pages:
+  enabled: true
+
+frontend:
+  enabled: true
+  mode: ha-panel
