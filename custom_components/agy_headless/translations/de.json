@@ -46,6 +46,7 @@
         "title": "Antigravity Headless Optionen",
         "menu_options": {
           "settings": "Polling, Intervalle & Endpunkte",
+          "integrations": "Companion-Sync (MCPHub & Paseo)",
           "accounts": "Google-Konten verwalten (Anmelden / Abmelden)"
         }
       },
@@ -63,6 +64,19 @@
           "fallback_provider": "Fallback-Provider-Name",
           "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
           "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
+        }
+      },
+      "integrations": {
+        "title": "MCPHub & Paseo Companion-Sync",
+        "description": "Erkannter MCPHub: `{mcphub_detected}` | Erkanntes Paseo: `{paseo_detected}`",
+        "data": {
+          "auto_sync_integrations": "Companion-Konfiguration beim Start automatisch synchronisieren",
+          "mcphub_enabled": "ha-mcphub Sync aktivieren",
+          "mcphub_url": "MCPHub API-URL",
+          "mcphub_api_key": "MCPHub API-Schluessel",
+          "paseo_enabled": "Paseo Add-on Sync aktivieren",
+          "paseo_url": "Paseo API-URL",
+          "paseo_api_key": "Paseo API-Schluessel"
         }
       },
       "accounts": {

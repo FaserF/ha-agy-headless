@@ -421,4 +421,5 @@ action:
 - **[`ahmetdotsh/agy-context`](https://github.com/ahmetdotsh/agy-context)** — Original Antigravity context inspection plugin.
 - **[`yottabit42/antigravity_headless`](https://github.com/yottabit42/antigravity_headless)** — Foundational headless Antigravity container concept.
 - **[`tsl0922/ttyd`](https://github.com/tsl0922/ttyd)** — Web Terminal powering Home Assistant Ingress and Standalone Docker sign-in.
+- **[`morhimi/ha-antigravity-app`](https://github.com/morhimi/ha-antigravity-app)** — Inspiration and reference for ephemeral `/api/generate`, `github_token` validation, orphan summary pruning, and Home Assistant harness optimizations.
 - **Google Antigravity (`agy`)** — Official Antigravity CLI.

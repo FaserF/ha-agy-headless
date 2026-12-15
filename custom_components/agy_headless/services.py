@@ -22,6 +22,7 @@ SERVICE_HANDOFF_TO_PASEO = "handoff_to_paseo"
 SERVICE_RESUME_TASK = "resume_task"
 SERVICE_LIST_SERVERS = "list_servers"
 SERVICE_SYNC_CLUSTER = "sync_cluster"
+SERVICE_SYNC_INTEGRATIONS = "sync_integrations"
 
 EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
@@ -190,10 +191,66 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _handle_list_servers,
         supports_response=SupportsResponse.ONLY,
     )
+    async def _handle_sync_integrations(call: ServiceCall) -> None:
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        from .config_flow import _discover_companion_integrations
+        from .const import (
+            CONF_AUTO_SYNC_INTEGRATIONS,
+            CONF_MCPHUB_API_KEY,
+            CONF_MCPHUB_ENABLED,
+            CONF_MCPHUB_URL,
+            CONF_PASEO_API_KEY,
+            CONF_PASEO_ENABLED,
+            CONF_PASEO_URL,
+        )
+
+        discovered = _discover_companion_integrations(hass)
+        srv_resp = await _handle_list_servers(call)
+        servers = srv_resp.get("servers") or []
+        session = async_get_clientsession(hass)
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            cfg = {**discovered, **entry.data, **entry.options}
+            if not cfg.get(CONF_AUTO_SYNC_INTEGRATIONS, True):
+                continue
+            srv = next((s for s in servers if s["id"] == entry.entry_id), None)
+            base_url = (srv or {}).get("base_url")
+            if not base_url:
+                continue
+            payload = {
+                "mcphub": {
+                    "enabled": bool(cfg.get(CONF_MCPHUB_ENABLED, False)),
+                    "url": str(cfg.get(CONF_MCPHUB_URL) or "").strip(),
+                    "api_key": str(cfg.get(CONF_MCPHUB_API_KEY) or "").strip(),
+                },
+                "paseo": {
+                    "enabled": bool(cfg.get(CONF_PASEO_ENABLED, False)),
+                    "url": str(cfg.get(CONF_PASEO_URL) or "").strip(),
+                    "api_key": str(cfg.get(CONF_PASEO_API_KEY) or "").strip(),
+                },
+            }
+            headers = {"Content-Type": "application/json"}
+            if srv and srv.get("api_token"):
+                headers["Authorization"] = f"Bearer {srv['api_token']}"
+            try:
+                await session.post(
+                    f"{base_url}/cluster/integrations-sync",
+                    json=payload,
+                    headers=headers,
+                    timeout=8,
+                )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Integration sync skipped for %s: %s", entry.title, err)
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_SYNC_CLUSTER,
         _handle_sync_cluster,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SYNC_INTEGRATIONS,
+        _handle_sync_integrations,
     )
     hass.services.async_register(
         DOMAIN,

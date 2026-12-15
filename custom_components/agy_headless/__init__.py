@@ -199,6 +199,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if {**entry.data, **entry.options}.get("auto_sync_integrations", True):
+        hass.async_create_task(hass.services.async_call(DOMAIN, "sync_integrations", {}))
     return True
 
 

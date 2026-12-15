@@ -33,6 +33,13 @@ CONF_AUTO_SWITCH = "auto_switch"
 CONF_AUTO_RESUME = "auto_resume"
 CONF_ALLOW_FREE_ACCOUNTS = "allow_free_accounts"
 CONF_FREE_TIER_SCAN_INTERVAL = "free_tier_scan_interval"
+CONF_AUTO_SYNC_INTEGRATIONS = "auto_sync_integrations"
+CONF_MCPHUB_ENABLED = "mcphub_enabled"
+CONF_MCPHUB_URL = "mcphub_url"
+CONF_MCPHUB_API_KEY = "mcphub_api_key"
+CONF_PASEO_ENABLED = "paseo_enabled"
+CONF_PASEO_URL = "paseo_url"
+CONF_PASEO_API_KEY = "paseo_api_key"
 
 # Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
 DEFAULT_HEALTH_SCAN_INTERVAL = 60  # 60s local health & log-watcher poll (0 external API calls)

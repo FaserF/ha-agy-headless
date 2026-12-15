@@ -17,13 +17,20 @@ from .const import (
     CONF_ADDON_SLUG,
     CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
+    CONF_AUTO_SYNC_INTEGRATIONS,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
     CONF_FREE_TIER_SCAN_INTERVAL,
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_INSTANCE_TYPE,
     CONF_JITTER_SECONDS,
+    CONF_MCPHUB_API_KEY,
+    CONF_MCPHUB_ENABLED,
+    CONF_MCPHUB_URL,
     CONF_NEGATIVE_CACHE_SECONDS,
+    CONF_PASEO_API_KEY,
+    CONF_PASEO_ENABLED,
+    CONF_PASEO_URL,
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
@@ -60,6 +67,37 @@ def _format_terminal_hint(cfg: dict[str, Any]) -> str:
         term_url = status_url.split("/status", 1)[0].replace(":8091", ":7681")
         return f"Open Web Terminal at {term_url} or run `docker exec -it antigravity-remote agy`."
     return "Open the container Web Terminal (`:7681`) or run `docker exec -it antigravity-remote agy`."
+
+
+def _discover_companion_integrations(hass: Any) -> dict[str, Any]:
+    """Auto-discover configured ha-mcphub and ha-paseo entries inside Home Assistant."""
+    discovered: dict[str, Any] = {
+        CONF_MCPHUB_ENABLED: False,
+        CONF_MCPHUB_URL: "",
+        CONF_MCPHUB_API_KEY: "",
+        CONF_PASEO_ENABLED: False,
+        CONF_PASEO_URL: "",
+        CONF_PASEO_API_KEY: "",
+    }
+    if hass is None:
+        return discovered
+    for entry in hass.config_entries.async_entries("mcphub"):
+        cfg = {**entry.data, **entry.options}
+        url = str(cfg.get("api_url") or "").strip().rstrip("/")
+        if url:
+            discovered[CONF_MCPHUB_ENABLED] = True
+            discovered[CONF_MCPHUB_URL] = url
+            discovered[CONF_MCPHUB_API_KEY] = str(cfg.get("api_key") or "").strip()
+            break
+    for entry in hass.config_entries.async_entries("paseo"):
+        cfg = {**entry.data, **entry.options}
+        url = str(cfg.get("url") or "").strip().rstrip("/")
+        if url:
+            discovered[CONF_PASEO_ENABLED] = True
+            discovered[CONF_PASEO_URL] = url
+            discovered[CONF_PASEO_API_KEY] = str(cfg.get("api_key") or "").strip()
+            break
+    return discovered
 
 
 def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
@@ -291,10 +329,37 @@ class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
     """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show options menu: general settings or account login/logout."""
+        """Show options menu: general settings, companion integrations sync, or account login/logout."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["settings", "accounts"],
+            menu_options=["settings", "integrations", "accounts"],
+        )
+
+    async def async_step_integrations(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure and auto-discover ha-mcphub & Paseo Add-on sync."""
+        discovered = _discover_companion_integrations(self.hass)
+        current = {**discovered, **self.config_entry.data, **self.config_entry.options}
+        if user_input is not None:
+            merged = {**self.config_entry.options, **user_input}
+            return self.async_create_entry(title="", data=merged)
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_AUTO_SYNC_INTEGRATIONS, default=current.get(CONF_AUTO_SYNC_INTEGRATIONS, True)): bool,
+                vol.Optional(CONF_MCPHUB_ENABLED, default=current.get(CONF_MCPHUB_ENABLED, False)): bool,
+                vol.Optional(CONF_MCPHUB_URL, default=current.get(CONF_MCPHUB_URL, "")): str,
+                vol.Optional(CONF_MCPHUB_API_KEY, default=current.get(CONF_MCPHUB_API_KEY, "")): str,
+                vol.Optional(CONF_PASEO_ENABLED, default=current.get(CONF_PASEO_ENABLED, False)): bool,
+                vol.Optional(CONF_PASEO_URL, default=current.get(CONF_PASEO_URL, "")): str,
+                vol.Optional(CONF_PASEO_API_KEY, default=current.get(CONF_PASEO_API_KEY, "")): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="integrations",
+            data_schema=cast(Any, schema),
+            description_placeholders={
+                "mcphub_detected": discovered[CONF_MCPHUB_URL] or "Not detected",
+                "paseo_detected": discovered[CONF_PASEO_URL] or "Not detected",
+            },
         )
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
