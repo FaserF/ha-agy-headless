@@ -63,3 +63,88 @@ resume_task:
       description: Optional custom instruction sent when resuming the task.
       selector:
         text:
+
+dispatch_thread:
+  name: Dispatch Scoped Thread
+  description: Launch an isolated background worker thread for a specific task.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      selector:
+        text:
+    title:
+      name: Thread Title
+      default: Background Thread
+      selector:
+        text:
+    prompt:
+      name: Prompt
+      required: true
+      selector:
+        text:
+          multiline: true
+    session_id:
+      name: Parent Session ID
+      selector:
+        text:
+
+schedule_routine:
+  name: Schedule Proactive Routine
+  description: Schedule a recurring or one-shot routine with optional zero-token heartbeat pre-check.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      selector:
+        text:
+    name:
+      name: Routine Name
+      default: Proactive Routine
+      selector:
+        text:
+    schedule_type:
+      name: Schedule Type
+      default: interval
+      selector:
+        select:
+          options: [interval, cron, once]
+    schedule_expr:
+      name: Schedule Expression
+      default: "3600"
+      selector:
+        text:
+    precheck_type:
+      name: Zero-Token Pre-Check
+      default: always
+      selector:
+        select:
+          options: [always, file_changed, git_dirty, http_unhealthy]
+    precheck_target:
+      name: Pre-Check Target
+      selector:
+        text:
+    prompt:
+      name: Prompt
+      required: true
+      selector:
+        text:
+          multiline: true
+
+checkpoint_context:
+  name: Checkpoint Session Context
+  description: Persist a compact session summary and open items for later recall.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      selector:
+        text:
+    session_id:
+      name: Session ID
+      default: default
+      selector:
+        text:
+    summary:
+      name: Summary
+      required: true
+      selector:
+        text:
+          multiline: true

@@ -24,6 +24,9 @@ SERVICE_RESUME_TASK = "resume_task"
 SERVICE_LIST_SERVERS = "list_servers"
 SERVICE_SYNC_CLUSTER = "sync_cluster"
 SERVICE_SYNC_INTEGRATIONS = "sync_integrations"
+SERVICE_DISPATCH_THREAD = "dispatch_thread"
+SERVICE_SCHEDULE_ROUTINE = "schedule_routine"
+SERVICE_CHECKPOINT_CONTEXT = "checkpoint_context"
 
 EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
@@ -278,6 +281,89 @@ async def async_register_services(hass: HomeAssistant) -> None:
                     vol.Optional("entry_id"): cv.string,
                     vol.Optional("conversation_id"): cv.string,
                     vol.Optional("prompt"): cv.string,
+                }
+            ),
+        ),
+    )
+
+    async def _handle_dispatch_thread(call: ServiceCall) -> None:
+        entry_id = call.data.get("entry_id")
+        title = str(call.data.get("title") or "Background Thread")
+        prompt = str(call.data["prompt"])
+        session_id = call.data.get("session_id")
+        for _, rt in _iter_runtimes(hass, entry_id):
+            await rt.client.async_dispatch_thread(title=title, prompt=prompt, session_id=session_id)
+            await rt.health_coordinator.async_refresh()
+
+    async def _handle_schedule_routine(call: ServiceCall) -> None:
+        entry_id = call.data.get("entry_id")
+        for _, rt in _iter_runtimes(hass, entry_id):
+            await rt.client.async_schedule_routine(
+                name=str(call.data.get("name") or "Proactive Routine"),
+                schedule_expr=str(call.data.get("schedule_expr") or "3600"),
+                prompt=str(call.data["prompt"]),
+                schedule_type=str(call.data.get("schedule_type") or "interval"),
+                precheck_type=str(call.data.get("precheck_type") or "always"),
+                precheck_target=str(call.data.get("precheck_target") or ""),
+            )
+            await rt.health_coordinator.async_refresh()
+
+    async def _handle_checkpoint_context(call: ServiceCall) -> None:
+        entry_id = call.data.get("entry_id")
+        for _, rt in _iter_runtimes(hass, entry_id):
+            await rt.client.async_checkpoint_context(
+                session_id=str(call.data.get("session_id") or "default"),
+                summary=str(call.data["summary"]),
+                open_items=call.data.get("open_items"),
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_DISPATCH_THREAD,
+        _handle_dispatch_thread,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("title", default="Background Thread"): cv.string,
+                    vol.Required("prompt"): cv.string,
+                    vol.Optional("session_id"): cv.string,
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SCHEDULE_ROUTINE,
+        _handle_schedule_routine,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("name", default="Proactive Routine"): cv.string,
+                    vol.Optional("schedule_type", default="interval"): cv.string,
+                    vol.Optional("schedule_expr", default="3600"): cv.string,
+                    vol.Optional("precheck_type", default="always"): cv.string,
+                    vol.Optional("precheck_target", default=""): cv.string,
+                    vol.Required("prompt"): cv.string,
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CHECKPOINT_CONTEXT,
+        _handle_checkpoint_context,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("session_id", default="default"): cv.string,
+                    vol.Required("summary"): cv.string,
+                    vol.Optional("open_items"): [cv.string],
                 }
             ),
         ),

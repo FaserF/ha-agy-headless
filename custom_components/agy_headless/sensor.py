@@ -168,6 +168,32 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         source="quota",
         value_fn=lambda d: _to_dt(d.get("last_probe")) or (datetime.now(UTC) if d else None),
     ),
+    AgySensorDescription(
+        key="active_threads",
+        translation_key="active_threads",
+        name="Active Task Threads",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:source-branch",
+        source="health",
+        value_fn=lambda d: int(d.get("active_threads_count") or 0),
+    ),
+    AgySensorDescription(
+        key="scheduled_routines",
+        translation_key="scheduled_routines",
+        name="Scheduled Routines",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:calendar-clock",
+        source="health",
+        value_fn=lambda d: int(d.get("scheduled_routines_count") or 0),
+    ),
+    AgySensorDescription(
+        key="last_diagnosis",
+        translation_key="last_diagnosis",
+        name="Last Failure Diagnosis",
+        icon="mdi:stethoscope",
+        source="health",
+        value_fn=lambda d: str((d.get("last_diagnosis") or {}).get("category") or "none"),
+    ),
 )
 
 CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
@@ -291,6 +317,13 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         if self.entity_description.key == "next_account_ready":
             return {
                 "next_available_account": (data.get("next_available_account") or data.get("active_account") or "None")
+            }
+        if self.entity_description.key == "last_diagnosis":
+            diag = data.get("last_diagnosis") or {}
+            return {
+                "summary": diag.get("summary") or "none",
+                "remedy": diag.get("remedy") or "none",
+                "thread_id": diag.get("thread_id") or "none",
             }
         if self.entity_description.key == "context_usage":
             return {

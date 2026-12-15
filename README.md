@@ -452,6 +452,7 @@ action:
 ## 🙏 Credits & Acknowledgments
 
 - **[`blx10/AGY-Context-Plugin`](https://github.com/blx10/AGY-Context-Plugin)** — 100% local SQLite & transcript telemetry engine (context window breakdown, prompt cache hit rate, efficiency score, burn-rate ETA, and API-equivalent cost tracking).
+- **[`laijsg1/Hachimi`](https://github.com/laijsg1/Hachimi)** — Architecture inspiration for scoped background task threads, event collapsing, zero-token heartbeat pre-checks, failure diagnostics, and session context checkpoints.
 - **[`ahmetdotsh/agy-context`](https://github.com/ahmetdotsh/agy-context)** — Original Antigravity context inspection plugin.
 - **[`yottabit42/antigravity_headless`](https://github.com/yottabit42/antigravity_headless)** — Foundational headless Antigravity container concept.
 - **[`tsl0922/ttyd`](https://github.com/tsl0922/ttyd)** — Web Terminal powering Home Assistant Ingress and Standalone Docker sign-in.

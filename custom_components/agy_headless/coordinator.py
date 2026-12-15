@@ -54,12 +54,35 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=interval),
         )
         self.client = client
+        self._last_diagnosis_id: str | None = None
+        self._last_task_summary: str | None = None
+        self._last_routine_triggered_at: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
-            return await self.client.async_get_health()
+            data = await self.client.async_get_health()
         except AgyHeadlessError as err:
             raise UpdateFailed(str(err)) from err
+        self._emit_proactive_events(data)
+        return data
+
+    def _emit_proactive_events(self, data: dict[str, Any]) -> None:
+        """Emit deduplicated HA bus events for proactive routines, collapsed summaries, and diagnoses."""
+        diag = data.get("last_diagnosis")
+        if isinstance(diag, dict) and diag.get("diag_id") and diag.get("diag_id") != self._last_diagnosis_id:
+            if self._last_diagnosis_id is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_failure_diagnosed", dict(diag))
+            self._last_diagnosis_id = str(diag["diag_id"])
+        summary = data.get("last_task_summary")
+        if isinstance(summary, str) and summary and summary != self._last_task_summary:
+            if self._last_task_summary is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_task_summary", {"summary": summary})
+            self._last_task_summary = summary
+        rtn_ts = data.get("last_routine_triggered_at")
+        if isinstance(rtn_ts, str) and rtn_ts and rtn_ts != self._last_routine_triggered_at:
+            if self._last_routine_triggered_at is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_routine_triggered", {"triggered_at": rtn_ts})
+            self._last_routine_triggered_at = rtn_ts
 
 
 class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):

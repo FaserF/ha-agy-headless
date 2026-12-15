@@ -40,7 +40,15 @@ def test_services_yaml_matches_constants() -> None:
     import yaml
 
     svc_yaml = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
-    assert set(svc_yaml.keys()) == {"refresh_quota", "restart_instance", "handoff_to_paseo", "resume_task"}
+    assert set(svc_yaml.keys()) == {
+        "refresh_quota",
+        "restart_instance",
+        "handoff_to_paseo",
+        "resume_task",
+        "dispatch_thread",
+        "schedule_routine",
+        "checkpoint_context",
+    }
 
 
 def test_client_normalize_quota_payload() -> None:

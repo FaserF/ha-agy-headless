@@ -282,7 +282,7 @@ class AgyHeadlessClient:
                 "remote_control_active": bool(local.get("remote_control_active", info.get("state") == "started")),
                 "reachable": bool(local.get("reachable")) or info.get("state") == "started",
                 "authenticated": bool(local.get("authenticated", True)),
-                "version": local.get("version") or info.get("version"),
+                "version": local.get("version"),
                 "mac_address": local.get("mac_address"),
                 "terminal_port": local.get("terminal_port", 7681),
                 "state": local.get("state") or info.get("state") or "idle",
@@ -297,6 +297,11 @@ class AgyHeadlessClient:
                 "auto_resume_enabled": bool(local.get("auto_resume_enabled", True)),
                 "last_resumed_task_id": local.get("last_resumed_task_id"),
                 "last_resumed_at": local.get("last_resumed_at"),
+                "active_threads_count": int(local.get("active_threads_count") or 0),
+                "scheduled_routines_count": int(local.get("scheduled_routines_count") or 0),
+                "last_diagnosis": local.get("last_diagnosis"),
+                "last_task_summary": local.get("last_task_summary"),
+                "last_routine_triggered_at": local.get("last_routine_triggered_at"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -322,6 +327,11 @@ class AgyHeadlessClient:
             "auto_resume_enabled": bool(data.get("auto_resume_enabled", True)),
             "last_resumed_task_id": data.get("last_resumed_task_id"),
             "last_resumed_at": data.get("last_resumed_at"),
+            "active_threads_count": int(data.get("active_threads_count") or 0),
+            "scheduled_routines_count": int(data.get("scheduled_routines_count") or 0),
+            "last_diagnosis": data.get("last_diagnosis"),
+            "last_task_summary": data.get("last_task_summary"),
+            "last_routine_triggered_at": data.get("last_routine_triggered_at"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:
@@ -421,6 +431,46 @@ class AgyHeadlessClient:
         """Log out / remove an account from the target node."""
         return await self._post_action("accounts/logout", payload={"account": account}, timeout=30)
 
+    async def async_dispatch_thread(self, title: str, prompt: str, session_id: str | None = None) -> dict[str, Any]:
+        """Dispatch an isolated background worker thread on the target node."""
+        payload: dict[str, Any] = {"title": title, "prompt": prompt}
+        if session_id:
+            payload["session_id"] = session_id
+        return await self._post_action("threads", payload=payload, timeout=30)
+
+    async def async_schedule_routine(
+        self,
+        name: str,
+        schedule_expr: str,
+        prompt: str,
+        schedule_type: str = "interval",
+        precheck_type: str = "always",
+        precheck_target: str = "",
+    ) -> dict[str, Any]:
+        """Register a proactive routine or reminder with optional zero-token pre-check."""
+        return await self._post_action(
+            "routines",
+            payload={
+                "name": name,
+                "schedule_type": schedule_type,
+                "schedule_expr": schedule_expr,
+                "precheck_type": precheck_type,
+                "precheck_target": precheck_target,
+                "prompt": prompt,
+            },
+            timeout=20,
+        )
+
+    async def async_checkpoint_context(
+        self, session_id: str, summary: str, open_items: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Persist a compact session context checkpoint for recall."""
+        return await self._post_action(
+            "checkpoints",
+            payload={"session_id": session_id, "summary": summary, "open_items": open_items or []},
+            timeout=20,
+        )
+
     async def async_get_latest_cli_version(self, manifest_url: str) -> dict[str, Any]:
         """Fetch latest Antigravity CLI version from official manifest JSON."""
         try:
@@ -475,4 +525,7 @@ class AgyHeadlessClient:
 
     async def async_update_cli(self) -> None:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
-        await self._post_action("update-cli", timeout=90)
+        data = await self._post_action("update-cli", timeout=135)
+        if isinstance(data, dict) and data.get("ok") is False:
+            detail = str(data.get("error") or data.get("detail") or "CLI update failed")
+            raise CannotConnectError(detail)
