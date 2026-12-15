@@ -48,6 +48,7 @@ from .const import (
     POOL_STORAGE_VERSION,
 )
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
+from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .services import async_register_services
 
 
@@ -201,6 +202,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if {**entry.data, **entry.options}.get("auto_sync_integrations", True):
         hass.async_create_task(hass.services.async_call(DOMAIN, "sync_integrations", {}))
+    entry.async_create_background_task(
+        hass,
+        async_register_with_ha_sentinel(hass, entry),
+        f"{entry.domain}_ha_sentinel_discovery",
+    )
     return True
 
 
