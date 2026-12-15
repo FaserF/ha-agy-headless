@@ -73,7 +73,7 @@
           "auto_sync_integrations": "Auto-Sync Companion Configs on Startup",
           "mcphub_enabled": "Enable ha-mcphub Sync",
           "mcphub_url": "MCPHub API URL",
-          "mcphub_api_key": "MCPHub API Key",
+          "REDACTED_SECRET_19787": "MCPHub API Key",
           "paseo_enabled": "Enable Paseo Add-on Sync",
           "paseo_url": "Paseo API URL",
           "paseo_api_key": "Paseo API Key"
