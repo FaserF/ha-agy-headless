@@ -1,0 +1,211 @@
+"""Tests for Antigravity CLI version detection, shared update checks, and install."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.machinery
+import importlib.util
+import sys
+import types
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+PKG_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headless"
+
+
+def _ensure_ha_stubs() -> None:
+    """Install minimal Home Assistant module stubs when HA is not installed locally."""
+    if "homeassistant" in sys.modules:
+        return
+
+    def _pkg(name: str) -> types.ModuleType:
+        mod = types.ModuleType(name)
+        mod.__path__ = []
+        mod.__spec__ = importlib.machinery.ModuleSpec(name, None, is_package=True)
+        sys.modules[name] = mod
+        return mod
+
+    _pkg("homeassistant")
+    _pkg("homeassistant.components")
+    _pkg("homeassistant.components.update")
+    _pkg("homeassistant.config_entries")
+    _pkg("homeassistant.const")
+    _pkg("homeassistant.core")
+    _pkg("homeassistant.exceptions")
+    _pkg("homeassistant.helpers")
+    _pkg("homeassistant.helpers.entity_platform")
+    _pkg("homeassistant.helpers.update_coordinator")
+
+    class HomeAssistantError(Exception):
+        pass
+
+    sys.modules["homeassistant.exceptions"].HomeAssistantError = HomeAssistantError  # type: ignore[attr-defined]
+
+    upd = sys.modules["homeassistant.components.update"]
+
+    class UpdateEntity:
+        async def async_added_to_hass(self) -> None:
+            return None
+
+        async def async_update(self) -> None:
+            return None
+
+    class UpdateEntityFeature:
+        INSTALL = 1
+        RELEASE_NOTES = 2
+
+    upd.UpdateEntity = UpdateEntity  # type: ignore[attr-defined]
+    upd.UpdateEntityFeature = UpdateEntityFeature  # type: ignore[attr-defined]
+    sys.modules["homeassistant.config_entries"].ConfigEntry = MagicMock  # type: ignore[attr-defined]
+    sys.modules["homeassistant.core"].HomeAssistant = MagicMock  # type: ignore[attr-defined]
+    sys.modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = MagicMock  # type: ignore[attr-defined]
+
+    coord_mod = sys.modules["homeassistant.helpers.update_coordinator"]
+
+    class CoordinatorEntity:
+        def __init__(self, coordinator: object) -> None:
+            self.coordinator = coordinator
+
+        async def async_added_to_hass(self) -> None:
+            return None
+
+        async def async_update(self) -> None:
+            return None
+
+        @classmethod
+        def __class_getitem__(cls, _item: object) -> type[CoordinatorEntity]:
+            return cls
+
+    class DataUpdateCoordinator:
+        @classmethod
+        def __class_getitem__(cls, _item: object) -> type[DataUpdateCoordinator]:
+            return cls
+
+    class UpdateFailed(Exception):
+        pass
+
+    coord_mod.CoordinatorEntity = CoordinatorEntity  # type: ignore[attr-defined]
+    coord_mod.DataUpdateCoordinator = DataUpdateCoordinator  # type: ignore[attr-defined]
+    coord_mod.UpdateFailed = UpdateFailed  # type: ignore[attr-defined]
+
+    sys.modules["homeassistant.helpers.issue_registry"] = _pkg("homeassistant.helpers.issue_registry")
+    sys.modules["homeassistant.helpers.storage"] = _pkg("homeassistant.helpers.storage")
+    sys.modules["homeassistant.helpers.storage"].Store = MagicMock  # type: ignore[attr-defined]
+
+
+def _load_pkg_module(mod_name: str, filename: str) -> types.ModuleType:
+    _ensure_ha_stubs()
+    if "custom_components" not in sys.modules:
+        cc = types.ModuleType("custom_components")
+        cc.__path__ = [str(PKG_DIR.parent)]
+        sys.modules["custom_components"] = cc
+    if "custom_components.agy_headless" not in sys.modules:
+        pkg = types.ModuleType("custom_components.agy_headless")
+        pkg.__path__ = [str(PKG_DIR)]
+        sys.modules["custom_components.agy_headless"] = pkg
+    full_name = f"custom_components.agy_headless.{mod_name}"
+    if full_name in sys.modules:
+        return sys.modules[full_name]
+    spec = importlib.util.spec_from_file_location(full_name, PKG_DIR / filename)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[full_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.asyncio
+async def test_addon_health_never_falls_back_to_addon_version() -> None:
+    """Installed CLI version must not fall back to Supervisor add-on version (e.g. 1.1.0)."""
+    _load_pkg_module("const", "const.py")
+    _load_pkg_module("exceptions", "exceptions.py")
+    client_mod = _load_pkg_module("client", "client.py")
+
+    client = client_mod.AgyHeadlessClient(
+        session=MagicMock(),
+        instance_type=client_mod.INSTANCE_TYPE_ADDON,
+        addon_slug="antigravity-headless",
+    )
+    client._hassio_addon_info = AsyncMock(
+        return_value={"hostname": "local-antigravity-headless", "state": "started", "version": "1.1.0"}
+    )
+    client._get_json = AsyncMock(return_value={"running": True, "reachable": True})
+
+    health = await client.async_get_health()
+    assert health["version"] is None
+
+
+@pytest.mark.asyncio
+async def test_shared_github_check_runs_once_across_three_nodes() -> None:
+    """Three concurrent update entities must perform only one manifest + GitHub check."""
+    const_mod = _load_pkg_module("const", "const.py")
+    _load_pkg_module("exceptions", "exceptions.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    _load_pkg_module("client", "client.py")
+    _load_pkg_module("coordinator", "coordinator.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache()
+    shared_lock = asyncio.Lock()
+
+    manifest_calls = 0
+    gh_calls = 0
+
+    async def _fake_manifest(_url: str) -> dict[str, str]:
+        nonlocal manifest_calls
+        manifest_calls += 1
+        await asyncio.sleep(0.01)
+        return {"version": "1.5.31"}
+
+    async def _fake_gh(_url: str, etag: str | None = None) -> tuple[str, str, str, None]:
+        nonlocal gh_calls
+        gh_calls += 1
+        await asyncio.sleep(0.01)
+        return "## Release 1.5.31", "1.5.31", '"etag-1"', None
+
+    entities = []
+    for idx, inst_type in enumerate(
+        (const_mod.INSTANCE_TYPE_ADDON, const_mod.INSTANCE_TYPE_REMOTE, const_mod.INSTANCE_TYPE_REMOTE)
+    ):
+        client = MagicMock()
+        client.async_get_latest_cli_version = AsyncMock(side_effect=_fake_manifest)
+        client.async_get_github_release_notes = AsyncMock(side_effect=_fake_gh)
+        coord = MagicMock()
+        coord.data = {"version": "1.5.30"}
+        runtime = types.SimpleNamespace(
+            client=client,
+            health_coordinator=coord,
+            quota_coordinator=MagicMock(),
+            device_info={"identifiers": {("agy_headless", f"e{idx}")}},
+            instance_type=inst_type,
+            github_cache=shared_cache,
+            save_github_cache_cb=AsyncMock(),
+            github_lock=shared_lock,
+        )
+        entities.append(update_mod.AgyCliUpdateEntity(runtime, f"e{idx}"))
+
+    await asyncio.gather(*(ent._async_refresh_release_metadata() for ent in entities))
+
+    assert manifest_calls == 1
+    assert gh_calls == 1
+    assert all(ent.latest_version == "1.5.31" for ent in entities)
+
+
+@pytest.mark.asyncio
+async def test_update_cli_raises_when_ok_false() -> None:
+    """async_update_cli must raise CannotConnectError when backend returns ok=False."""
+    const_mod = _load_pkg_module("const", "const.py")
+    exc_mod = _load_pkg_module("exceptions", "exceptions.py")
+    client_mod = _load_pkg_module("client", "client.py")
+
+    client = client_mod.AgyHeadlessClient(
+        session=MagicMock(),
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        status_url="http://100.64.0.3:8091/status",
+    )
+    client._post_action = AsyncMock(return_value={"ok": False, "error": "installer_failed"})
+
+    with pytest.raises(exc_mod.CannotConnectError, match="installer_failed"):
+        await client.async_update_cli()

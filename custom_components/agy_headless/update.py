@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
@@ -65,9 +66,9 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
 
     @property
     def latest_version(self) -> str | None:
-        """Return latest Antigravity CLI version from cached manifest/GitHub."""
+        """Return latest Antigravity CLI version from shared cached manifest/GitHub."""
         cache = self._runtime.github_cache
-        return self._latest_version or (cache.latest_version if cache else None) or self.installed_version
+        return (cache.latest_version if cache else None) or self._latest_version or self.installed_version
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -83,46 +84,48 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         return None
 
     async def _async_refresh_release_metadata(self) -> None:
-        """Fetch manifest + GitHub release notes at most once per 24h with rate-limit backoff."""
-        cache = self._runtime.github_cache
-        if cache is not None and not cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS):
-            if cache.latest_version:
-                self._latest_version = cache.latest_version
-            if cache.release_notes:
-                self._release_notes = cache.release_notes
-            return
+        """Fetch manifest + GitHub release notes once across all nodes per 24h TTL."""
+        lock = self._runtime.github_lock
+        async with lock if lock is not None else nullcontext():
+            cache = self._runtime.github_cache
+            if cache is not None and not cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS):
+                if cache.latest_version:
+                    self._latest_version = cache.latest_version
+                if cache.release_notes:
+                    self._release_notes = cache.release_notes
+                return
 
-        manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
-        ver = manifest.get("version")
-        latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
-        if latest_ver:
-            self._latest_version = latest_ver
+            manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
+            ver = manifest.get("version")
+            latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
+            if latest_ver:
+                self._latest_version = latest_ver
 
-        etag = cache.etag if (cache and cache.release_notes) else None
-        notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
-            AGY_CLI_GITHUB_RELEASES_API, etag=etag
-        )
-        if not self._latest_version and gh_tag:
-            self._latest_version = gh_tag
-        if notes:
-            self._release_notes = notes
+            etag = cache.etag if (cache and cache.release_notes) else None
+            notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
+                AGY_CLI_GITHUB_RELEASES_API, etag=etag
+            )
+            if not self._latest_version and gh_tag:
+                self._latest_version = gh_tag
+            if notes:
+                self._release_notes = notes
 
-        if cache is not None:
-            if reset_ts is not None:
-                cache.record_rate_limit(reset_ts)
-            elif notes is None and etag and new_etag == etag and not reset_ts:
-                cache.record_not_modified()
-            elif notes or new_etag:
-                cache.record_success(
-                    latest_version=self._latest_version,
-                    release_notes=self._release_notes,
-                    etag=new_etag,
-                )
-            else:
-                # Failed to fetch release notes; record timestamp only so short retry window applies
-                cache.record_not_modified()
-            if self._runtime.save_github_cache_cb:
-                await self._runtime.save_github_cache_cb()
+            if cache is not None:
+                if reset_ts is not None:
+                    cache.record_rate_limit(reset_ts)
+                elif notes is None and etag and new_etag == etag and not reset_ts:
+                    cache.record_not_modified()
+                elif notes or new_etag or self._latest_version:
+                    cache.record_success(
+                        latest_version=self._latest_version,
+                        release_notes=self._release_notes,
+                        etag=new_etag,
+                    )
+                else:
+                    # Failed to fetch release notes; record timestamp only so short retry window applies
+                    cache.record_not_modified()
+                if self._runtime.save_github_cache_cb:
+                    await self._runtime.save_github_cache_cb()
 
     async def async_update(self) -> None:
         """Refresh installed version and (when 24h TTL elapsed) latest manifest & GitHub notes."""
@@ -133,11 +136,11 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         """Return Markdown release notes from 24h-cached GitHub Releases API + App notice."""
         await self._async_refresh_release_metadata()
         prefix = _ADDON_MANAGED_NOTE if self._runtime.instance_type == INSTANCE_TYPE_ADDON else ""
-        if self._release_notes:
-            return f"{prefix}{self._release_notes}"
         cache = self._runtime.github_cache
         if cache and cache.release_notes:
             return f"{prefix}{cache.release_notes}"
+        if self._release_notes:
+            return f"{prefix}{self._release_notes}"
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
         return f"{prefix}### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."

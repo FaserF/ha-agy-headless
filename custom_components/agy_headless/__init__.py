@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -63,6 +64,7 @@ class AgyHeadlessRuntimeData:
     instance_type: str = INSTANCE_TYPE_ADDON
     github_cache: GitHubReleaseCache | None = None
     save_github_cache_cb: Callable[[], Awaitable[None]] | None = None
+    github_lock: asyncio.Lock | None = None
 
 
 def _build_visit_url(active_account: str | None) -> str:
@@ -97,14 +99,22 @@ async def _async_get_account_pool(hass: HomeAssistant) -> tuple[AccountPoolCache
     return domain_data["_account_pool"], domain_data["_account_pool_store"]
 
 
-async def _async_get_github_cache(hass: HomeAssistant) -> tuple[GitHubReleaseCache, Store[dict[str, Any]]]:
+async def _async_get_github_cache(
+    hass: HomeAssistant,
+) -> tuple[GitHubReleaseCache, Store[dict[str, Any]], asyncio.Lock]:
     domain_data = hass.data.setdefault(DOMAIN, {})
     if "_github_release_cache" not in domain_data:
         store: Store[dict[str, Any]] = Store(hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY)
         loaded = await store.async_load()
         domain_data["_github_release_cache"] = GitHubReleaseCache(loaded if isinstance(loaded, dict) else None)
         domain_data["_github_release_store"] = store
-    return domain_data["_github_release_cache"], domain_data["_github_release_store"]
+    if "_github_release_lock" not in domain_data:
+        domain_data["_github_release_lock"] = asyncio.Lock()
+    return (
+        domain_data["_github_release_cache"],
+        domain_data["_github_release_store"],
+        domain_data["_github_release_lock"],
+    )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -115,7 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, title=DEFAULT_ADDON_NAME)
 
     pool, pool_store = await _async_get_account_pool(hass)
-    github_cache, github_store = await _async_get_github_cache(hass)
+    github_cache, github_store, github_lock = await _async_get_github_cache(hass)
 
     async def _save_pool() -> None:
         await pool_store.async_save(pool.export())
@@ -196,6 +206,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         instance_type=instance_type,
         github_cache=github_cache,
         save_github_cache_cb=_save_github_cache,
+        github_lock=github_lock,
     )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
