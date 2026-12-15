@@ -49,8 +49,10 @@ from .const import (
     POOL_STORAGE_VERSION,
 )
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
+from .frontend.panel import async_setup_panel
 from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .services import async_register_services
+from .ws_api import async_register_ws_api
 
 
 @dataclass
@@ -210,6 +212,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
+    async_register_ws_api(hass)
+    if hasattr(hass, "http"):
+        entry.async_on_unload(await async_setup_panel(hass))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if {**entry.data, **entry.options}.get("auto_sync_integrations", True):
         hass.async_create_task(hass.services.async_call(DOMAIN, "sync_integrations", {}))
