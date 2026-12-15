@@ -89,6 +89,18 @@ def test_addon_runtime_store_and_proactive_engine(tmp_path: Path) -> None:
     assert store.scheduled_routines_count() == 1
     assert rtn["routine_id"]
 
+    # Unified kv_store TTL & automatic retention cleanup
+    import time as _time
+
+    base_now = _time.time()
+    store.kv_set("temp_key", {"ok": True}, ttl_seconds=10.0, now=base_now)
+    assert store.kv_get("temp_key", now=base_now + 5.0) == {"ok": True}
+    assert store.kv_get("temp_key", now=base_now + 20.0) is None
+    store.kv_set("expired_key", {"x": 1}, ttl_seconds=5.0, now=base_now)
+    pruned = store.cleanup(now=base_now + 40 * 86400.0)
+    assert pruned["kv_expired"] >= 1
+    assert pruned["checkpoints_pruned"] >= 1
+
 
 def test_event_collapser_and_proactive_bus_events() -> None:
     _, proactive_engine = _load_addon_modules()

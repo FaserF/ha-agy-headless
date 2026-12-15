@@ -77,6 +77,18 @@ class AccountPoolCache:
         """Return JSON-serializable account pool snapshot."""
         return dict(self._accounts)
 
+    def prune_stale(self, max_age_seconds: float = 30 * 86400.0, now: float | None = None) -> int:
+        """Remove stale account records not checked within max_age_seconds."""
+        cur = time.time() if now is None else now
+        stale = [
+            em
+            for em, inf in self._accounts.items()
+            if float(inf.get("last_checked") or 0) > 0 and (cur - float(inf.get("last_checked") or 0)) > max_age_seconds
+        ]
+        for em in stale:
+            self._accounts.pop(em, None)
+        return len(stale)
+
     def merge_accounts(self, account_quotas: dict[str, dict[str, Any]], now: float | None = None) -> None:
         """Merge account-level quota/ToS records from any node update without clobbering known data with None."""
         cur = time.time() if now is None else now

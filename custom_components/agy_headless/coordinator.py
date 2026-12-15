@@ -311,11 +311,10 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Skipping auto-switch for %s: cooldown active", self._entry_id)
             return
         cur = str(data.get("active_account") or "").strip()
-        recent_excluded = {
-            em
-            for em, ts in list(self._last_switched_from.items())
-            if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
+        self._last_switched_from = {
+            em: ts for em, ts in self._last_switched_from.items() if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
         }
+        recent_excluded = set(self._last_switched_from.keys())
         allowed_emails = {str(a).strip() for a in (data.get("accounts") or []) if a} or None
         peer_busy_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
@@ -486,6 +485,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
             if quotas:
                 self._account_pool.merge_accounts(quotas)
+                self._account_pool.prune_stale()
                 if self._save_pool_cb:
                     await self._save_pool_cb()
             data.update(self._account_pool.summary())
