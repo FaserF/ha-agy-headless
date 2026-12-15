@@ -145,10 +145,15 @@ All events (`agy_headless_tos_alert`, `agy_headless_quota_exhausted`, `agy_headl
 
 ```yaml
 alias: "Antigravity: ToS & Verification Alert"
-mode: queued
+mode: single
+max_exceeded: silent
 trigger:
   - platform: event
     event_type: agy_headless_tos_alert
+condition:
+  - condition: template
+    value_template: >
+      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() > 900 }}
 action:
   - service: telegram_bot.send_message
     data:
@@ -170,12 +175,17 @@ action:
 
 ```yaml
 alias: "Antigravity: Quota Exhausted & Paseo Handoff"
-mode: queued
+mode: single
+max_exceeded: silent
 trigger:
   - platform: event
     event_type:
       - agy_headless_quota_exhausted
       - agy_headless_handoff_triggered
+condition:
+  - condition: template
+    value_template: >
+      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() > 900 }}
 action:
   - service: telegram_bot.send_message
     data:
@@ -199,12 +209,23 @@ action:
 
 ```yaml
 alias: "Antigravity: Account Switched or Reactivated"
-mode: queued
+mode: single
+max_exceeded: silent
 trigger:
   - platform: event
     event_type:
       - agy_headless_account_switched
       - agy_headless_account_reactivated
+condition:
+  - condition: template
+    value_template: >
+      {% set frm = (trigger.event.data.from_email | default('', true)) | trim | lower %}
+      {% set to_em = (trigger.event.data.to_email | default(trigger.event.data.email, true) | default('', true)) | trim | lower %}
+      {{ to_em != '' and frm != to_em }}
+  - condition: template
+    value_template: >
+      {% set is_manual = (trigger.event.data.reason | default('', true)) in ['manual_button', 'manual_select'] %}
+      {{ is_manual or (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() > 300 }}
 action:
   - service: telegram_bot.send_message
     data:
@@ -251,6 +272,10 @@ trigger:
     event_data:
       command: /agy_status
   - platform: event
+    event_type: telegram_command
+    event_data:
+      command: /agy_resume
+  - platform: event
     event_type: telegram_callback
     event_data:
       data: /agy_switch_node1
@@ -262,6 +287,10 @@ trigger:
     event_type: telegram_callback
     event_data:
       data: /agy_status
+  - platform: event
+    event_type: telegram_callback
+    event_data:
+      data: /agy_resume
 action:
   - variables:
       cmd: "{{ trigger.event.data.command | default(trigger.event.data.data, true) | default('') }}"
@@ -293,6 +322,11 @@ action:
                 • Node 1: {{ states('sensor.antigravity_headless_active_account') }} ({{ states('sensor.antigravity_headless_gemini_quota') }}%)
               inline_keyboard:
                 - "Switch Node 1:/agy_switch_node1, Refresh:/agy_refresh"
+      - conditions:
+          - condition: template
+            value_template: "{{ cmd == '/agy_resume' }}"
+        sequence:
+          - service: agy_headless.resume_task
       - conditions:
           - condition: template
             value_template: "{{ cmd in ['/agy_switch_node1', '/agy_switch'] }}"

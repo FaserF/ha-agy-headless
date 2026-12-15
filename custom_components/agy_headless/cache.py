@@ -7,6 +7,18 @@ from datetime import UTC, datetime
 from typing import Any
 
 
+def _parse_iso_ts(val: Any) -> float | None:
+    """Parse an ISO-8601 timestamp string into UTC epoch seconds."""
+    if not isinstance(val, str) or not val.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(val.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+    return dt.timestamp()
+
+
 class QuotaCache:
     """In-memory + serializable cache with positive TTL and negative error backoff."""
 
@@ -83,6 +95,73 @@ class AccountPoolCache:
             merged["last_checked"] = float(info.get("last_checked") or prev.get("last_checked") or cur)
             self._accounts[email] = merged
 
+    def mark_account_status(
+        self,
+        email: str,
+        *,
+        quota_exhausted: bool | None = None,
+        tos_healthy: bool | None = None,
+        tos_status: str | None = None,
+        propagate_family: bool = True,
+        now: float | None = None,
+    ) -> None:
+        """Update exhaustion/ToS status for a single account (and optionally its family siblings)."""
+        key = str(email or "").strip()
+        if not key:
+            return
+        cur = time.time() if now is None else now
+        targets = [key]
+        if propagate_family and quota_exhausted:
+            targets.extend(sorted(self.family_siblings(key)))
+        for idx, target in enumerate(targets):
+            entry = dict(self._accounts.get(target) or {"email": target})
+            if quota_exhausted is not None:
+                entry["quota_exhausted"] = quota_exhausted
+                if quota_exhausted:
+                    entry["gemini_rem"] = 0.0
+            if tos_healthy is not None and idx == 0:
+                entry["tos_healthy"] = tos_healthy
+                entry["eligible"] = tos_healthy
+            if tos_status is not None:
+                entry["tos_status"] = tos_status if idx == 0 else "family_quota_exhausted"
+            entry["last_checked"] = cur
+            self._accounts[target] = entry
+
+    def family_groups(self) -> dict[str, list[str]]:
+        """Infer Google Family Sharing groups from matching weekly/quota reset timestamps."""
+        buckets: list[tuple[float, list[str]]] = []
+        for email in sorted(self._accounts):
+            info = self._accounts[email]
+            rst = _parse_iso_ts(info.get("gemini_weekly_reset")) or _parse_iso_ts(info.get("claude_weekly_reset"))
+            if rst is None:
+                continue
+            matched = False
+            for bucket_ts, members in buckets:
+                if abs(bucket_ts - rst) <= 2.0:
+                    members.append(email)
+                    matched = True
+                    break
+            if not matched:
+                buckets.append((rst, [email]))
+        groups: dict[str, list[str]] = {}
+        idx = 1
+        for _, members in buckets:
+            if len(members) > 1:
+                groups[f"family_{idx}"] = members
+                idx += 1
+        return groups
+
+    def family_siblings(self, email: str) -> set[str]:
+        """Return other account emails inferred to share a Google Family quota with email."""
+        target = str(email or "").strip().lower()
+        if not target:
+            return set()
+        for members in self.family_groups().values():
+            lowered = {m.lower() for m in members}
+            if target in lowered:
+                return {m for m in members if m.lower() != target}
+        return set()
+
     def get_fresh_account(self, email: str, ttl_seconds: int, now: float | None = None) -> dict[str, Any] | None:
         """Return shared account snapshot if checked recently by any node."""
         entry = self._accounts.get(email)
@@ -105,7 +184,7 @@ class AccountPoolCache:
         excluded = {e.lower() for e in (exclude_emails or set()) if e}
         assigned = {e.lower() for e in (assigned_emails or set()) if e}
         allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
-        candidates: list[tuple[int, float, str]] = []
+        candidates: list[tuple[int, int, float, str]] = []
         for email, info in self._accounts.items():
             if allowed is not None and email.lower() not in allowed:
                 continue
@@ -125,11 +204,12 @@ class AccountPoolCache:
             if g_rem is not None and rem_pct <= 5.0:
                 continue
             unassigned_rank = 0 if email.lower() in assigned else 1
-            candidates.append((unassigned_rank, rem_pct, email))
+            known_quota_rank = 1 if g_rem is not None else 0
+            candidates.append((unassigned_rank, known_quota_rank, rem_pct, email))
         if not candidates:
             return None
-        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        return candidates[0][2]
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        return candidates[0][3]
 
     def next_ready_account(self, now: float | None = None) -> tuple[str | None, str | None]:
         """Return (earliest_future_reset_iso, email) among non-banned accounts waiting for reset."""
@@ -163,12 +243,15 @@ class AccountPoolCache:
             and bool(inf.get("eligible", True))
             and not bool(inf.get("quota_exhausted", False))
         ]
+        groups = self.family_groups()
+        email_to_group = {em: gid for gid, members in groups.items() for em in members}
         next_rst, next_em = self.next_ready_account()
         return {
             "healthy_accounts": len(healthy),
             "total_accounts": len(self._accounts),
             "next_account_ready": next_rst,
             "next_available_account": next_em,
+            "family_groups": groups,
             "accounts_summary": {
                 em: {
                     "gemini_rem": inf.get("gemini_rem"),
@@ -177,6 +260,7 @@ class AccountPoolCache:
                     "tos_healthy": inf.get("tos_healthy", True),
                     "quota_exhausted": inf.get("quota_exhausted", False),
                     "assigned_node": inf.get("assigned_node"),
+                    "family_group": email_to_group.get(em),
                 }
                 for em, inf in sorted(self._accounts.items())
             },

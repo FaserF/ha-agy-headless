@@ -20,11 +20,13 @@ from .client import AgyHeadlessClient
 from .const import (
     CACHE_STORAGE_KEY,
     CACHE_STORAGE_VERSION,
+    DEFAULT_AUTO_SWITCH_COOLDOWN,
     DEFAULT_HEALTH_SCAN_INTERVAL,
     DEFAULT_JITTER_SECONDS,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
+    DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS,
     DOMAIN,
     MIN_HEALTH_SCAN_INTERVAL,
     MIN_QUOTA_SCAN_INTERVAL,
@@ -101,6 +103,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_exhausted: bool | None = None
         self._last_unfinished_id: str | None = None
         self._last_resumed_at: str | None = None
+        self._last_auto_switch_ts: float = 0.0
+        self._last_switched_from: dict[str, float] = {}
+        self._last_health_exhausted_key: tuple[str, str] | None = None
         super().__init__(
             hass,
             _LOGGER,
@@ -169,10 +174,19 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         cur_data = dict(self.data or {})
         if cur_data.get("quota_exhausted") and cur_data.get("tos_status") == "rate_limited":
             return
+        active = str(cur_data.get("active_account") or "").strip()
+        source = str(health_data.get("quota_exhausted_source") or health_data.get("tos_status") or "local_logs")
+        health_key = (active, source)
+        if (
+            self._last_health_exhausted_key == health_key
+            and (time.time() - self._last_auto_switch_ts) < DEFAULT_AUTO_SWITCH_COOLDOWN
+        ):
+            return
+        self._last_health_exhausted_key = health_key
         cur_data["quota_exhausted"] = True
         cur_data["tos_status"] = "rate_limited"
         cur_data["backoff_state"] = "fallback"
-        cur_data["quota_exhausted_source"] = health_data.get("quota_exhausted_source") or "local_logs"
+        cur_data["quota_exhausted_source"] = source
         await self._maybe_auto_switch(cur_data)
         self._emit_transition_events(cur_data)
         self.async_set_updated_data(cur_data)
@@ -263,11 +277,22 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self.auto_switch_enabled:
             return
         g_raw = data.get("gemini_rem")
-        g_pct = (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw)) if isinstance(g_raw, (int, float)) else None
+        g_pct = (
+            (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw)) if isinstance(g_raw, (int, float)) else None
+        )
         low_quota = g_pct is not None and g_pct <= 5.0
         if not (data.get("quota_exhausted") or low_quota or not data.get("tos_healthy", True)):
             return
+        now = time.time()
+        if self._last_auto_switch_ts and (now - self._last_auto_switch_ts) < DEFAULT_AUTO_SWITCH_COOLDOWN:
+            _LOGGER.debug("Skipping auto-switch for %s: cooldown active", self._entry_id)
+            return
         cur = str(data.get("active_account") or "").strip()
+        recent_excluded = {
+            em
+            for em, ts in list(self._last_switched_from.items())
+            if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
+        }
         allowed_emails = {str(a).strip() for a in (data.get("accounts") or []) if a} or None
         peer_busy_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
@@ -279,13 +304,30 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if p_acc and (qdata.get("running") or int(qdata.get("agents_running") or 0) > 0):
                 peer_busy_emails.add(p_acc)
 
-        exclude = ({cur} if cur else set()) | peer_busy_emails
+        cur_family = self._account_pool.family_siblings(cur) if cur else set()
+        busy_family: set[str] = set()
+        for b_em in peer_busy_emails:
+            busy_family |= self._account_pool.family_siblings(b_em)
+
+        base_exclude = ({cur} if cur else set()) | recent_excluded
         candidate = self._account_pool.best_switch_candidate(
-            exclude_emails=exclude,
+            exclude_emails=base_exclude | peer_busy_emails | cur_family | busy_family,
             paid_only=not self._allow_free_accounts,
             allowed_emails=allowed_emails,
         )
-        if not candidate and peer_busy_emails:
+        if not candidate and (peer_busy_emails or busy_family):
+            candidate = self._account_pool.best_switch_candidate(
+                exclude_emails=base_exclude | cur_family,
+                paid_only=not self._allow_free_accounts,
+                allowed_emails=allowed_emails,
+            )
+        if not candidate and cur_family:
+            candidate = self._account_pool.best_switch_candidate(
+                exclude_emails=base_exclude,
+                paid_only=not self._allow_free_accounts,
+                allowed_emails=allowed_emails,
+            )
+        if not candidate and recent_excluded:
             candidate = self._account_pool.best_switch_candidate(
                 exclude_emails={cur} if cur else set(),
                 paid_only=not self._allow_free_accounts,
@@ -293,28 +335,52 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         if not candidate:
             local_quotas = data.get("account_quotas") or {}
-            accounts = [str(a).strip() for a in (data.get("accounts") or []) if a and str(a).strip() != cur]
+            accounts = [
+                str(a).strip()
+                for a in (data.get("accounts") or [])
+                if a and str(a).strip().lower() != cur.lower() and str(a).strip().lower() not in recent_excluded
+            ]
             pool_data = self._account_pool.export()
             for acc in accounts:
                 acc_info = local_quotas.get(acc) or pool_data.get(acc) or {}
                 if bool(acc_info.get("tos_healthy", True)) and not bool(acc_info.get("quota_exhausted", False)):
                     candidate = acc
                     break
-        if not candidate:
+        if not candidate or (cur and candidate.lower() == cur.lower()):
             return
+        if cur:
+            self._account_pool.mark_account_status(
+                cur,
+                quota_exhausted=True,
+                tos_healthy=bool(data.get("tos_healthy", True)),
+                tos_status=str(data.get("tos_status") or "rate_limited"),
+                now=now,
+            )
+            if self._save_pool_cb:
+                await self._save_pool_cb()
         try:
-            await self.client.async_switch_account(candidate, auto_resume=self.auto_resume_enabled)
+            res = await self.client.async_switch_account(candidate, auto_resume=self.auto_resume_enabled)
         except AgyHeadlessError as err:
             _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
             return
+        actual_to = str((res or {}).get("active_account") or candidate).strip() or candidate
+        self._last_auto_switch_ts = now
+        if cur:
+            self._last_switched_from[cur.lower()] = now
+        if cur and actual_to.lower() == cur.lower():
+            _LOGGER.warning(
+                "Auto-switch for %s did not change active account (%s); skipping event", self._entry_id, cur
+            )
+            return
         reason = "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
-        data["active_account"] = candidate
+        data["active_account"] = actual_to
         data["quota_exhausted"] = False
         data["tos_status"] = "ok"
         data["tos_healthy"] = True
         data["backoff_state"] = "active"
-        self._last_active_account = candidate
-        self.emit_account_switched(cur, candidate, reason, data)
+        self._last_active_account = actual_to
+        self._last_health_exhausted_key = None
+        self.emit_account_switched(cur, actual_to, reason, data)
         self._cache = QuotaCache()
 
     def _preserve_snapshot_fields(self, data: dict[str, Any]) -> None:

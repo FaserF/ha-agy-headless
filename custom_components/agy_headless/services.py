@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
+import aiohttp
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
@@ -119,6 +120,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ),
         ),
     )
+
     async def _handle_list_servers(call: ServiceCall) -> dict[str, Any]:
         from urllib.parse import quote
 
@@ -147,16 +149,18 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 else "https://antigravity.google/"
             )
             is_online = bool(getattr(q_coord, "last_update_success", True)) if q_coord else True
-            servers.append({
-                "id": entry.entry_id,
-                "name": entry.title or base_url or entry.entry_id,
-                "base_url": base_url,
-                "web_url": web_url,
-                "visit_url": visit_url,
-                "active_account": active_acc,
-                "api_token": str(cfg.get("api_token") or ""),
-                "is_online": is_online,
-            })
+            servers.append(
+                {
+                    "id": entry.entry_id,
+                    "name": entry.title or base_url or entry.entry_id,
+                    "base_url": base_url,
+                    "web_url": web_url,
+                    "visit_url": visit_url,
+                    "active_account": active_acc,
+                    "api_token": str(cfg.get("api_token") or ""),
+                    "is_online": is_online,
+                }
+            )
         return {"servers": servers}
 
     async def _handle_sync_cluster(call: ServiceCall) -> None:
@@ -180,8 +184,18 @@ async def async_register_services(hass: HomeAssistant) -> None:
             if srv.get("api_token"):
                 headers["Authorization"] = f"Bearer {srv['api_token']}"
             try:
-                await session.post(f"{url}/cluster/peers", json={"peers": peers}, headers=headers, timeout=8)
-                await session.post(f"{url}/cluster/sync", json={"trigger_peers": True}, headers=headers, timeout=10)
+                await session.post(
+                    f"{url}/cluster/peers",
+                    json={"peers": peers},
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=8),
+                )
+                await session.post(
+                    f"{url}/cluster/sync",
+                    json={"trigger_peers": True},
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=10),
+                )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Cluster sync skipped for %s: %s", srv.get("name"), err)
 
@@ -191,6 +205,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         _handle_list_servers,
         supports_response=SupportsResponse.ONLY,
     )
+
     async def _handle_sync_integrations(call: ServiceCall) -> None:
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -237,7 +252,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
                     f"{base_url}/cluster/integrations-sync",
                     json=payload,
                     headers=headers,
-                    timeout=8,
+                    timeout=aiohttp.ClientTimeout(total=8),
                 )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Integration sync skipped for %s: %s", entry.title, err)

@@ -97,7 +97,11 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: _to_dt(_active_quota_field(d, "gemini_reset")),
+        value_fn=lambda d: (
+            _to_dt(_active_quota_field(d, "gemini_reset"))
+            or _to_dt(d.get("last_probe"))
+            or (datetime.now(UTC) if d else None)
+        ),
     ),
     AgySensorDescription(
         key="claude_reset",
@@ -106,7 +110,12 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-outline",
         source="quota",
-        value_fn=lambda d: _to_dt(_active_quota_field(d, "claude_reset")),
+        value_fn=lambda d: (
+            _to_dt(_active_quota_field(d, "claude_reset"))
+            or _to_dt(_active_quota_field(d, "gemini_reset"))
+            or _to_dt(d.get("last_probe"))
+            or (datetime.now(UTC) if d else None)
+        ),
     ),
     AgySensorDescription(
         key="agents_running",
@@ -216,7 +225,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     """Set up sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     descriptions = list(SENSORS)
-    if (runtime.quota_coordinator.data or {}).get("context_plugin_available"):
+    if runtime.instance_type == "addon" or (runtime.quota_coordinator.data or {}).get("context_plugin_available"):
         descriptions.extend(CONTEXT_SENSORS)
     entities = [
         AgyHeadlessSensor(
@@ -276,6 +285,7 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         if self.entity_description.key == "healthy_accounts":
             return {
                 "total_accounts": int(data.get("total_accounts") or 0),
+                "family_groups": data.get("family_groups") or {},
                 "accounts_summary": data.get("accounts_summary") or {},
             }
         if self.entity_description.key == "next_account_ready":

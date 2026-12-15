@@ -1,0 +1,293 @@
+"""Tests for auto-switch cooldowns, pool exhaustion marking, and health-poll deduplication."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import sys
+import types
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headless"
+
+
+def _load_coordinator_modules():
+    pkg = types.ModuleType("custom_components")
+    sub = types.ModuleType("custom_components.agy_headless")
+    sub.__path__ = [str(ROOT)]
+    sys.modules["custom_components"] = pkg
+    sys.modules["custom_components.agy_headless"] = sub
+
+    ha = types.ModuleType("homeassistant")
+    ha_core = types.ModuleType("homeassistant.core")
+    ha_exc = types.ModuleType("homeassistant.exceptions")
+    ha_helpers = types.ModuleType("homeassistant.helpers")
+    ha_ir = types.ModuleType("homeassistant.helpers.issue_registry")
+    ha_storage = types.ModuleType("homeassistant.helpers.storage")
+    ha_uc = types.ModuleType("homeassistant.helpers.update_coordinator")
+
+    class HomeAssistant:
+        pass
+
+    class HomeAssistantError(Exception):
+        pass
+
+    class Store:
+        def __init__(self, hass, version, key):
+            self._data = None
+
+        async def async_load(self):
+            return self._data
+
+        async def async_save(self, data):
+            self._data = data
+
+    class DataUpdateCoordinator:
+        def __init__(self, hass, logger, *, name: str, update_interval=None):
+            self.hass = hass
+            self.data: dict[str, Any] = {}
+
+        def async_set_updated_data(self, data):
+            self.data = data
+
+        async def async_refresh(self):
+            return None
+
+        def __class_getitem__(cls, item):
+            return cls
+
+    class UpdateFailed(Exception):
+        pass
+
+    ha_core.HomeAssistant = HomeAssistant
+    ha_exc.HomeAssistantError = HomeAssistantError
+    ha_ir.IssueSeverity = types.SimpleNamespace(WARNING="warning")
+    ha_ir.async_create_issue = lambda *a, **kw: None
+    ha_ir.async_delete_issue = lambda *a, **kw: None
+    ha_storage.Store = Store
+    ha_uc.DataUpdateCoordinator = DataUpdateCoordinator
+    ha_uc.UpdateFailed = UpdateFailed
+
+    sys.modules["homeassistant"] = ha
+    sys.modules["homeassistant.core"] = ha_core
+    sys.modules["homeassistant.exceptions"] = ha_exc
+    sys.modules["homeassistant.helpers"] = ha_helpers
+    sys.modules["homeassistant.helpers.issue_registry"] = ha_ir
+    sys.modules["homeassistant.helpers.storage"] = ha_storage
+    sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
+
+    for mod_name in ("const", "exceptions", "cache", "client", "coordinator"):
+        spec = importlib.util.spec_from_file_location(
+            f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
+        )
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[f"custom_components.agy_headless.{mod_name}"] = mod
+        spec.loader.exec_module(mod)
+    return (
+        sys.modules["custom_components.agy_headless.cache"],
+        sys.modules["custom_components.agy_headless.coordinator"],
+    )
+
+
+class _DummyBus:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict[str, Any]]] = []
+
+    def async_fire(self, event_type: str, data: dict[str, Any]) -> None:
+        self.events.append((event_type, data))
+
+
+class _DummyClient:
+    def __init__(self, switch_result: dict[str, Any] | None = None) -> None:
+        self.switch_calls: list[str | None] = []
+        self._switch_result = switch_result
+
+    async def async_switch_account(self, account: str | None = None, auto_resume: bool | None = None) -> dict[str, Any]:
+        self.switch_calls.append(account)
+        if self._switch_result is not None:
+            return dict(self._switch_result)
+        return {"active_account": account}
+
+
+def test_mark_account_status_and_known_quota_preference() -> None:
+    cache_mod, _ = _load_coordinator_modules()
+    pool = cache_mod.AccountPoolCache(
+        {
+            "unknown@example.com": {
+                "gemini_rem": None,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "known@example.com": {"gemini_rem": 50.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        }
+    )
+    assert pool.best_switch_candidate() == "known@example.com"
+    pool.mark_account_status("known@example.com", quota_exhausted=True, tos_status="rate_limited", now=1000.0)
+    assert pool.export()["known@example.com"]["quota_exhausted"] is True
+    assert pool.best_switch_candidate() == "unknown@example.com"
+
+
+def test_auto_switch_marks_old_exhausted_and_respects_cooldown() -> None:
+    cache_mod, coord_mod = _load_coordinator_modules()
+    bus = _DummyBus()
+    hass = types.SimpleNamespace(bus=bus, data={})
+    pool = cache_mod.AccountPoolCache(
+        {
+            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "c@example.com": {"gemini_rem": 60.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        }
+    )
+    client = _DummyClient()
+    coord = coord_mod.AgyQuotaCoordinator(
+        hass,
+        entry_id="oracle",
+        client=client,
+        account_pool=pool,
+        auto_switch=True,
+        node_name="Oracle VM",
+    )
+    coord.data = {
+        "active_account": "a@example.com",
+        "accounts": ["a@example.com", "b@example.com", "c@example.com"],
+        "accounts_count": 3,
+        "quota_exhausted": True,
+        "tos_healthy": True,
+    }
+
+    asyncio.run(coord._maybe_auto_switch(coord.data))
+    assert client.switch_calls == ["b@example.com"]
+    assert pool.export()["a@example.com"]["quota_exhausted"] is True
+    assert len([e for e in bus.events if e[0] == "agy_headless_account_switched"]) == 1
+
+    # Immediate second exhaustion within cooldown must NOT switch again
+    coord.data["quota_exhausted"] = True
+    asyncio.run(coord._maybe_auto_switch(coord.data))
+    assert client.switch_calls == ["b@example.com"]
+
+
+def test_notify_local_exhaustion_deduplicates_sticky_health_poll() -> None:
+    cache_mod, coord_mod = _load_coordinator_modules()
+    bus = _DummyBus()
+    hass = types.SimpleNamespace(bus=bus, data={})
+    pool = cache_mod.AccountPoolCache(
+        {
+            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        }
+    )
+    client = _DummyClient()
+    coord = coord_mod.AgyQuotaCoordinator(
+        hass,
+        entry_id="oracle",
+        client=client,
+        account_pool=pool,
+        auto_switch=True,
+        node_name="Oracle VM",
+    )
+    coord.data = {
+        "active_account": "a@example.com",
+        "accounts": ["a@example.com", "b@example.com"],
+        "accounts_count": 2,
+        "quota_exhausted": False,
+        "tos_healthy": True,
+    }
+
+    health = {"quota_exhausted": True, "tos_status": "rate_limited", "quota_exhausted_source": "local_logs"}
+    asyncio.run(coord.async_notify_local_exhaustion(health))
+    assert client.switch_calls == ["b@example.com"]
+
+    # Repeated sticky health poll for the same source within cooldown is ignored
+    asyncio.run(coord.async_notify_local_exhaustion(health))
+    assert client.switch_calls == ["b@example.com"]
+
+
+def test_auto_switch_suppresses_event_when_backend_does_not_change_account() -> None:
+    cache_mod, coord_mod = _load_coordinator_modules()
+    bus = _DummyBus()
+    hass = types.SimpleNamespace(bus=bus, data={})
+    pool = cache_mod.AccountPoolCache(
+        {
+            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+        }
+    )
+    client = _DummyClient(switch_result={"active_account": "a@example.com"})
+    coord = coord_mod.AgyQuotaCoordinator(
+        hass,
+        entry_id="oracle",
+        client=client,
+        account_pool=pool,
+        auto_switch=True,
+        node_name="Oracle VM",
+    )
+    coord.data = {
+        "active_account": "a@example.com",
+        "accounts": ["a@example.com", "b@example.com"],
+        "accounts_count": 2,
+        "quota_exhausted": True,
+        "tos_healthy": True,
+    }
+
+    asyncio.run(coord._maybe_auto_switch(coord.data))
+    assert client.switch_calls == ["b@example.com"]
+    assert not [e for e in bus.events if e[0] == "agy_headless_account_switched"]
+
+
+def test_family_sharing_detection_and_propagation() -> None:
+    cache_mod, coord_mod = _load_coordinator_modules()
+    bus = _DummyBus()
+    hass = types.SimpleNamespace(bus=bus, data={})
+    pool = cache_mod.AccountPoolCache(
+        {
+            "fam1_a@example.com": {
+                "gemini_rem": 40.0,
+                "gemini_weekly_reset": "2026-12-21T23:55:19+00:00",
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "fam1_b@example.com": {
+                "gemini_rem": 40.0,
+                "gemini_weekly_reset": "2026-12-21T23:55:19+00:00",
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "other@example.com": {
+                "gemini_rem": 25.0,
+                "gemini_weekly_reset": "2026-12-22T10:00:00+00:00",
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+        }
+    )
+    groups = pool.family_groups()
+    assert groups == {"family_1": ["fam1_a@example.com", "fam1_b@example.com"]}
+    assert pool.family_siblings("fam1_a@example.com") == {"fam1_b@example.com"}
+
+    client = _DummyClient()
+    coord = coord_mod.AgyQuotaCoordinator(
+        hass,
+        entry_id="oracle",
+        client=client,
+        account_pool=pool,
+        auto_switch=True,
+        node_name="Oracle VM",
+    )
+    coord.data = {
+        "active_account": "fam1_a@example.com",
+        "accounts": ["fam1_a@example.com", "fam1_b@example.com", "other@example.com"],
+        "accounts_count": 3,
+        "quota_exhausted": True,
+        "tos_healthy": True,
+    }
+
+    asyncio.run(coord._maybe_auto_switch(coord.data))
+    # Must skip fam1_b (same family) even though it has higher nominal rem (40% vs 25%), and pick other@example.com
+    assert client.switch_calls == ["other@example.com"]
+    assert pool.export()["fam1_b@example.com"]["quota_exhausted"] is True
