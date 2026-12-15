@@ -217,13 +217,58 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif tos_status == "ok":
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
+    def emit_account_switched(
+        self,
+        from_email: str,
+        to_email: str,
+        reason: str,
+        data: dict[str, Any] | None = None,
+    ) -> None:
+        """Fire normalized agy_headless_account_switched event for HA automations & Telegram."""
+        snap = data or self.data or {}
+        target_info = self._account_pool.export().get(to_email) or {}
+        raw_rem = target_info.get("gemini_rem")
+        if raw_rem is None:
+            raw_rem = snap.get("gemini_rem")
+        rem_pct: float | None = None
+        if isinstance(raw_rem, (int, float)):
+            rem_f = float(raw_rem)
+            rem_pct = round(rem_f * 100.0 if rem_f <= 1.0 else rem_f, 1)
+        chooser_url = (
+            "https://accounts.google.com/AccountChooser?continue="
+            + quote("https://antigravity.google.com", safe="")
+            + "&Email="
+            + quote(to_email, safe="")
+        )
+        self.hass.bus.async_fire(
+            f"{DOMAIN}_account_switched",
+            {
+                "entry_id": self._entry_id,
+                "node_name": self._node_name,
+                "from_email": from_email,
+                "to_email": to_email,
+                "reason": reason,
+                "subscription": target_info.get("subscription") or snap.get("subscription"),
+                "gemini_rem": rem_pct,
+                "claude_rem": target_info.get("claude_rem"),
+                "gemini_reset": target_info.get("gemini_reset") or snap.get("gemini_reset"),
+                "healthy_accounts": snap.get("healthy_accounts"),
+                "total_accounts": snap.get("total_accounts"),
+                "remote_control_url": chooser_url,
+            },
+        )
+
     async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
         """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
         if not self.auto_switch_enabled:
             return
-        if not (data.get("quota_exhausted") or not data.get("tos_healthy", True)):
+        g_raw = data.get("gemini_rem")
+        g_pct = (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw)) if isinstance(g_raw, (int, float)) else None
+        low_quota = g_pct is not None and g_pct <= 5.0
+        if not (data.get("quota_exhausted") or low_quota or not data.get("tos_healthy", True)):
             return
         cur = str(data.get("active_account") or "").strip()
+        allowed_emails = {str(a).strip() for a in (data.get("accounts") or []) if a} or None
         peer_busy_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
             if eid == self._entry_id:
@@ -238,17 +283,20 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         candidate = self._account_pool.best_switch_candidate(
             exclude_emails=exclude,
             paid_only=not self._allow_free_accounts,
+            allowed_emails=allowed_emails,
         )
         if not candidate and peer_busy_emails:
             candidate = self._account_pool.best_switch_candidate(
                 exclude_emails={cur} if cur else set(),
                 paid_only=not self._allow_free_accounts,
+                allowed_emails=allowed_emails,
             )
         if not candidate:
-            pool_data = self._account_pool.export()
+            local_quotas = data.get("account_quotas") or {}
             accounts = [str(a).strip() for a in (data.get("accounts") or []) if a and str(a).strip() != cur]
+            pool_data = self._account_pool.export()
             for acc in accounts:
-                acc_info = pool_data.get(acc) or {}
+                acc_info = local_quotas.get(acc) or pool_data.get(acc) or {}
                 if bool(acc_info.get("tos_healthy", True)) and not bool(acc_info.get("quota_exhausted", False)):
                     candidate = acc
                     break
@@ -260,36 +308,13 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
             return
         reason = "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
-        target_info = self._account_pool.export().get(candidate) or {}
-        chooser_url = (
-            "https://accounts.google.com/AccountChooser?continue="
-            + quote("https://antigravity.google.com", safe="")
-            + "&Email="
-            + quote(candidate, safe="")
-        )
         data["active_account"] = candidate
         data["quota_exhausted"] = False
         data["tos_status"] = "ok"
         data["tos_healthy"] = True
         data["backoff_state"] = "active"
         self._last_active_account = candidate
-        self.hass.bus.async_fire(
-            f"{DOMAIN}_account_switched",
-            {
-                "entry_id": self._entry_id,
-                "node_name": self._node_name,
-                "from_email": cur,
-                "to_email": candidate,
-                "reason": reason,
-                "subscription": target_info.get("subscription") or data.get("subscription"),
-                "gemini_rem": target_info.get("gemini_rem"),
-                "claude_rem": target_info.get("claude_rem"),
-                "gemini_reset": target_info.get("gemini_reset"),
-                "healthy_accounts": data.get("healthy_accounts"),
-                "total_accounts": data.get("total_accounts"),
-                "remote_control_url": chooser_url,
-            },
-        )
+        self.emit_account_switched(cur, candidate, reason, data)
         self._cache = QuotaCache()
 
     def _preserve_snapshot_fields(self, data: dict[str, Any]) -> None:
@@ -335,6 +360,8 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if cached is not None and cached.get("tos_status") == "rate_limited":
                 out = {**cached, **self._account_pool.summary()}
                 self._preserve_snapshot_fields(out)
+                await self._maybe_auto_switch(out)
+                self._emit_transition_events(out)
                 return out
         try:
             data = await self.client.async_get_quota()
@@ -391,6 +418,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 **self._account_pool.summary(),
             }
             self._preserve_snapshot_fields(payload)
+            await self._maybe_auto_switch(payload)
             self._emit_transition_events(payload)
             self._cache.set_negative("quota", payload, self.negative_cache_seconds)
             await self._async_save_cache()

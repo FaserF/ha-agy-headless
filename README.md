@@ -153,6 +153,7 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "⚠️ Antigravity ToS / Verification Alert"
       message: |
         🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}
@@ -179,12 +180,15 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "🔄 Antigravity Quota / Fallback"
       message: |
         🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}
         👤 Account: {{ trigger.event.data.active_account | default("unknown", true) }}
         📊 Pool: {{ trigger.event.data.healthy_accounts | default("?") }}/{{ trigger.event.data.total_accounts | default("?") }} healthy
-        {% if trigger.event.data.next_available_account %}⏳ Next Ready: {{ trigger.event.data.next_available_account }} ({{ trigger.event.data.next_account_ready | as_timestamp | timestamp_custom('%d.%m %H:%M', true) if trigger.event.data.next_account_ready else 'unknown' }}){% endif %}
+        {% set nr = trigger.event.data.next_account_ready %}
+        {% set nr_ts = (nr | float(0)) if (nr is number) else as_timestamp(nr, 0) %}
+        {% if trigger.event.data.next_available_account %}⏳ Next Ready: {{ trigger.event.data.next_available_account }} ({{ nr_ts | timestamp_custom('%d.%m %H:%M', true) if nr_ts > 0 else 'unknown' }}){% endif %}
         🤖 Fallback: {{ trigger.event.data.target_node | default("omniroute", true) }}
 ```
 
@@ -205,13 +209,18 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "✅ Antigravity Account Switched"
       message: |
+        {% set gr = trigger.event.data.gemini_rem | float(-1) %}
+        {% set gp = (gr * 100 if 0 <= gr <= 1 else gr) | round(0) | int if gr >= 0 else '?' %}
+        {% set rst = trigger.event.data.gemini_reset %}
+        {% set rst_ts = (rst | float(0)) if (rst is number) else as_timestamp(rst, 0) %}
         🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default("pool") }}
         🔁 Switch: {{ trigger.event.data.from_email | default("-") }} → {{ trigger.event.data.to_email | default(trigger.event.data.email) }}
         💳 Plan: {{ trigger.event.data.subscription | default("unknown", true) }}
-        📊 Gemini: {{ trigger.event.data.gemini_rem | default("?") }}% | Pool: {{ trigger.event.data.healthy_accounts | default("?") }}/{{ trigger.event.data.total_accounts | default("?") }}
-        {% if trigger.event.data.gemini_reset %}⏳ Reset: {{ trigger.event.data.gemini_reset | as_timestamp | timestamp_custom('%d.%m %H:%M', true) }}{% endif %}
+        📊 Gemini: {{ gp }}% | Pool: {{ trigger.event.data.healthy_accounts | default("?") }}/{{ trigger.event.data.total_accounts | default("?") }}
+        {% if rst_ts > 0 %}⏳ Reset: {{ rst_ts | timestamp_custom('%d.%m %H:%M', true) }}{% endif %}
         📝 Reason: {{ trigger.event.data.reason | default("ok", true) }}
         {% if trigger.event.data.remote_control_url %}🔗 Open: {{ trigger.event.data.remote_control_url }}{% endif %}
 ```
@@ -219,7 +228,7 @@ action:
 </details>
 
 <details>
-<summary>4. Telegram Bot Commands (/agy_status, /agy_switch, /agy_refresh) & Inline Buttons</summary>
+<summary>4. Telegram Bot Commands & Inline Callbacks (/agy_status, /agy_switch, /agy_refresh)</summary>
 
 ```yaml
 alias: "Antigravity: Telegram Commands"
@@ -241,31 +250,52 @@ trigger:
     event_type: telegram_command
     event_data:
       command: /agy_status
+  - platform: event
+    event_type: telegram_callback
+    event_data:
+      data: /agy_switch_node1
+  - platform: event
+    event_type: telegram_callback
+    event_data:
+      data: /agy_refresh
+  - platform: event
+    event_type: telegram_callback
+    event_data:
+      data: /agy_status
 action:
+  - variables:
+      cmd: "{{ trigger.event.data.command | default(trigger.event.data.data, true) | default('') }}"
+  - if:
+      - condition: template
+        value_template: "{{ trigger.event.event_type == 'telegram_callback' }}"
+    then:
+      - service: telegram_bot.answer_callback_query
+        data:
+          callback_query_id: "{{ trigger.event.data.id }}"
   - choose:
       - conditions:
           - condition: template
-            value_template: "{{ trigger.event.data.command == '/agy_refresh' }}"
+            value_template: "{{ cmd == '/agy_refresh' }}"
         sequence:
           - service: agy_headless.refresh_quota
             data:
               force: true
       - conditions:
           - condition: template
-            value_template: "{{ trigger.event.data.command == '/agy_status' }}"
+            value_template: "{{ cmd == '/agy_status' }}"
         sequence:
           - service: telegram_bot.send_message
             data:
               chat_id: !secret telegram_chat_id
+              parse_mode: html
               message: |
                 📊 Antigravity Fleet Status
                 • Node 1: {{ states('sensor.antigravity_headless_active_account') }} ({{ states('sensor.antigravity_headless_gemini_quota') }}%)
-              data:
-                inline_keyboard:
-                  - "Switch Node 1:/agy_switch_node1, Refresh:/agy_refresh"
+              inline_keyboard:
+                - "Switch Node 1:/agy_switch_node1, Refresh:/agy_refresh"
       - conditions:
           - condition: template
-            value_template: "{{ trigger.event.data.command in ['/agy_switch_node1', '/agy_switch'] }}"
+            value_template: "{{ cmd in ['/agy_switch_node1', '/agy_switch'] }}"
         sequence:
           - variables:
               hint: "{{ (trigger.event.data.args | default([], true) | first | default('') | lower) }}"
@@ -300,15 +330,15 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "⏸️ Unfinished Antigravity Task Detected"
       message: |
         🖥️ Node: {{ trigger.event.data.node_name | default("node") }}
         🆔 Task: {{ trigger.event.data.unfinished_task_id }}
         ⏱️ Age: {{ trigger.event.data.unfinished_task_age_minutes | default("?") }} min
         📝 Reason: {{ trigger.event.data.unfinished_task_reason | default("interrupted") }}
-      data:
-        inline_keyboard:
-          - "Resume Now:/agy_resume, Switch Account:/agy_switch"
+      inline_keyboard:
+        - "Resume Now:/agy_resume, Switch Account:/agy_switch"
 ```
 
 </details>
@@ -326,6 +356,7 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "▶️ Antigravity Task Resumed"
       message: |
         🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.entry_id) }}
@@ -350,6 +381,7 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "🚨 Antigravity Task Still Unfinished (> 30m)"
       message: |
         🆔 Task: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'conversation_id') }}
@@ -370,6 +402,7 @@ action:
   - service: telegram_bot.send_message
     data:
       chat_id: !secret telegram_chat_id
+      parse_mode: html
       title: "📈 Antigravity Daily Digest"
       message: |
         💰 Today Cost: ${{ states('sensor.antigravity_home_assistant_app_estimated_cost_today') }}

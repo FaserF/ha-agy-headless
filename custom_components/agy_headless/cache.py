@@ -66,13 +66,21 @@ class AccountPoolCache:
         return dict(self._accounts)
 
     def merge_accounts(self, account_quotas: dict[str, dict[str, Any]], now: float | None = None) -> None:
-        """Merge account-level quota/ToS records from any node update."""
+        """Merge account-level quota/ToS records from any node update without clobbering known data with None."""
         cur = time.time() if now is None else now
         for email, info in account_quotas.items():
             if not email or not isinstance(info, dict):
                 continue
             prev = self._accounts.get(email, {})
-            merged = {**prev, **info, "email": email, "last_checked": float(info.get("last_checked") or cur)}
+            merged = dict(prev)
+            for k, v in info.items():
+                if v is None and merged.get(k) is not None:
+                    continue
+                merged[k] = v
+            if info.get("gemini_rem") is None and prev.get("quota_exhausted"):
+                merged["quota_exhausted"] = True
+            merged["email"] = email
+            merged["last_checked"] = float(info.get("last_checked") or prev.get("last_checked") or cur)
             self._accounts[email] = merged
 
     def get_fresh_account(self, email: str, ttl_seconds: int, now: float | None = None) -> dict[str, Any] | None:
@@ -91,12 +99,16 @@ class AccountPoolCache:
         exclude_emails: set[str] | None = None,
         assigned_emails: set[str] | None = None,
         paid_only: bool = True,
+        allowed_emails: set[str] | None = None,
     ) -> str | None:
         """Select highest-quota healthy account, rejecting ToS-banned, exhausted, and (by default) free accounts."""
         excluded = {e.lower() for e in (exclude_emails or set()) if e}
         assigned = {e.lower() for e in (assigned_emails or set()) if e}
+        allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
         candidates: list[tuple[int, float, str]] = []
         for email, info in self._accounts.items():
+            if allowed is not None and email.lower() not in allowed:
+                continue
             if email.lower() in excluded:
                 continue
             if not bool(info.get("tos_healthy", True)) or not bool(info.get("eligible", True)):
