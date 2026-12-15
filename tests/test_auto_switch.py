@@ -69,26 +69,43 @@ def _load_coordinator_modules():
     ha_uc.DataUpdateCoordinator = DataUpdateCoordinator
     ha_uc.UpdateFailed = UpdateFailed
 
-    sys.modules["homeassistant"] = ha
-    sys.modules["homeassistant.core"] = ha_core
-    sys.modules["homeassistant.exceptions"] = ha_exc
-    sys.modules["homeassistant.helpers"] = ha_helpers
-    sys.modules["homeassistant.helpers.issue_registry"] = ha_ir
-    sys.modules["homeassistant.helpers.storage"] = ha_storage
-    sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
-
-    for mod_name in ("const", "exceptions", "cache", "client", "coordinator"):
-        spec = importlib.util.spec_from_file_location(
-            f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
-        )
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[f"custom_components.agy_headless.{mod_name}"] = mod
-        spec.loader.exec_module(mod)
-    return (
-        sys.modules["custom_components.agy_headless.cache"],
-        sys.modules["custom_components.agy_headless.coordinator"],
+    ha_keys = (
+        "homeassistant",
+        "homeassistant.core",
+        "homeassistant.exceptions",
+        "homeassistant.helpers",
+        "homeassistant.helpers.issue_registry",
+        "homeassistant.helpers.storage",
+        "homeassistant.helpers.update_coordinator",
     )
+    saved_ha = {k: sys.modules.get(k) for k in ha_keys}
+    try:
+        sys.modules["homeassistant"] = ha
+        sys.modules["homeassistant.core"] = ha_core
+        sys.modules["homeassistant.exceptions"] = ha_exc
+        sys.modules["homeassistant.helpers"] = ha_helpers
+        sys.modules["homeassistant.helpers.issue_registry"] = ha_ir
+        sys.modules["homeassistant.helpers.storage"] = ha_storage
+        sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
+
+        for mod_name in ("const", "exceptions", "cache", "client", "coordinator"):
+            spec = importlib.util.spec_from_file_location(
+                f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
+            )
+            assert spec and spec.loader
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[f"custom_components.agy_headless.{mod_name}"] = mod
+            spec.loader.exec_module(mod)
+        return (
+            sys.modules["custom_components.agy_headless.cache"],
+            sys.modules["custom_components.agy_headless.coordinator"],
+        )
+    finally:
+        for k, orig in saved_ha.items():
+            if orig is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = orig
 
 
 class _DummyBus:
