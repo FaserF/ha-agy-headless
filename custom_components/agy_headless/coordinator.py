@@ -224,10 +224,26 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not (data.get("quota_exhausted") or not data.get("tos_healthy", True)):
             return
         cur = str(data.get("active_account") or "").strip()
+        peer_busy_emails: set[str] = set()
+        for eid, rt in self.hass.data.get(DOMAIN, {}).items():
+            if eid == self._entry_id:
+                continue
+            qc = getattr(rt, "quota_coordinator", None)
+            qdata = (qc.data if qc else None) or {}
+            p_acc = str(qdata.get("active_account") or "").strip()
+            if p_acc and (qdata.get("running") or int(qdata.get("agents_running") or 0) > 0):
+                peer_busy_emails.add(p_acc)
+
+        exclude = ({cur} if cur else set()) | peer_busy_emails
         candidate = self._account_pool.best_switch_candidate(
-            exclude_emails={cur} if cur else set(),
+            exclude_emails=exclude,
             paid_only=not self._allow_free_accounts,
         )
+        if not candidate and peer_busy_emails:
+            candidate = self._account_pool.best_switch_candidate(
+                exclude_emails={cur} if cur else set(),
+                paid_only=not self._allow_free_accounts,
+            )
         if not candidate:
             pool_data = self._account_pool.export()
             accounts = [str(a).strip() for a in (data.get("accounts") or []) if a and str(a).strip() != cur]

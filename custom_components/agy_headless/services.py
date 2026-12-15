@@ -21,6 +21,7 @@ SERVICE_RESTART_INSTANCE = "restart_instance"
 SERVICE_HANDOFF_TO_PASEO = "handoff_to_paseo"
 SERVICE_RESUME_TASK = "resume_task"
 SERVICE_LIST_SERVERS = "list_servers"
+SERVICE_SYNC_CLUSTER = "sync_cluster"
 
 EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
@@ -118,6 +119,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
         ),
     )
     async def _handle_list_servers(call: ServiceCall) -> dict[str, Any]:
+        from urllib.parse import quote
+
+        from homeassistant.helpers import device_registry as dr
+
+        dev_reg = dr.async_get(hass)
         servers: list[dict[str, Any]] = []
         for entry in hass.config_entries.async_entries(DOMAIN):
             cfg = {**entry.data, **entry.options}
@@ -127,22 +133,67 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 port = int(cfg.get("port") or 8091)
                 if host:
                     base_url = f"http://{host}:{port}"
-            coord = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-            is_online = bool(getattr(coord, "last_update_success", True)) if coord else True
+            web_url = str(cfg.get("web_url") or "").strip().rstrip("/")
+            if not web_url and base_url:
+                web_url = base_url.replace(":8091", ":7681")
+            rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            q_coord = getattr(rt, "quota_coordinator", None)
+            active_acc = str(((q_coord.data if q_coord else None) or {}).get("active_account") or "").strip()
+            dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+            visit_url = (dev.configuration_url if dev and dev.configuration_url else "") or (
+                f"https://accounts.google.com/AccountChooser?continue={quote('https://antigravity.google', safe='')}&Email={quote(active_acc, safe='')}"
+                if active_acc
+                else "https://antigravity.google/"
+            )
+            is_online = bool(getattr(q_coord, "last_update_success", True)) if q_coord else True
             servers.append({
                 "id": entry.entry_id,
                 "name": entry.title or base_url or entry.entry_id,
                 "base_url": base_url,
+                "web_url": web_url,
+                "visit_url": visit_url,
+                "active_account": active_acc,
                 "api_token": str(cfg.get("api_token") or ""),
                 "is_online": is_online,
             })
         return {"servers": servers}
+
+    async def _handle_sync_cluster(call: ServiceCall) -> None:
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        srv_resp = await _handle_list_servers(call)
+        servers = srv_resp.get("servers") or []
+        if len(servers) < 2:
+            return
+        session = async_get_clientsession(hass)
+        for srv in servers:
+            url = srv.get("base_url")
+            if not url:
+                continue
+            peers = [
+                {"id": p["id"], "name": p["name"], "url": p["base_url"], "api_token": p.get("api_token", "")}
+                for p in servers
+                if p["id"] != srv["id"] and p.get("base_url")
+            ]
+            headers = {"Content-Type": "application/json"}
+            if srv.get("api_token"):
+                headers["Authorization"] = f"Bearer {srv['api_token']}"
+            try:
+                await session.post(f"{url}/cluster/peers", json={"peers": peers}, headers=headers, timeout=8)
+                await session.post(f"{url}/cluster/sync", json={"trigger_peers": True}, headers=headers, timeout=10)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Cluster sync skipped for %s: %s", srv.get("name"), err)
 
     hass.services.async_register(
         DOMAIN,
         SERVICE_LIST_SERVERS,
         _handle_list_servers,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SYNC_CLUSTER,
+        _handle_sync_cluster,
     )
     hass.services.async_register(
         DOMAIN,
