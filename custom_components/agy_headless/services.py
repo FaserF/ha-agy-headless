@@ -133,14 +133,18 @@ async def async_register_services(hass: HomeAssistant) -> None:
         servers: list[dict[str, Any]] = []
         for entry in hass.config_entries.async_entries(DOMAIN):
             cfg = {**entry.data, **entry.options}
+            instance_type = str(cfg.get("instance_type") or "addon").strip()
+            status_url = str(cfg.get("status_url") or "").strip().rstrip("/")
             base_url = str(cfg.get("base_url") or cfg.get("url") or "").strip().rstrip("/")
+            if not base_url and status_url:
+                base_url = status_url.removesuffix("/status").removesuffix("/health")
             if not base_url:
                 host = str(cfg.get("host") or "").strip()
                 port = int(cfg.get("port") or 8091)
                 if host:
                     base_url = f"http://{host}:{port}"
             web_url = str(cfg.get("web_url") or "").strip().rstrip("/")
-            if not web_url and base_url:
+            if not web_url and base_url and ":8091" in base_url:
                 web_url = base_url.replace(":8091", ":7681")
             rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
             q_coord = getattr(rt, "quota_coordinator", None)
@@ -156,7 +160,9 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 {
                     "id": entry.entry_id,
                     "name": entry.title or base_url or entry.entry_id,
+                    "instance_type": instance_type,
                     "base_url": base_url,
+                    "status_url": status_url,
                     "web_url": web_url,
                     "visit_url": visit_url,
                     "active_account": active_acc,
