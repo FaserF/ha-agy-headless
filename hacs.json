@@ -2,7 +2,7 @@
   "name": "Antigravity Headless",
   "render_readme": true,
   "hide_default_branch": true,
-  "homeassistant": "2024.12.0",
+  "homeassistant": "2026.12.0",
   "zip_release": true,
   "filename": "agy_headless.zip"
 }
