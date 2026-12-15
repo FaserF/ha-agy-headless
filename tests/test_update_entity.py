@@ -46,15 +46,21 @@ def _ensure_ha_stubs() -> None:
     upd = sys.modules["homeassistant.components.update"]
 
     class UpdateEntity:
+        _attr_in_progress: bool = False
+
         async def async_added_to_hass(self) -> None:
             return None
 
         async def async_update(self) -> None:
             return None
 
+        def async_write_ha_state(self) -> None:
+            return None
+
     class UpdateEntityFeature:
         INSTALL = 1
         RELEASE_NOTES = 2
+        PROGRESS = 4
 
     upd.UpdateEntity = UpdateEntity  # type: ignore[attr-defined]
     upd.UpdateEntityFeature = UpdateEntityFeature  # type: ignore[attr-defined]
@@ -209,3 +215,34 @@ async def test_update_cli_raises_when_ok_false() -> None:
 
     with pytest.raises(exc_mod.CannotConnectError, match="installer_failed"):
         await client.async_update_cli()
+
+
+@pytest.mark.asyncio
+async def test_update_entity_install_progress_and_mismatch_error() -> None:
+    """async_install must toggle in_progress and raise HomeAssistantError if version did not update."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+    ha_exc = sys.modules["homeassistant.exceptions"]
+
+    shared_cache = cache_mod.GitHubReleaseCache({"latest_version": "1.5.31"})
+    client = MagicMock()
+    client.async_update_cli = AsyncMock(return_value=None)
+    coord = MagicMock()
+    coord.data = {"version": "1.5.30"}
+    coord.async_refresh = AsyncMock(return_value=None)
+    runtime = types.SimpleNamespace(
+        client=client,
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "dell")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=shared_cache,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "dell")
+
+    with pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"):
+        await ent.async_install(None, False)
+    assert ent._attr_in_progress is False

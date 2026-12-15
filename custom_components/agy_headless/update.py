@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -43,7 +44,7 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
     _attr_has_entity_name = True
     _attr_name = "Antigravity CLI"
     _attr_icon = "mdi:update"
-    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES
+    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.PROGRESS
 
     def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
         super().__init__(runtime.health_coordinator)
@@ -146,6 +147,20 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         return f"{prefix}### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
-        """Install/update Antigravity CLI on the target node."""
-        await self._runtime.client.async_update_cli()
-        await self._runtime.health_coordinator.async_refresh()
+        """Install/update Antigravity CLI on the target node with live HA progress & verification."""
+        old_ver = self.installed_version
+        target_ver = version or self.latest_version
+        self._attr_in_progress = True
+        self.async_write_ha_state()
+        try:
+            await self._runtime.client.async_update_cli()
+            await self._runtime.health_coordinator.async_refresh()
+            new_ver = self.installed_version
+            if target_ver and new_ver == old_ver and new_ver != target_ver:
+                raise HomeAssistantError(
+                    f"Antigravity CLI update finished, but installed version is still {new_ver or 'unknown'} "
+                    f"(expected {target_ver})."
+                )
+        finally:
+            self._attr_in_progress = False
+            self.async_write_ha_state()
