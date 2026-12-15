@@ -271,7 +271,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         allowed_emails = {str(a).strip() for a in (data.get("accounts") or []) if a} or None
         peer_busy_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
-            if eid == self._entry_id:
+            if eid.startswith("_") or eid == self._entry_id:
                 continue
             qc = getattr(rt, "quota_coordinator", None)
             qdata = (qc.data if qc else None) or {}
