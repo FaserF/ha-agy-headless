@@ -110,6 +110,10 @@ def _install_ha_stubs() -> None:
     ha_sel = _mod("homeassistant.components.select")
     ha_sel.SelectEntity = _BaseEntity
 
+    ha_upd = _mod("homeassistant.components.update")
+    ha_upd.UpdateEntity = _BaseEntity
+    ha_upd.UpdateEntityFeature = types.SimpleNamespace(INSTALL=1, RELEASE_NOTES=16, PROGRESS=4)
+
 
 def _load_pkg_module(mod_name: str) -> Any:
     _install_ha_stubs()
@@ -288,3 +292,46 @@ def test_quota_probe_parses_context_tui_and_agy_usage_groups() -> None:
     assert ctx["cost_today_usd"] == 0.42
     assert ctx["cost_30d_usd"] == 12.5
     assert ctx["subscription"] == "Pro"
+
+
+def test_empty_dict_and_update_entity_never_unknown_or_unavailable() -> None:
+    """Verify TIMESTAMP sensors, UpdateEntity, and cached entities never report unknown/unavailable."""
+    for name in ("const", "exceptions", "cache", "client", "coordinator", "sensor", "binary_sensor", "update"):
+        _load_pkg_module(name)
+    sensor_mod = sys.modules["custom_components.agy_headless.sensor"]
+    bs_mod = sys.modules["custom_components.agy_headless.binary_sensor"]
+    upd_mod = sys.modules["custom_components.agy_headless.update"]
+
+    empty_coord = types.SimpleNamespace(last_update_success=True, data={})
+    for desc in (*sensor_mod.SENSORS, *sensor_mod.CONTEXT_SENSORS):
+        ent = sensor_mod.AgyHeadlessSensor(empty_coord, "e1", None, desc)
+        assert ent.native_value is not None, f"{desc.key} returned None on empty data"
+
+    stale_coord = types.SimpleNamespace(
+        last_update_success=False,
+        data={"active_account": "a@example.com", "plan_tier": "pro_trial", "weekly_budget_usd": 35.0},
+    )
+    active_desc = next(d for d in sensor_mod.SENSORS if d.key == "active_account")
+    eta_desc = next(d for d in sensor_mod.CONTEXT_SENSORS if d.key == "burn_rate_eta")
+    active_ent = sensor_mod.AgyHeadlessSensor(stale_coord, "e1", None, active_desc)
+    eta_ent = sensor_mod.AgyHeadlessSensor(stale_coord, "e1", None, eta_desc)
+    assert active_ent.available is True
+    assert active_ent.extra_state_attributes["plan_tier"] == "pro_trial"
+    assert active_ent.extra_state_attributes["weekly_budget_usd"] == 35.0
+    assert eta_ent.extra_state_attributes["plan_tier"] == "pro_trial"
+
+    unfinished_desc = next(d for d in bs_mod.BINARY_SENSORS if d.key == "unfinished_tasks")
+    assert bs_mod.AgyHeadlessBinarySensor(stale_coord, "e1", None, unfinished_desc).available is True
+
+    rt = types.SimpleNamespace(
+        health_coordinator=empty_coord,
+        device_info=None,
+        instance_type="remote",
+        github_cache=None,
+        github_lock=None,
+        client=None,
+    )
+    upd = upd_mod.AgyCliUpdateEntity(rt, "e1")
+    assert upd.installed_version == "0.0.0"
+    assert upd.latest_version == "0.0.0"
+    assert upd.extra_state_attributes == {"managed_by_addon": False}

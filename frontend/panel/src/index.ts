@@ -37,9 +37,14 @@ interface AccountQuota {
   email: string;
   active?: boolean;
   tier?: string;
-  quota_pct?: number;
+  quota_pct?: number | null;
+  claude_pct?: number | null;
   rate_limited?: boolean;
-  cooldown_until?: string;
+  tos_healthy?: boolean;
+  tos_status?: string;
+  tos_source_account?: string | null;
+  family_group?: string | null;
+  cooldown_until?: string | null;
 }
 
 interface AgySnapshot {
@@ -335,24 +340,35 @@ export class AgyHeadlessPanel extends LitElement {
     return html`
       <div class="ha-tab-enter pool-grid">
         ${accounts.map((acc) => {
-          const pct = Math.max(0, Math.min(100, Number(acc.quota_pct ?? 100)));
-          const fillCls = acc.rate_limited || pct < 15 ? "neg" : pct < 40 ? "warn" : "";
+          const hasPct = acc.quota_pct !== null && acc.quota_pct !== undefined;
+          const pct = hasPct ? Math.max(0, Math.min(100, Number(acc.quota_pct))) : 0;
+          const tosBanned = acc.tos_healthy === false;
+          const fillCls = tosBanned || acc.rate_limited || (hasPct && pct < 15) ? "neg" : hasPct && pct < 40 ? "warn" : "";
+          const statusPill = tosBanned
+            ? renderStatusPill(
+                acc.tos_status === "family_tos_ban" ? "Family ToS Ban" : acc.tos_status || "ToS Banned",
+                "neg",
+              )
+            : acc.active
+              ? renderStatusPill("Active", "accent")
+              : acc.rate_limited
+                ? renderStatusPill("Rate Limited", "neg")
+                : renderStatusPill(acc.tier || "Ready", "pos");
           return html`
             <div class="ha-glass-card interactive">
               <div class="row-between">
                 <strong style="font-size:0.92rem;word-break:break-all">${acc.email}</strong>
-                ${acc.active
-                  ? renderStatusPill("Active", "accent")
-                  : acc.rate_limited
-                    ? renderStatusPill("Rate Limited", "neg")
-                    : renderStatusPill(acc.tier || "Ready", "pos")}
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  ${acc.family_group ? renderStatusPill(acc.family_group, "accent") : nothing}
+                  ${statusPill}
+                </div>
               </div>
-              <div class="quota-track" aria-label="Remaining quota ${pct}%">
-                <div class="quota-fill ${fillCls}" style="width:${pct}%"></div>
+              <div class="quota-track" aria-label="Remaining quota ${hasPct ? pct : 0}%">
+                <div class="quota-fill ${fillCls}" style="width:${hasPct ? pct : 0}%"></div>
               </div>
               <div class="row-between" style="margin-top:8px;font-size:0.78rem;color:var(--muted)">
-                <span>Quota: ${pct.toFixed(0)}%</span>
-                ${acc.cooldown_until ? html`<span>Cooldown: ${acc.cooldown_until}</span>` : nothing}
+                <span>Gemini: ${hasPct ? `${pct.toFixed(0)}%` : "—"}${acc.claude_pct !== null && acc.claude_pct !== undefined ? ` · Claude: ${Number(acc.claude_pct).toFixed(0)}%` : ""}</span>
+                ${acc.tos_source_account ? html`<span>Via: ${acc.tos_source_account}</span>` : acc.cooldown_until ? html`<span>Reset: ${acc.cooldown_until}</span>` : nothing}
               </div>
             </div>
           `;

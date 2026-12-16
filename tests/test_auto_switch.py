@@ -308,3 +308,43 @@ def test_family_sharing_detection_and_propagation() -> None:
     # Must skip fam1_b (same family) even though it has higher nominal rem (40% vs 25%), and pick other@example.com
     assert client.switch_calls == ["other@example.com"]
     assert pool.export()["fam1_b@example.com"]["quota_exhausted"] is True
+
+
+def test_family_admin_tos_ban_propagates_to_member_and_ws_snapshot() -> None:
+    cache_mod, _ = _load_coordinator_modules()
+    pool = cache_mod.AccountPoolCache()
+    pool.merge_accounts(
+        {
+            "admin@example.com": {
+                "gemini_rem": 0.0,
+                "gemini_weekly_reset": "2026-12-21T23:55:19+00:00",
+                "tos_healthy": False,
+                "tos_status": "tos_violation",
+                "eligible": False,
+                "last_checked": 200.0,
+            },
+            "member@example.com": {
+                "gemini_rem": 75.0,
+                "gemini_weekly_reset": "2026-12-21T23:55:19+00:00",
+                "tos_healthy": True,
+                "tos_status": "ok",
+                "eligible": True,
+                "last_checked": 100.0,
+            },
+            "healthy@example.com": {
+                "gemini_rem": 60.0,
+                "gemini_weekly_reset": "2026-12-22T10:00:00+00:00",
+                "tos_healthy": True,
+                "tos_status": "ok",
+                "eligible": True,
+                "last_checked": 150.0,
+            },
+        }
+    )
+    exported = pool.export()
+    assert exported["member@example.com"]["tos_healthy"] is False
+    assert exported["member@example.com"]["tos_status"] == "family_tos_ban"
+    assert exported["member@example.com"]["tos_source_account"] == "admin@example.com"
+    assert exported["member@example.com"]["eligible"] is False
+    assert exported["member@example.com"]["gemini_rem"] == 0.0
+    assert pool.best_switch_candidate(paid_only=False) == "healthy@example.com"

@@ -98,9 +98,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         icon="mdi:clock-outline",
         source="quota",
         value_fn=lambda d: (
-            _to_dt(_active_quota_field(d, "gemini_reset"))
-            or _to_dt(d.get("last_probe"))
-            or (datetime.now(UTC) if d else None)
+            _to_dt(_active_quota_field(d, "gemini_reset")) or _to_dt(d.get("last_probe")) or datetime.now(UTC)
         ),
     ),
     AgySensorDescription(
@@ -114,7 +112,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
             _to_dt(_active_quota_field(d, "claude_reset"))
             or _to_dt(_active_quota_field(d, "gemini_reset"))
             or _to_dt(d.get("last_probe"))
-            or (datetime.now(UTC) if d else None)
+            or datetime.now(UTC)
         ),
     ),
     AgySensorDescription(
@@ -142,14 +140,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:account-clock",
         source="quota",
-        value_fn=lambda d: (
-            _to_dt(d.get("next_account_ready"))
-            or (
-                _to_dt(d.get("last_probe")) or datetime.now(UTC)
-                if (int(d.get("healthy_accounts") or 0) > 0 or d.get("active_account"))
-                else None
-            )
-        ),
+        value_fn=lambda d: _to_dt(d.get("next_account_ready")) or _to_dt(d.get("last_probe")) or datetime.now(UTC),
     ),
     AgySensorDescription(
         key="backoff_state",
@@ -166,7 +157,7 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:history",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("last_probe")) or (datetime.now(UTC) if d else None),
+        value_fn=lambda d: _to_dt(d.get("last_probe")) or datetime.now(UTC),
     ),
     AgySensorDescription(
         key="active_threads",
@@ -284,6 +275,11 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         self._attr_device_info = device_info
 
     @property
+    def available(self) -> bool:
+        """Keep entity available whenever cached coordinator data exists."""
+        return bool(super().available or self.coordinator.data)
+
+    @property
     def native_value(self) -> Any:
         """Return sensor value from coordinator data."""
         return self.entity_description.value_fn(self.coordinator.data or {})
@@ -295,6 +291,13 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         if self.entity_description.key == "active_account":
             return {
                 "subscription": _active_quota_field(data, "subscription") or "Unknown",
+                "plan_tier": _active_quota_field(data, "plan_tier") or "unknown",
+                "weekly_budget_usd": (
+                    val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
+                ),
+                "five_hour_budget_usd": (
+                    val if (val := _active_quota_field(data, "five_hour_budget_usd")) is not None else 0.0
+                ),
                 "accounts": data.get("accounts") or [],
                 "accounts_count": int(data.get("accounts_count") or 0),
                 "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
@@ -330,6 +333,16 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "tokens_used": int(data.get("context_tokens_used") or 0),
                 "context_limit": int(data.get("context_limit") or 0),
                 "active_conversations": int(data.get("active_conversations") or 0),
+            }
+        if self.entity_description.key == "burn_rate_eta":
+            return {
+                "plan_tier": _active_quota_field(data, "plan_tier") or "unknown",
+                "weekly_budget_usd": (
+                    val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
+                ),
+                "five_hour_budget_usd": (
+                    val if (val := _active_quota_field(data, "five_hour_budget_usd")) is not None else 0.0
+                ),
             }
         if self.entity_description.key == "cost_today_usd":
             return {

@@ -21,11 +21,59 @@ def ws_snapshot(
     """Return aggregated health and quota snapshot for all active instances."""
     instances: list[dict[str, Any]] = []
     entries = hass.data.get(DOMAIN, {})
+    pool_obj = entries.get("_account_pool")
+    pool_map: dict[str, dict[str, Any]] = pool_obj.export() if pool_obj and hasattr(pool_obj, "export") else {}
+
+    def _build_account_items(quota_data: dict[str, Any], active_em: str | None) -> list[dict[str, Any]]:
+        local_q = quota_data.get("account_quotas") if isinstance(quota_data.get("account_quotas"), dict) else {}
+        summary_q = (
+            quota_data.get("accounts_summary") if isinstance(quota_data.get("accounts_summary"), dict) else {}
+        )
+        raw_list = quota_data.get("accounts") if isinstance(quota_data.get("accounts"), list) else []
+        ordered_emails: list[str] = []
+        seen: set[str] = set()
+        for em in [*raw_list, *local_q.keys(), *summary_q.keys(), *pool_map.keys()]:
+            s = str(em).strip()
+            if s and s not in seen:
+                seen.add(s)
+                ordered_emails.append(s)
+        items: list[dict[str, Any]] = []
+        for em in ordered_emails:
+            info = {**(pool_map.get(em) or {}), **(summary_q.get(em) or {}), **(local_q.get(em) or {})}
+            g_rem = info.get("gemini_rem")
+            if isinstance(g_rem, (int, float)):
+                pct = round(float(g_rem) * 100.0, 1) if float(g_rem) <= 1.0 else round(float(g_rem), 1)
+            else:
+                pct = None
+            c_rem = info.get("claude_rem")
+            c_pct = (
+                (round(float(c_rem) * 100.0, 1) if float(c_rem) <= 1.0 else round(float(c_rem), 1))
+                if isinstance(c_rem, (int, float))
+                else None
+            )
+            items.append(
+                {
+                    "email": em,
+                    "active": bool(active_em and em == active_em),
+                    "quota_pct": pct,
+                    "claude_pct": c_pct,
+                    "tier": info.get("subscription") or "Ready",
+                    "rate_limited": bool(info.get("quota_exhausted", False)),
+                    "tos_healthy": bool(info.get("tos_healthy", True)),
+                    "tos_status": info.get("tos_status") or "ok",
+                    "tos_source_account": info.get("tos_source_account"),
+                    "family_group": info.get("family_group"),
+                    "cooldown_until": info.get("gemini_reset"),
+                }
+            )
+        return items
+
     for entry_id, rt in entries.items():
         if str(entry_id).startswith("_") or not hasattr(rt, "health_coordinator"):
             continue
         health = rt.health_coordinator.data or {}
         quota = rt.quota_coordinator.data or {}
+        active_em = quota.get("active_account") or health.get("active_account")
         instances.append(
             {
                 "entry_id": entry_id,
@@ -33,11 +81,15 @@ def ws_snapshot(
                 "instance_type": getattr(rt, "instance_type", "addon"),
                 "healthy": bool(rt.health_coordinator.last_update_success),
                 "version": health.get("version"),
-                "active_account": quota.get("active_account") or health.get("active_account"),
-                "tos_status": health.get("tos_status"),
+                "active_account": active_em,
+                "tos_status": quota.get("tos_status") or health.get("tos_status"),
+                "tos_healthy": bool(quota.get("tos_healthy", True)),
+                "healthy_accounts": quota.get("healthy_accounts"),
+                "total_accounts": quota.get("total_accounts"),
+                "family_groups": quota.get("family_groups") or {},
                 "last_task_summary": health.get("last_task_summary"),
                 "last_diagnosis": health.get("last_diagnosis"),
-                "accounts": quota.get("accounts") or [],
+                "accounts": _build_account_items(quota, active_em),
             }
         )
     connection.send_result(msg["id"], {"instances": instances})

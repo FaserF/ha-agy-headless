@@ -94,6 +94,11 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
         self._attr_device_info = device_info
 
     @property
+    def available(self) -> bool:
+        """Keep entity available whenever cached coordinator data exists."""
+        return bool(super().available or self.coordinator.data)
+
+    @property
     def is_on(self) -> bool:
         """Return true if condition is active."""
         return self.entity_description.value_fn(self.coordinator.data or {})

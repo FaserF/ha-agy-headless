@@ -1938,17 +1938,17 @@ function Ye(e, t, n) {
 // shared/ha-ui/tokens.css.ts
 var Xe = o`
   :host {
-    --ha-ui-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --ha-ui-spring-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    --ha-ui-spring-slow: 320ms cubic-bezier(0.19, 1, 0.22, 1);
+    --ha-ui-spring: var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1));
+    --ha-ui-spring-fast: var(--faserf-spring-fast, 180ms cubic-bezier(0.22, 1, 0.36, 1));
+    --ha-ui-spring-slow: var(--faserf-spring-slow, 320ms cubic-bezier(0.19, 1, 0.22, 1));
 
-    --ha-ui-glass-bg: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 76%, transparent);
-    --ha-ui-glass-elevated: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 88%, transparent);
-    --ha-ui-glass-border: color-mix(in srgb, var(--primary-text-color, #ffffff) 11%, transparent);
-    --ha-ui-glass-highlight: inset 0 1px 0 color-mix(in srgb, var(--primary-text-color, #ffffff) 8%, transparent);
-    --ha-ui-glass-blur: blur(26px) saturate(170%);
-    --ha-ui-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.14);
-    --ha-ui-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.28);
+    --ha-ui-glass-bg: var(--faserf-glass-bg, color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 76%, transparent));
+    --ha-ui-glass-elevated: var(--faserf-glass-elevated, color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 88%, transparent));
+    --ha-ui-glass-border: var(--faserf-glass-border, color-mix(in srgb, var(--primary-text-color, #ffffff) 11%, transparent));
+    --ha-ui-glass-highlight: var(--faserf-glass-highlight, inset 0 1px 0 color-mix(in srgb, var(--primary-text-color, #ffffff) 8%, transparent));
+    --ha-ui-glass-blur: var(--faserf-glass-blur, blur(26px) saturate(170%));
+    --ha-ui-shadow-soft: var(--faserf-shadow-soft, 0 8px 28px rgba(0, 0, 0, 0.14));
+    --ha-ui-shadow-float: var(--faserf-shadow-float, 0 14px 36px rgba(0, 0, 0, 0.28));
   }
 
   .gpu-layer {
@@ -2245,19 +2245,22 @@ var Ze = class extends U {
 		return t.length ? N`
       <div class="ha-tab-enter pool-grid">
         ${t.map((e) => {
-			let t = Math.max(0, Math.min(100, Number(e.quota_pct ?? 100))), n = e.rate_limited || t < 15 ? "neg" : t < 40 ? "warn" : "";
+			let t = e.quota_pct !== null && e.quota_pct !== void 0, n = t ? Math.max(0, Math.min(100, Number(e.quota_pct))) : 0, r = e.tos_healthy === !1, i = r || e.rate_limited || t && n < 15 ? "neg" : t && n < 40 ? "warn" : "", a = r ? J(e.tos_status === "family_tos_ban" ? "Family ToS Ban" : e.tos_status || "ToS Banned", "neg") : e.active ? J("Active", "accent") : e.rate_limited ? J("Rate Limited", "neg") : J(e.tier || "Ready", "pos");
 			return N`
             <div class="ha-glass-card interactive">
               <div class="row-between">
                 <strong style="font-size:0.92rem;word-break:break-all">${e.email}</strong>
-                ${e.active ? J("Active", "accent") : e.rate_limited ? J("Rate Limited", "neg") : J(e.tier || "Ready", "pos")}
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  ${e.family_group ? J(e.family_group, "accent") : I}
+                  ${a}
+                </div>
               </div>
-              <div class="quota-track" aria-label="Remaining quota ${t}%">
-                <div class="quota-fill ${n}" style="width:${t}%"></div>
+              <div class="quota-track" aria-label="Remaining quota ${t ? n : 0}%">
+                <div class="quota-fill ${i}" style="width:${t ? n : 0}%"></div>
               </div>
               <div class="row-between" style="margin-top:8px;font-size:0.78rem;color:var(--muted)">
-                <span>Quota: ${t.toFixed(0)}%</span>
-                ${e.cooldown_until ? N`<span>Cooldown: ${e.cooldown_until}</span>` : I}
+                <span>Gemini: ${t ? `${n.toFixed(0)}%` : "—"}${e.claude_pct !== null && e.claude_pct !== void 0 ? ` · Claude: ${Number(e.claude_pct).toFixed(0)}%` : ""}</span>
+                ${e.tos_source_account ? N`<span>Via: ${e.tos_source_account}</span>` : e.cooldown_until ? N`<span>Reset: ${e.cooldown_until}</span>` : I}
               </div>
             </div>
           `;

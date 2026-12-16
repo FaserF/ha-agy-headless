@@ -52,6 +52,7 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         self._attr_unique_id = f"{entry_id}_cli_update"
         self._attr_device_info = runtime.device_info
         self._latest_version: str | None = None
+        self._last_installed_version: str | None = None
         self._release_notes: str | None = None
         self._attr_release_url = AGY_CLI_RELEASE_URL
 
@@ -61,18 +62,27 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
         await self._async_refresh_release_metadata()
 
     @property
-    def installed_version(self) -> str | None:
-        """Return currently installed Antigravity CLI version."""
-        return (self.coordinator.data or {}).get("version")
+    def available(self) -> bool:
+        """Keep entity available whenever cached coordinator data exists."""
+        return bool(super().available or self.coordinator.data)
 
     @property
-    def latest_version(self) -> str | None:
+    def installed_version(self) -> str:
+        """Return currently installed Antigravity CLI version."""
+        ver = (self.coordinator.data or {}).get("version")
+        if isinstance(ver, str) and ver.strip():
+            self._last_installed_version = ver.strip()
+            return self._last_installed_version
+        return self._last_installed_version or "0.0.0"
+
+    @property
+    def latest_version(self) -> str:
         """Return latest Antigravity CLI version from shared cached manifest/GitHub."""
         cache = self._runtime.github_cache
         return (cache.latest_version if cache else None) or self._latest_version or self.installed_version
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Expose transparent App-managed update notice on HA App instances."""
         if self._runtime.instance_type == INSTANCE_TYPE_ADDON:
             return {
@@ -82,7 +92,7 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
                     "manual CLI updates may reset on App restart."
                 ),
             }
-        return None
+        return {"managed_by_addon": False}
 
     async def _async_refresh_release_metadata(self) -> None:
         """Fetch manifest + GitHub release notes once across all nodes per 24h TTL."""

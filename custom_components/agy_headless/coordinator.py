@@ -488,6 +488,22 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._account_pool.prune_stale()
                 if self._save_pool_cb:
                     await self._save_pool_cb()
+            active_em = str(data.get("active_account") or "").strip()
+            if active_em:
+                active_pool = self._account_pool.export().get(active_em) or {}
+                if active_pool.get("tos_healthy") is False:
+                    data["tos_healthy"] = False
+                    data["tos_status"] = active_pool.get("tos_status") or "family_tos_ban"
+                    if active_pool.get("tos_source_account"):
+                        data["tos_source_account"] = active_pool["tos_source_account"]
+                    data["backoff_state"] = "paused"
+                elif active_pool.get("quota_exhausted"):
+                    data["quota_exhausted"] = True
+                    if active_pool.get("gemini_rem") is not None:
+                        data["gemini_rem"] = active_pool["gemini_rem"]
+                    data["backoff_state"] = "fallback"
+                if active_pool.get("family_group") and not data.get("family_group"):
+                    data["family_group"] = active_pool["family_group"]
             data.update(self._account_pool.summary())
             self._preserve_snapshot_fields(data)
             await self._maybe_auto_switch(data)

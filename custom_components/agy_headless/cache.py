@@ -6,6 +6,18 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+_NON_TOS_STATUSES = frozenset(
+    {
+        "ok",
+        "disabled",
+        "rate_limited",
+        "auth_expired",
+        "missing_token",
+        "unauthenticated",
+        "family_quota_exhausted",
+    }
+)
+
 
 def _parse_iso_ts(val: Any) -> float | None:
     """Parse an ISO-8601 timestamp string into UTC epoch seconds."""
@@ -106,6 +118,7 @@ class AccountPoolCache:
             merged["email"] = email
             merged["last_checked"] = float(info.get("last_checked") or prev.get("last_checked") or cur)
             self._accounts[email] = merged
+        self._reconcile_families()
 
     def mark_account_status(
         self,
@@ -122,8 +135,9 @@ class AccountPoolCache:
         if not key:
             return
         cur = time.time() if now is None else now
+        is_tos_ban = tos_healthy is False and str(tos_status or "violation").lower() not in _NON_TOS_STATUSES
         targets = [key]
-        if propagate_family and quota_exhausted:
+        if propagate_family and (quota_exhausted or is_tos_ban):
             targets.extend(sorted(self.family_siblings(key)))
         for idx, target in enumerate(targets):
             entry = dict(self._accounts.get(target) or {"email": target})
@@ -131,19 +145,91 @@ class AccountPoolCache:
                 entry["quota_exhausted"] = quota_exhausted
                 if quota_exhausted:
                     entry["gemini_rem"] = 0.0
-            if tos_healthy is not None and idx == 0:
+            if tos_healthy is not None and (idx == 0 or is_tos_ban):
                 entry["tos_healthy"] = tos_healthy
                 entry["eligible"] = tos_healthy
             if tos_status is not None:
-                entry["tos_status"] = tos_status if idx == 0 else "family_quota_exhausted"
+                if idx == 0:
+                    entry["tos_status"] = tos_status
+                elif is_tos_ban:
+                    entry["tos_status"] = "family_tos_ban"
+                    entry["tos_source_account"] = key
+                else:
+                    entry["tos_status"] = "family_quota_exhausted"
             entry["last_checked"] = cur
             self._accounts[target] = entry
+        self._reconcile_families()
+
+    def _reconcile_families(self) -> None:
+        """Propagate ToS bans and shared quota across detected Google Family groups."""
+        quota_fields = (
+            "gemini_rem",
+            "gemini_weekly_rem",
+            "claude_rem",
+            "claude_weekly_rem",
+            "gemini_reset",
+            "claude_reset",
+            "gemini_weekly_reset",
+            "claude_weekly_reset",
+        )
+        for gid, members in self.family_groups().items():
+            banned_source: tuple[str, str] | None = None
+            freshest_info: dict[str, Any] | None = None
+            freshest_ts = -1.0
+            any_exhausted = False
+            for em in members:
+                inf = self._accounts.get(em)
+                if not isinstance(inf, dict):
+                    continue
+                st = str(inf.get("tos_status") or "ok").strip().lower()
+                if inf.get("tos_healthy") is False and st not in _NON_TOS_STATUSES and banned_source is None:
+                    banned_source = (em, st)
+                if inf.get("quota_exhausted"):
+                    any_exhausted = True
+                ts = float(inf.get("last_checked") or 0)
+                has_q = inf.get("gemini_rem") is not None or inf.get("claude_rem") is not None
+                if has_q and ts >= freshest_ts:
+                    freshest_ts = ts
+                    freshest_info = inf
+
+            for em in members:
+                inf = self._accounts.get(em)
+                if not isinstance(inf, dict):
+                    continue
+                inf["family_group"] = gid
+                if freshest_info is not None:
+                    cur_ts = float(inf.get("last_checked") or 0)
+                    for qk in quota_fields:
+                        if (inf.get(qk) is None or cur_ts < freshest_ts) and freshest_info.get(qk) is not None:
+                            inf[qk] = freshest_info[qk]
+                if any_exhausted:
+                    inf["quota_exhausted"] = True
+                    inf["eligible"] = False
+                    if inf.get("gemini_rem") is None or float(inf.get("gemini_rem") or 0) > 0.05:
+                        inf["gemini_rem"] = 0.0
+                    if str(inf.get("tos_status") or "ok").lower() == "ok":
+                        inf["tos_status"] = "family_quota_exhausted"
+                if banned_source is not None:
+                    src_em, src_st = banned_source
+                    inf["tos_healthy"] = False
+                    inf["eligible"] = False
+                    if em != src_em:
+                        inf["tos_source_account"] = src_em
+                        if str(inf.get("tos_status") or "ok").lower() in ("ok", "family_quota_exhausted"):
+                            inf["tos_status"] = "family_tos_ban"
+                    else:
+                        inf["tos_status"] = src_st
 
     def family_groups(self) -> dict[str, list[str]]:
-        """Infer Google Family Sharing groups from matching weekly/quota reset timestamps."""
+        """Infer Google Family Sharing groups from explicit ID or matching weekly/quota reset timestamps."""
+        explicit_groups: dict[str, list[str]] = {}
         buckets: list[tuple[float, list[str]]] = []
         for email in sorted(self._accounts):
             info = self._accounts[email]
+            fg = info.get("family_group")
+            if isinstance(fg, str) and fg.strip() and not fg.startswith("family_"):
+                explicit_groups.setdefault(fg.strip(), []).append(email)
+                continue
             rst = _parse_iso_ts(info.get("gemini_weekly_reset")) or _parse_iso_ts(info.get("claude_weekly_reset"))
             if rst is None:
                 continue
@@ -155,10 +241,12 @@ class AccountPoolCache:
                     break
             if not matched:
                 buckets.append((rst, [email]))
-        groups: dict[str, list[str]] = {}
+        groups: dict[str, list[str]] = {gid: m for gid, m in explicit_groups.items() if len(m) > 1}
         idx = 1
         for _, members in buckets:
             if len(members) > 1:
+                while f"family_{idx}" in groups:
+                    idx += 1
                 groups[f"family_{idx}"] = members
                 idx += 1
         return groups
@@ -208,20 +296,23 @@ class AccountPoolCache:
                 continue
             if paid_only:
                 sub = str(info.get("subscription") or "").strip().lower()
-                if sub and "free" in sub:
+                pt = str(info.get("plan_tier") or "").strip().lower()
+                if pt == "free" or (sub and "free" in sub and "pro" not in sub):
                     continue
             g_rem = info.get("gemini_rem")
             rem = float(g_rem) if isinstance(g_rem, (int, float)) else 0.0
             rem_pct = rem * 100.0 if rem <= 1.0 else rem
             if g_rem is not None and rem_pct <= 5.0:
                 continue
+            pt_val = str(info.get("plan_tier") or info.get("subscription") or "").lower()
+            tier_rank = 3 if "ultra" in pt_val else 1 if "trial" in pt_val else 2 if "pro" in pt_val else 0
             unassigned_rank = 0 if email.lower() in assigned else 1
             known_quota_rank = 1 if g_rem is not None else 0
-            candidates.append((unassigned_rank, known_quota_rank, rem_pct, email))
+            candidates.append((unassigned_rank, known_quota_rank, round(rem_pct, 1), tier_rank, email))
         if not candidates:
             return None
-        candidates.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
-        return candidates[0][3]
+        candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True)
+        return candidates[0][4]
 
     def next_ready_account(self, now: float | None = None) -> tuple[str | None, str | None]:
         """Return (earliest_future_reset_iso, email) among non-banned accounts waiting for reset."""
@@ -270,6 +361,8 @@ class AccountPoolCache:
                     "claude_rem": inf.get("claude_rem"),
                     "gemini_reset": inf.get("gemini_reset"),
                     "tos_healthy": inf.get("tos_healthy", True),
+                    "tos_status": inf.get("tos_status", "ok"),
+                    "tos_source_account": inf.get("tos_source_account"),
                     "quota_exhausted": inf.get("quota_exhausted", False),
                     "assigned_node": inf.get("assigned_node"),
                     "family_group": email_to_group.get(em),
