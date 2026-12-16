@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { haUiPrimitiveStyles, haUiTokens } from "../../shared/ha-ui";
+import { haUiPrimitiveStyles, haUiTokens, renderStatusPill } from "../../shared/ha-ui";
 
 interface HassLike {
   callWS: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
@@ -68,6 +68,7 @@ export class AgyScrumTab extends LitElement {
   };
   @state() private _dbBackend = "sqlite";
   @state() private _omniAvailable = false;
+  @state() private _offline = false;
   @state() private _busy = false;
   @state() private _err = "";
   @state() private _title = "";
@@ -89,18 +90,22 @@ export class AgyScrumTab extends LitElement {
     this._err = "";
     try {
       const res = await this.hass.callWS<{
+        ok?: boolean;
+        offline?: boolean;
         tasks?: ScrumTask[];
         repos?: RepoItem[];
         settings?: Record<string, unknown>;
         dbBackend?: { backend?: string };
         omnirouteAvailable?: boolean;
       }>({ type: "agy_headless/scrum_state" });
+      this._offline = Boolean(res.offline);
       this._tasks = res.tasks || [];
       this._repos = res.repos || [];
       if (res.settings) this._settings = res.settings;
       this._dbBackend = res.dbBackend?.backend || "sqlite";
       this._omniAvailable = Boolean(res.omnirouteAvailable);
     } catch (err) {
+      this._offline = true;
       this._err = String(err);
     } finally {
       this._busy = false;
@@ -182,10 +187,10 @@ export class AgyScrumTab extends LitElement {
     return html`
       <div class="scrum-wrap">
         <div class="ha-glass-card scrum-bar">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.8rem">
-            <span>DB: <strong>${this._dbBackend.toUpperCase()}</strong></span>
-            <span>OmniRoute (${String(this._settings.omnifilter_model || "auto/smart")}): <strong>${this._omniAvailable ? (this._settings.omnifilter_enabled ? "ON" : "OFF") : "Offline"}</strong></span>
-            <span>24/7 Dispatch: <strong>${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}</strong></span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.8rem;align-items:center">
+            ${this._offline ? renderStatusPill("Add-on Scrum Offline", "warn") : renderStatusPill(`DB: ${this._dbBackend.toUpperCase()}`, "pos")}
+            ${renderStatusPill(`OmniRoute: ${this._omniAvailable ? (this._settings.omnifilter_enabled ? "ON" : "OFF") : "Offline"}`, this._omniAvailable && this._settings.omnifilter_enabled ? "pos" : "neutral")}
+            ${renderStatusPill(`24/7: ${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}`, this._settings.auto_dispatch_enabled ? "pos" : "neutral")}
           </div>
           <div style="display:flex;gap:6px">
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { omnifilter_enabled: !this._settings.omnifilter_enabled })}>Toggle OmniFilter</button>

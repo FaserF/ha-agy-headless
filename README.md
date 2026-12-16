@@ -1,11 +1,28 @@
-# 🚀 Antigravity Headless for Home Assistant
+<!-- readme:header-start -->
+# ha-agy-headless
 
+<!-- ha-marketplace:exclude-start -->
+[![CI](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
+[![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
+[![License](https://img.shields.io/github/license/FaserF/ha-agy-headless.svg?style=flat-square)](LICENSE)
+[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-agy-headless&category=integration)
+[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=agy_headless)
+[![Documentation](https://img.shields.io/badge/docs-Material--MkDocs-blue.svg?style=flat-square)](https://faserf.github.io/ha-agy-headless/)
+<!-- ha-marketplace:exclude-end -->
+
+## 🧭 Quick Links
+
+| | | | |
+| :--- | :--- | :--- | :--- |
+| [📖 Docs](https://faserf.github.io/ha-agy-headless/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) |
+| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+<!-- readme:header-end -->
+
+<!-- readme:custom-start -->
 <img src="https://raw.githubusercontent.com/FaserF/ha-agy-headless/main/custom_components/agy_headless/brand/logo.png" width="100" alt="Antigravity Headless Logo">
 
 <!-- ha-marketplace:exclude-start -->
-[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/Home_Assistant-Marketplace-41BDF5.svg?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
-[![Downloads (Current release)](<https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&style=flat-square>)](https://github.com/FaserF/ha-agy-headless/releases)
-[![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-agy-headless.svg)](https://github.com/FaserF/ha-agy-headless/releases)
 <!-- ha-marketplace:exclude-end -->
 
 > Monitor, manage, and automate headless **Google Antigravity CLI (`agy`)** instances directly inside Home Assistant — supporting the **Home Assistant App (Add-on)**, **Standalone Docker**, and **Remote Nodes**.
@@ -31,8 +48,6 @@
 
 <div align="center">
 
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
-[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/FaserF)
 
 </div>
 
@@ -52,7 +67,6 @@
 
 ### Home Assistant Marketplace (fka HACS) (Recommended)
 
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=FaserF&repository=ha-agy-headless&category=integration)
 
 1. Click the button above or add `https://github.com/FaserF/ha-agy-headless` (Category: **Integration**) as a custom repository in HACS.
 2. Install **Antigravity Headless** and restart Home Assistant.
@@ -458,3 +472,49 @@ action:
 - **[`tsl0922/ttyd`](https://github.com/tsl0922/ttyd)** — Web Terminal powering Home Assistant Ingress and Standalone Docker sign-in.
 - **[`morhimi/ha-antigravity-app`](https://github.com/morhimi/ha-antigravity-app)** — Inspiration and reference for ephemeral `/api/generate`, `github_token` validation, orphan summary pruning, and Home Assistant harness optimizations.
 - **Google Antigravity (`agy`)** — Official Antigravity CLI.
+<!-- readme:custom-end -->
+
+<!-- readme:install-start -->
+<!-- ha-marketplace:exclude-start -->
+## 📦 Installation
+
+### Home Assistant Marketplace (fka HACS) (Recommended)
+
+1. Open **Home Assistant Marketplace** (or **HACS**) in Home Assistant.
+2. Search for **ha-agy-headless** (or add `https://github.com/FaserF/ha-agy-headless` as a custom repository).
+3. Download the integration and restart Home Assistant.
+4. Add the integration via **Settings → Devices & Services → Add Integration** (`agy_headless`).
+
+<!-- ha-marketplace:exclude-end -->
+<!-- readme:install-end -->
+
+<!-- readme:support-start -->
+## ❤️ Support This Project
+
+> I maintain this project in my **free time** — bug hunting, new features, and testing on real hardware. Every donation helps keep open-source projects independent and 100% free.
+
+<div align="center">
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
+
+</div>
+<!-- readme:support-end -->
+
+<!-- readme:footer-start -->
+## 🤖 Autonomous Agent Commands
+
+Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
+
+- `@faserf-hermes-agent review` — Request an on-demand automated code review.
+- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.
+- `@faserf-hermes-agent help` — Display supported commands and capabilities.
+
+## 🤝 Contributing
+
+Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/ha-agy-headless/issues).
+
+## 📄 License
+
+Distributed under the [MIT License](LICENSE).
+<!-- readme:footer-end -->

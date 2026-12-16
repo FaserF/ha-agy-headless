@@ -40,17 +40,25 @@ def ws_snapshot(
         items: list[dict[str, Any]] = []
         for em in ordered_emails:
             info = {**(pool_map.get(em) or {}), **(summary_q.get(em) or {}), **(local_q.get(em) or {})}
+            tos_ok = bool(info.get("tos_healthy", True))
             g_rem = info.get("gemini_rem")
+            gw_rem = info.get("gemini_weekly_rem")
             if isinstance(g_rem, (int, float)):
-                pct = round(float(g_rem) * 100.0, 1) if float(g_rem) <= 1.0 else round(float(g_rem), 1)
+                pct: float | None = round(float(g_rem) * 100.0, 1) if float(g_rem) <= 1.0 else round(float(g_rem), 1)
             else:
                 pct = None
+            if isinstance(gw_rem, (int, float)):
+                gw_pct = round(float(gw_rem) * 100.0, 1) if float(gw_rem) <= 1.0 else round(float(gw_rem), 1)
+                pct = gw_pct if pct is None else min(pct, gw_pct)
             c_rem = info.get("claude_rem")
             c_pct = (
                 (round(float(c_rem) * 100.0, 1) if float(c_rem) <= 1.0 else round(float(c_rem), 1))
                 if isinstance(c_rem, (int, float))
                 else None
             )
+            if not tos_ok:
+                pct = 0.0
+                c_pct = 0.0
             items.append(
                 {
                     "email": em,
@@ -61,8 +69,8 @@ def ws_snapshot(
                     "plan_tier": info.get("plan_tier") or "unknown",
                     "weekly_budget_usd": info.get("weekly_budget_usd"),
                     "five_hour_budget_usd": info.get("five_hour_budget_usd"),
-                    "rate_limited": bool(info.get("quota_exhausted", False)),
-                    "tos_healthy": bool(info.get("tos_healthy", True)),
+                    "rate_limited": bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 5.0),
+                    "tos_healthy": tos_ok,
                     "tos_status": info.get("tos_status") or "ok",
                     "tos_source_account": info.get("tos_source_account"),
                     "family_group": info.get("family_group"),
@@ -127,14 +135,17 @@ async def ws_scrum_state(
     """Return live Scrum board state and discovered repositories."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
+        connection.send_result(msg["id"], {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"})
         return
     try:
         scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
         repos = await rt.client.async_scrum_request("GET", "api/repos")
         connection.send_result(msg["id"], {**scrum, "repos": repos.get("repos", [])})
     except Exception as err:
-        connection.send_error(msg["id"], "scrum_error", str(err))
+        connection.send_result(
+            msg["id"],
+            {"ok": False, "offline": True, "tasks": [], "repos": [], "error": str(err)},
+        )
 
 
 @websocket_api.websocket_command(
