@@ -26,11 +26,12 @@ def ws_snapshot(
     pool_map: dict[str, dict[str, Any]] = raw_pool if isinstance(raw_pool, dict) else {}
 
     def _build_account_items(quota_data: dict[str, Any], active_em: str | None) -> list[dict[str, Any]]:
-        local_q = quota_data.get("account_quotas") if isinstance(quota_data.get("account_quotas"), dict) else {}
-        summary_q = (
-            quota_data.get("accounts_summary") if isinstance(quota_data.get("accounts_summary"), dict) else {}
-        )
-        raw_list = quota_data.get("accounts") if isinstance(quota_data.get("accounts"), list) else []
+        raw_lq = quota_data.get("account_quotas")
+        local_q: dict[str, Any] = raw_lq if isinstance(raw_lq, dict) else {}
+        raw_sq = quota_data.get("accounts_summary")
+        summary_q: dict[str, Any] = raw_sq if isinstance(raw_sq, dict) else {}
+        raw_accs = quota_data.get("accounts")
+        raw_list: list[Any] = raw_accs if isinstance(raw_accs, list) else []
         ordered_emails: list[str] = []
         seen: set[str] = set()
         for em in [*raw_list, *local_q.keys(), *summary_q.keys(), *pool_map.keys()]:

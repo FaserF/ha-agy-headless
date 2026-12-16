@@ -40,19 +40,6 @@
 
 ---
 
-## ❤️ Support This Project
-
-> I maintain this integration in my **free time alongside my regular job** — bug hunting, new features, and testing across Home Assistant OS and Docker nodes.
->
-> **This project is and will always remain 100% free.** Every feature is available to everyone.
-
-<div align="center">
-
-
-</div>
-
----
-
 > [!CAUTION]
 > **Terms of Service & Rate-Limit Notice**
 >
@@ -66,7 +53,6 @@
 ## 📥 Installation
 
 ### Home Assistant Marketplace (fka HACS) (Recommended)
-
 
 1. Click the button above or add `https://github.com/FaserF/ha-agy-headless` (Category: **Integration**) as a custom repository in HACS.
 2. Install **Antigravity Headless** and restart Home Assistant.
