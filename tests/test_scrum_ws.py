@@ -17,7 +17,7 @@ async def test_client_ingress_api_url() -> None:
         client = AgyHeadlessClient(
             session,
             INSTANCE_TYPE_REMOTE,
-            status_url="http://192.168.1.50:8091/status",
+            status_url="http://192.168.1.50:7681/status",
         )
         assert client._ingress_api_url("api/scrum/tasks") == "http://192.168.1.50:7681/api/scrum/tasks"
 

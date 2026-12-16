@@ -48,6 +48,8 @@ def test_services_yaml_matches_constants() -> None:
         "dispatch_thread",
         "schedule_routine",
         "checkpoint_context",
+        "add_scrum_subtask",
+        "create_scrum_task",
     }
 
 
