@@ -28,12 +28,21 @@
           "api_token": "Bearer API Token (optional)",
           "oauth_json": "OAuth Token JSON (optional)"
         }
+      },
+      "privacy": {
+        "title": "Data Processing & Privacy",
+        "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}",
+        "data": {
+          "privacy_accepted": "I understand and accept this data processing"
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
       "invalid_auth": "Invalid authentication token.",
-      "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'."
+      "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'.",
+      "privacy_required": "Please confirm the data processing notice to continue.",
+      "unknown": "Unexpected error occurred."
     },
     "abort": {
       "already_configured": "This Antigravity Headless instance is already configured.",

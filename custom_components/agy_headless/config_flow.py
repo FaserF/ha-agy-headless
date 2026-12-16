@@ -13,7 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .client import AgyHeadlessClient
-from .config_flow_base import discover_companion_entries
+from .config_flow_base import BaseConfigFlow, BaseOptionsFlow, discover_companion_entries
 from .const import (
     CONF_ADDON_SLUG,
     CONF_ALLOW_FREE_ACCOUNTS,
@@ -148,7 +148,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
 
 
-class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
     """Handle a config flow for Antigravity Headless."""
 
     VERSION = 1
@@ -181,7 +181,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
                 await self.async_set_unique_id(str(unique_id))
                 self._abort_if_unique_id_configured()
-                return self.async_create_entry(title=clean[CONF_NAME], data=clean)
+                return await self.async_finish_with_privacy(title=clean[CONF_NAME], data=clean)
 
         schema = vol.Schema(
             {
@@ -225,7 +225,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         status_url = str(cfg.get("status_url") or (f"http://{host}:7681/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
+        return await self.async_finish_with_privacy(
             title=DEFAULT_ADDON_NAME,
             data=_clamp_settings(
                 {
@@ -244,7 +244,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         status_url = str(discovery_info.get("status_url") or (f"http://{host}:7681/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
+        return await self.async_finish_with_privacy(
             title=DEFAULT_ADDON_NAME,
             data=_clamp_settings(
                 {
@@ -313,7 +313,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return AgyHeadlessOptionsFlow()
 
 
-class AgyHeadlessOptionsFlow(config_entries.OptionsFlow):
+class AgyHeadlessOptionsFlow(BaseOptionsFlow):
     """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
