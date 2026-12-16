@@ -47,6 +47,9 @@
     "abort": {
       "already_configured": "Diese Antigravity Headless Instanz ist bereits konfiguriert.",
       "reauth_successful": "Erneute Anmeldung war erfolgreich."
+    },
+    "progress": {
+      "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft..."
     }
   },
   "options": {
