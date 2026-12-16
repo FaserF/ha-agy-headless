@@ -2019,7 +2019,7 @@ var Ze = class extends U {
 		super(...e), this._tab = "overview", this._sysTab = "config", this._about = {
 			subTab: "overview",
 			readmeSectionId: K.readmeSections[0]?.id ?? "overview"
-		}, this._cfg = { values: {} }, this._chatDraft = "", this._chatSending = !1, this._messages = [], this._busy = !1, this._msg = "", this._err = "";
+		}, this._cfg = { values: {} }, this._chatDraft = "", this._chatSending = !1, this._messages = [], this._busy = !1, this._msg = "", this._err = "", this._poolFilter = "all";
 	}
 	_openSystem(e = "config") {
 		this._tab = "system", this._sysTab = e, e === "config" && this.hass && !this._cfg.entries && !this._cfg.loading && this._loadConfig(), e === "about" && this._about.subTab === "issues" && !this._about.issues && !this._about.issuesLoading && this._loadIssues();
@@ -2224,8 +2224,12 @@ var Ze = class extends U {
           </div>
           <div class="ha-glass-card">
             <div class="ha-hero-eyebrow">Account Pool</div>
-            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">${e.accounts?.length ?? 0} Accounts</div>
-            <div class="ha-hero-sub">Auto-failover pool</div>
+            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">
+              ${e.healthy_accounts ?? e.accounts?.length ?? 0} / ${e.total_accounts ?? e.accounts?.length ?? 0} Healthy
+            </div>
+            <div class="ha-hero-sub">
+              ${e.plan_tier === "pro_trial" ? "Pro Trial ($35/wk · $5/5h)" : e.plan_tier === "pro" ? "Pro ($100/wk · $15/5h)" : e.subscription || "Auto-failover pool"}
+            </div>
           </div>
         </div>
 
@@ -2242,17 +2246,43 @@ var Ze = class extends U {
 		let e = this._snap?.instances?.[0];
 		if (!this._snap) return X(4, 96);
 		let t = e?.accounts ?? [];
-		return t.length ? N`
-      <div class="ha-tab-enter pool-grid">
-        ${t.map((e) => {
-			let t = e.quota_pct !== null && e.quota_pct !== void 0, n = t ? Math.max(0, Math.min(100, Number(e.quota_pct))) : 0, r = e.tos_healthy === !1, i = r || e.rate_limited || t && n < 15 ? "neg" : t && n < 40 ? "warn" : "", a = r ? J(e.tos_status === "family_tos_ban" ? "Family ToS Ban" : e.tos_status || "ToS Banned", "neg") : e.active ? J("Active", "accent") : e.rate_limited ? J("Rate Limited", "neg") : J(e.tier || "Ready", "pos");
+		if (!t.length) return Z({
+			title: "No Accounts in Pool",
+			subtitle: "Add Google accounts to your Antigravity Headless add-on to monitor quotas."
+		});
+		let n = t.filter((e) => this._poolFilter === "healthy" ? e.tos_healthy !== !1 && !e.rate_limited : this._poolFilter === "tos" ? e.tos_healthy === !1 : this._poolFilter !== "limited" || !!e.rate_limited && e.tos_healthy !== !1), r = t.filter((e) => e.tos_healthy === !1).length, i = t.filter((e) => !!e.rate_limited && e.tos_healthy !== !1).length, a = t.length - r - i;
+		return N`
+      <div class="ha-tab-enter">
+        <div class="row-between" style="margin-bottom:12px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="ha-ui-btn ${this._poolFilter === "all" ? "primary" : ""}" @click=${() => this._poolFilter = "all"}>
+              All (${t.length})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "healthy" ? "primary" : ""}" @click=${() => this._poolFilter = "healthy"}>
+              Healthy (${a})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "tos" ? "primary" : ""}" @click=${() => this._poolFilter = "tos"}>
+              ToS Banned (${r})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "limited" ? "primary" : ""}" @click=${() => this._poolFilter = "limited"}>
+              Rate Limited (${i})
+            </button>
+          </div>
+          <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => this._refreshQuota(e?.entry_id)}>
+            Refresh Pool
+          </button>
+        </div>
+        <div class="pool-grid">
+        ${n.map((e) => {
+			let t = e.quota_pct !== null && e.quota_pct !== void 0, n = t ? Math.max(0, Math.min(100, Number(e.quota_pct))) : 0, r = e.tos_healthy === !1, i = r || e.rate_limited || t && n < 15 ? "neg" : t && n < 40 ? "warn" : "", a = e.plan_tier === "pro_trial" ? "Pro Trial" : e.plan_tier === "pro" ? "Pro" : e.plan_tier === "ultra" ? "Ultra" : e.tier || "Ready", o = r ? J(e.tos_status === "family_tos_ban" ? "Family ToS Ban" : e.tos_status || "ToS Banned", "neg") : e.active ? J("Active", "accent") : e.rate_limited ? J("Rate Limited", "neg") : J(a, "pos");
 			return N`
             <div class="ha-glass-card interactive">
               <div class="row-between">
                 <strong style="font-size:0.92rem;word-break:break-all">${e.email}</strong>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                   ${e.family_group ? J(e.family_group, "accent") : I}
-                  ${a}
+                  ${e.plan_tier === "pro_trial" ? J("Pro Trial", "warn") : I}
+                  ${o}
                 </div>
               </div>
               <div class="quota-track" aria-label="Remaining quota ${t ? n : 0}%">
@@ -2265,11 +2295,9 @@ var Ze = class extends U {
             </div>
           `;
 		})}
+        </div>
       </div>
-    ` : Z({
-			title: "No Accounts in Pool",
-			subtitle: "Add Google accounts to your Antigravity Headless add-on to monitor quotas."
-		});
+    `;
 	}
 	_renderDiagnostics() {
 		let e = this._snap?.instances?.[0];
@@ -2425,5 +2453,5 @@ var Ze = class extends U {
       }
     `
 ], Ze);
-Q([W({ attribute: !1 })], $.prototype, "hass", void 0), Q([G()], $.prototype, "_tab", void 0), Q([G()], $.prototype, "_sysTab", void 0), Q([G()], $.prototype, "_about", void 0), Q([G()], $.prototype, "_cfg", void 0), Q([G()], $.prototype, "_snap", void 0), Q([G()], $.prototype, "_chatDraft", void 0), Q([G()], $.prototype, "_chatSending", void 0), Q([G()], $.prototype, "_messages", void 0), Q([G()], $.prototype, "_busy", void 0), Q([G()], $.prototype, "_msg", void 0), Q([G()], $.prototype, "_err", void 0), $ = Q([Se("agy-headless-panel")], $);
+Q([W({ attribute: !1 })], $.prototype, "hass", void 0), Q([G()], $.prototype, "_tab", void 0), Q([G()], $.prototype, "_sysTab", void 0), Q([G()], $.prototype, "_about", void 0), Q([G()], $.prototype, "_cfg", void 0), Q([G()], $.prototype, "_snap", void 0), Q([G()], $.prototype, "_chatDraft", void 0), Q([G()], $.prototype, "_chatSending", void 0), Q([G()], $.prototype, "_messages", void 0), Q([G()], $.prototype, "_busy", void 0), Q([G()], $.prototype, "_msg", void 0), Q([G()], $.prototype, "_err", void 0), Q([G()], $.prototype, "_poolFilter", void 0), $ = Q([Se("agy-headless-panel")], $);
 export { $ as AgyHeadlessPanel };

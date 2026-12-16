@@ -37,6 +37,9 @@ interface AccountQuota {
   email: string;
   active?: boolean;
   tier?: string;
+  plan_tier?: string;
+  weekly_budget_usd?: number | null;
+  five_hour_budget_usd?: number | null;
   quota_pct?: number | null;
   claude_pct?: number | null;
   rate_limited?: boolean;
@@ -55,7 +58,13 @@ interface AgySnapshot {
     healthy: boolean;
     version?: string;
     active_account?: string;
+    plan_tier?: string;
+    subscription?: string;
+    weekly_budget_usd?: number | null;
+    five_hour_budget_usd?: number | null;
     tos_status?: string;
+    healthy_accounts?: number | null;
+    total_accounts?: number | null;
     last_task_summary?: string;
     last_diagnosis?: { diag_id?: string; summary?: string; root_cause?: string };
     accounts?: AccountQuota[];
@@ -128,6 +137,7 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _busy = false;
   @state() private _msg = "";
   @state() private _err = "";
+  @state() private _poolFilter: "all" | "healthy" | "tos" | "limited" = "all";
 
   private _openSystem(sub: "config" | "about" = "config"): void {
     this._tab = "system";
@@ -310,8 +320,16 @@ export class AgyHeadlessPanel extends LitElement {
           </div>
           <div class="ha-glass-card">
             <div class="ha-hero-eyebrow">Account Pool</div>
-            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">${inst.accounts?.length ?? 0} Accounts</div>
-            <div class="ha-hero-sub">Auto-failover pool</div>
+            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">
+              ${inst.healthy_accounts ?? inst.accounts?.length ?? 0} / ${inst.total_accounts ?? inst.accounts?.length ?? 0} Healthy
+            </div>
+            <div class="ha-hero-sub">
+              ${inst.plan_tier === "pro_trial"
+                ? "Pro Trial ($35/wk · $5/5h)"
+                : inst.plan_tier === "pro"
+                  ? "Pro ($100/wk · $15/5h)"
+                  : inst.subscription || "Auto-failover pool"}
+            </div>
           </div>
         </div>
 
@@ -337,13 +355,50 @@ export class AgyHeadlessPanel extends LitElement {
         subtitle: "Add Google accounts to your Antigravity Headless add-on to monitor quotas.",
       });
     }
+    const filtered = accounts.filter((acc) => {
+      if (this._poolFilter === "healthy") return acc.tos_healthy !== false && !acc.rate_limited;
+      if (this._poolFilter === "tos") return acc.tos_healthy === false;
+      if (this._poolFilter === "limited") return Boolean(acc.rate_limited) && acc.tos_healthy !== false;
+      return true;
+    });
+    const tosCount = accounts.filter((a) => a.tos_healthy === false).length;
+    const limCount = accounts.filter((a) => Boolean(a.rate_limited) && a.tos_healthy !== false).length;
+    const okCount = accounts.length - tosCount - limCount;
     return html`
-      <div class="ha-tab-enter pool-grid">
-        ${accounts.map((acc) => {
+      <div class="ha-tab-enter">
+        <div class="row-between" style="margin-bottom:12px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="ha-ui-btn ${this._poolFilter === "all" ? "primary" : ""}" @click=${() => (this._poolFilter = "all")}>
+              All (${accounts.length})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "healthy" ? "primary" : ""}" @click=${() => (this._poolFilter = "healthy")}>
+              Healthy (${okCount})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "tos" ? "primary" : ""}" @click=${() => (this._poolFilter = "tos")}>
+              ToS Banned (${tosCount})
+            </button>
+            <button class="ha-ui-btn ${this._poolFilter === "limited" ? "primary" : ""}" @click=${() => (this._poolFilter = "limited")}>
+              Rate Limited (${limCount})
+            </button>
+          </div>
+          <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => this._refreshQuota(inst?.entry_id)}>
+            Refresh Pool
+          </button>
+        </div>
+        <div class="pool-grid">
+        ${filtered.map((acc) => {
           const hasPct = acc.quota_pct !== null && acc.quota_pct !== undefined;
           const pct = hasPct ? Math.max(0, Math.min(100, Number(acc.quota_pct))) : 0;
           const tosBanned = acc.tos_healthy === false;
           const fillCls = tosBanned || acc.rate_limited || (hasPct && pct < 15) ? "neg" : hasPct && pct < 40 ? "warn" : "";
+          const tierLabel =
+            acc.plan_tier === "pro_trial"
+              ? "Pro Trial"
+              : acc.plan_tier === "pro"
+                ? "Pro"
+                : acc.plan_tier === "ultra"
+                  ? "Ultra"
+                  : acc.tier || "Ready";
           const statusPill = tosBanned
             ? renderStatusPill(
                 acc.tos_status === "family_tos_ban" ? "Family ToS Ban" : acc.tos_status || "ToS Banned",
@@ -353,13 +408,14 @@ export class AgyHeadlessPanel extends LitElement {
               ? renderStatusPill("Active", "accent")
               : acc.rate_limited
                 ? renderStatusPill("Rate Limited", "neg")
-                : renderStatusPill(acc.tier || "Ready", "pos");
+                : renderStatusPill(tierLabel, "pos");
           return html`
             <div class="ha-glass-card interactive">
               <div class="row-between">
                 <strong style="font-size:0.92rem;word-break:break-all">${acc.email}</strong>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
                   ${acc.family_group ? renderStatusPill(acc.family_group, "accent") : nothing}
+                  ${acc.plan_tier === "pro_trial" ? renderStatusPill("Pro Trial", "warn") : nothing}
                   ${statusPill}
                 </div>
               </div>
@@ -373,6 +429,7 @@ export class AgyHeadlessPanel extends LitElement {
             </div>
           `;
         })}
+        </div>
       </div>
     `;
   }

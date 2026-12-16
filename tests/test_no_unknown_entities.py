@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.machinery
 import importlib.util
 import sys
 import types
@@ -17,11 +18,14 @@ def _install_ha_stubs() -> None:
         m = sys.modules.get(name)
         if m is None:
             m = types.ModuleType(name)
+            m.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
             if is_pkg:
                 m.__path__ = []
             sys.modules[name] = m
         elif is_pkg and not hasattr(m, "__path__"):
             m.__path__ = []
+        if getattr(m, "__spec__", None) is None:
+            m.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
         if "." in name:
             parent_name, attr = name.rsplit(".", 1)
             parent = _mod(parent_name, is_pkg=True)
@@ -62,6 +66,9 @@ def _install_ha_stubs() -> None:
     class _BaseEntity:
         def __init__(self, coordinator=None) -> None:
             self.coordinator = coordinator
+
+        def async_write_ha_state(self) -> None:
+            pass
 
     class _CoordinatorEntity(_BaseEntity):
         @classmethod
