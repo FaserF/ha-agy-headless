@@ -275,7 +275,7 @@ class AgyHeadlessClient:
             info = await self._hassio_addon_info()
             hostname = str(info.get("hostname") or self._addon_slug.replace("_", "-")).strip()
             if not self._addon_status_url and hostname:
-                self._addon_status_url = f"http://{hostname}:8091/status"
+                self._addon_status_url = f"http://{hostname}:7681/status"
             target_url = self._status_url or self._addon_status_url
             local: dict[str, Any] = {}
             if target_url:
@@ -350,7 +350,7 @@ class AgyHeadlessClient:
             info = await self._hassio_addon_info()
             hostname = str(info.get("hostname") or self._addon_slug.replace("_", "-")).strip()
             if hostname:
-                self._addon_status_url = f"http://{hostname}:8091/status"
+                self._addon_status_url = f"http://{hostname}:7681/status"
         target_url = self._status_url or self._addon_status_url
         if not target_url:
             return _normalize_quota_payload({"tos_status": "ok"}, self._fallback_provider)
@@ -363,7 +363,7 @@ class AgyHeadlessClient:
         return _normalize_quota_payload(data, self._fallback_provider)
 
     def _action_url(self, action: str) -> str:
-        """Build action URL for Jarvis Hub (/api/agy/status/<node>) or standalone/addon (:8091/status)."""
+        """Build action URL for Jarvis Hub (/api/agy/status/<node>) or unified FastAPI (:7681/status)."""
         base = self._status_url or self._addon_status_url
         if not base:
             raise CannotConnectError(f"No endpoint configured for {action}")
@@ -546,13 +546,11 @@ class AgyHeadlessClient:
         if not base and self._instance_type == INSTANCE_TYPE_ADDON:
             raise CannotConnectError("Add-on endpoint not yet resolved")
         clean_path = path.lstrip("/")
-        if ":8091" in base:
-            root = base.split(":8091", 1)[0] + ":7681"
-            return f"{root}/{clean_path}"
         if "/api/agy/status/" in base:
             prefix, node = base.rsplit("/api/agy/status/", 1)
             return f"{prefix}/api/agy/proxy/{node}/{clean_path}"
-        return f"{base.rstrip('/')}/{clean_path}"
+        root = base.removesuffix("/status").removesuffix("/health").rstrip("/")
+        return f"{root}/{clean_path}"
 
     async def async_scrum_request(
         self, method: str, path: str, payload: dict[str, Any] | None = None, timeout: int = 20
@@ -562,7 +560,7 @@ class AgyHeadlessClient:
             info = await self._hassio_addon_info()
             host = info.get("hostname")
             if host:
-                self._addon_status_url = f"http://{host}:8091/status"
+                self._addon_status_url = f"http://{host}:7681/status"
         url = self._ingress_api_url(path)
         try:
             async with asyncio.timeout(timeout):

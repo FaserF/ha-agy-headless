@@ -63,8 +63,8 @@ def _format_terminal_hint(cfg: dict[str, Any]) -> str:
             "If no Google account is signed in, press Enter in the terminal to start the `agy` login wizard."
         )
     status_url = str(cfg.get(CONF_STATUS_URL) or "").strip()
-    if ":8091" in status_url:
-        term_url = status_url.split("/status", 1)[0].replace(":8091", ":7681")
+    if status_url:
+        term_url = status_url.split("/status", 1)[0]
         return f"Open Web Terminal at {term_url} or run `docker exec -it antigravity-remote agy`."
     return "Open the container Web Terminal (`:7681`) or run `docker exec -it antigravity-remote agy`."
 
@@ -234,7 +234,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         cfg = discovery_info.config if isinstance(discovery_info.config, dict) else {}
         slug = str(cfg.get("slug") or getattr(discovery_info, "slug", DEFAULT_ADDON_SLUG))
         host = str(cfg.get("host") or "").strip()
-        status_url = str(cfg.get("status_url") or (f"http://{host}:8091/status" if host else "")).strip()
+        status_url = str(cfg.get("status_url") or (f"http://{host}:7681/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
@@ -253,7 +253,7 @@ class AgyHeadlessConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle generic Supervisor discovery payload."""
         slug = str(discovery_info.get("slug") or DEFAULT_ADDON_SLUG)
         host = str(discovery_info.get("host") or "").strip()
-        status_url = str(discovery_info.get("status_url") or (f"http://{host}:8091/status" if host else "")).strip()
+        status_url = str(discovery_info.get("status_url") or (f"http://{host}:7681/status" if host else "")).strip()
         await self.async_set_unique_id(slug)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(

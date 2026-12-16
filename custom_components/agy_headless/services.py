@@ -140,12 +140,12 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 base_url = status_url.removesuffix("/status").removesuffix("/health")
             if not base_url:
                 host = str(cfg.get("host") or "").strip()
-                port = int(cfg.get("port") or 8091)
+                port = int(cfg.get("port") or 7681)
                 if host:
                     base_url = f"http://{host}:{port}"
             web_url = str(cfg.get("web_url") or "").strip().rstrip("/")
-            if not web_url and base_url and ":8091" in base_url:
-                web_url = base_url.replace(":8091", ":7681")
+            if not web_url and base_url:
+                web_url = base_url
             rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
             q_coord = getattr(rt, "quota_coordinator", None)
             active_acc = str(((q_coord.data if q_coord else None) or {}).get("active_account") or "").strip()

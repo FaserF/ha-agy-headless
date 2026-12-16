@@ -196,7 +196,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     def _on_health_update() -> None:
         h_data = health_coord.data or {}
         if h_data.get("quota_exhausted") or h_data.get("tos_status") == "rate_limited":
-            hass.async_create_task(quota_coord.async_notify_local_exhaustion(h_data))
+            entry.async_create_background_task(
+                hass,
+                quota_coord.async_notify_local_exhaustion(h_data),
+                f"{DOMAIN}_notify_exhaustion",
+            )
 
     entry.async_on_unload(quota_coord.async_add_listener(_sync_visit_url))
     entry.async_on_unload(health_coord.async_add_listener(_on_health_update))
@@ -217,7 +221,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_on_unload(await async_setup_panel(hass))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if {**entry.data, **entry.options}.get("auto_sync_integrations", True):
-        hass.async_create_task(hass.services.async_call(DOMAIN, "sync_integrations", {}))
+        entry.async_create_background_task(
+            hass,
+            hass.services.async_call(DOMAIN, "sync_integrations", {}),
+            f"{DOMAIN}_sync_integrations",
+        )
     entry.async_create_background_task(
         hass,
         async_register_with_ha_sentinel(hass, entry),
