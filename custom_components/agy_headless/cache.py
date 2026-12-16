@@ -284,7 +284,7 @@ class AccountPoolCache:
         excluded = {e.lower() for e in (exclude_emails or set()) if e}
         assigned = {e.lower() for e in (assigned_emails or set()) if e}
         allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
-        candidates: list[tuple[int, int, float, str]] = []
+        candidates: list[tuple[int, int, float, int, str]] = []
         for email, info in self._accounts.items():
             if allowed is not None and email.lower() not in allowed:
                 continue

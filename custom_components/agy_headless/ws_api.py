@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 
 
-@websocket_api.websocket_command({vol.Required("type"): "agy_headless/snapshot"})
+@websocket_api.websocket_command(cast(Any, {vol.Required("type"): "agy_headless/snapshot"}))
 @callback
 def ws_snapshot(
     hass: HomeAssistant,
@@ -22,7 +22,8 @@ def ws_snapshot(
     instances: list[dict[str, Any]] = []
     entries = hass.data.get(DOMAIN, {})
     pool_obj = entries.get("_account_pool")
-    pool_map: dict[str, dict[str, Any]] = pool_obj.export() if pool_obj and hasattr(pool_obj, "export") else {}
+    raw_pool = pool_obj.export() if pool_obj and hasattr(pool_obj, "export") else {}
+    pool_map: dict[str, dict[str, Any]] = raw_pool if isinstance(raw_pool, dict) else {}
 
     def _build_account_items(quota_data: dict[str, Any], active_em: str | None) -> list[dict[str, Any]]:
         local_q = quota_data.get("account_quotas") if isinstance(quota_data.get("account_quotas"), dict) else {}
@@ -121,10 +122,13 @@ def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "agy_headless/scrum_state",
-        vol.Optional("entry_id"): str,
-    }
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/scrum_state",
+            vol.Optional("entry_id"): str,
+        },
+    )
 )
 @websocket_api.async_response
 async def ws_scrum_state(
@@ -149,13 +153,16 @@ async def ws_scrum_state(
 
 
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): "agy_headless/scrum_action",
-        vol.Required("method"): vol.In(["GET", "POST", "PATCH", "DELETE"]),
-        vol.Required("path"): str,
-        vol.Optional("payload"): dict,
-        vol.Optional("entry_id"): str,
-    }
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/scrum_action",
+            vol.Required("method"): vol.In(["GET", "POST", "PATCH", "DELETE"]),
+            vol.Required("path"): str,
+            vol.Optional("payload"): dict,
+            vol.Optional("entry_id"): str,
+        },
+    )
 )
 @websocket_api.async_response
 async def ws_scrum_action(
