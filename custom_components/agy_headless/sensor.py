@@ -235,6 +235,46 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         source="quota",
         value_fn=lambda d: d.get("cost_today_usd") if d.get("cost_today_usd") is not None else 0.0,
     ),
+    AgySensorDescription(
+        key="tokens_per_second",
+        translation_key="tokens_per_second",
+        name="Generation Speed (TPS)",
+        native_unit_of_measurement="tok/s",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:flash",
+        source="quota",
+        value_fn=lambda d: d.get("tokens_per_second") if d.get("tokens_per_second") is not None else 0.0,
+    ),
+    AgySensorDescription(
+        key="ttft_ms",
+        translation_key="ttft_ms",
+        name="Time to First Token",
+        native_unit_of_measurement="ms",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:timer-outline",
+        source="quota",
+        value_fn=lambda d: d.get("ttft_ms") if d.get("ttft_ms") is not None else 0.0,
+    ),
+    AgySensorDescription(
+        key="cache_hit_rate",
+        translation_key="cache_hit_rate",
+        name="Cache Hit Rate",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:cached",
+        source="quota",
+        value_fn=lambda d: d.get("cache_hit_rate_pct") if d.get("cache_hit_rate_pct") is not None else 0.0,
+    ),
+    AgySensorDescription(
+        key="today_tokens",
+        translation_key="today_tokens",
+        name="Tokens Used (Today)",
+        native_unit_of_measurement="tokens",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:counter",
+        source="quota",
+        value_fn=lambda d: int(d.get("today_tokens") or 0),
+    ),
 )
 
 
@@ -333,6 +373,8 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "tokens_used": int(data.get("context_tokens_used") or 0),
                 "context_limit": int(data.get("context_limit") or 0),
                 "active_conversations": int(data.get("active_conversations") or 0),
+                "active_session_tokens": int(data.get("active_session_tokens") or 0),
+                "subagent_stats": data.get("subagent_stats") or {},
             }
         if self.entity_description.key == "burn_rate_eta":
             return {
@@ -351,5 +393,17 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                     data.get("cost_session_quota_pct") if data.get("cost_session_quota_pct") is not None else 0.0
                 ),
                 "accounts_usage": data.get("accounts_usage") or {},
+                "usage_7d": data.get("usage_7d") or {},
+                "usage_30d": data.get("usage_30d") or {},
+                "top_models": data.get("top_models") or [],
+                "top_projects": data.get("top_projects") or [],
+            }
+        if self.entity_description.key == "today_tokens":
+            return {
+                "usage_7d": data.get("usage_7d") or {},
+                "usage_30d": data.get("usage_30d") or {},
+                "top_models": data.get("top_models") or [],
+                "top_projects": data.get("top_projects") or [],
+                "subagent_stats": data.get("subagent_stats") or {},
             }
         return None

@@ -140,7 +140,9 @@ async def ws_scrum_state(
     """Return live Scrum board state and discovered repositories."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_result(msg["id"], {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"})
+        connection.send_result(
+            msg["id"], {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"}
+        )
         return
     try:
         scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")

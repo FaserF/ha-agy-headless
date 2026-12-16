@@ -30,9 +30,7 @@ def _panel_cache_key() -> str | None:
     return hashlib.sha256(entry.read_bytes()).hexdigest()[:16]
 
 
-async def async_setup_panel(
-    hass: HomeAssistant, *, show_in_sidebar: bool = True
-) -> CALLBACK_TYPE:
+async def async_setup_panel(hass: HomeAssistant, *, show_in_sidebar: bool = True) -> CALLBACK_TYPE:
     """Register static path and embedded Lit 3 custom panel; returns cleanup callback."""
     if not hass.data.get(f"{DOMAIN}_static_registered") and hasattr(hass, "http"):
         await hass.http.async_register_static_paths(

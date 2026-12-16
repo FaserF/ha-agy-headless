@@ -21,6 +21,7 @@ from .const import (
     INSTANCE_TYPE_ADDON,
 )
 from .coordinator import AgyHealthCoordinator
+from .update_base import FaserFUpdateEntityMixin, extract_release_summary
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -38,13 +39,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     async_add_entities([AgyCliUpdateEntity(runtime, entry.entry_id)])
 
 
-class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
+class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
     """Tracks Antigravity CLI version, checks official manifest, and triggers updates."""
 
     _attr_has_entity_name = True
     _attr_name = "Antigravity CLI"
+    _attr_title = "Antigravity CLI"
     _attr_icon = "mdi:update"
-    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.PROGRESS
+    _attr_supported_features = (
+        UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.PROGRESS
+    )
 
     def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
         super().__init__(runtime.health_coordinator)
@@ -93,6 +97,15 @@ class AgyCliUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
                 ),
             }
         return {"managed_by_addon": False}
+
+    @property
+    def release_summary(self) -> str | None:
+        """Return a short release summary for the update card."""
+        if summary := extract_release_summary(self._release_notes):
+            return summary
+        if self.latest_version and self.latest_version != self.installed_version:
+            return f"Antigravity CLI {self.latest_version} available"
+        return None
 
     async def _async_refresh_release_metadata(self) -> None:
         """Fetch manifest + GitHub release notes once across all nodes per 24h TTL."""

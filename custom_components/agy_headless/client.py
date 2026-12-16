@@ -178,6 +178,49 @@ def _normalize_quota_payload(raw: dict[str, Any], fallback_provider: str) -> dic
         "auto_resume_enabled": bool(raw.get("auto_resume_enabled", True)),
         "last_resumed_task_id": raw.get("last_resumed_task_id"),
         "last_resumed_at": raw.get("last_resumed_at"),
+        "tokens_per_second": (raw.get("usage") or {}).get("tps")
+        if isinstance(raw.get("usage"), dict)
+        else raw.get("tokens_per_second"),
+        "ttft_ms": (raw.get("usage") or {}).get("ttft_ms")
+        if isinstance(raw.get("usage"), dict)
+        else raw.get("ttft_ms"),
+        "cache_hit_rate_pct": (raw.get("usage") or {}).get("cache_hit_rate_pct")
+        if isinstance(raw.get("usage"), dict)
+        else raw.get("cache_hit_rate_pct"),
+        "today_tokens": int(
+            (
+                (raw.get("usage") or {}).get("today_tokens")
+                if isinstance(raw.get("usage"), dict)
+                else raw.get("today_tokens")
+            )
+            or 0
+        ),
+        "usage_7d": (raw.get("usage") or {}).get("usage_7d")
+        if isinstance(raw.get("usage"), dict)
+        else (raw.get("usage_7d") or {}),
+        "usage_30d": (raw.get("usage") or {}).get("usage_30d")
+        if isinstance(raw.get("usage"), dict)
+        else (raw.get("usage_30d") or {}),
+        "top_models": (raw.get("usage") or {}).get("top_models")
+        if isinstance(raw.get("usage"), dict)
+        else (raw.get("top_models") or []),
+        "top_projects": (raw.get("usage") or {}).get("top_projects")
+        if isinstance(raw.get("usage"), dict)
+        else (raw.get("top_projects") or []),
+        "subagent_stats": (raw.get("usage") or {}).get("subagent_stats")
+        if isinstance(raw.get("usage"), dict)
+        else (raw.get("subagent_stats") or {}),
+        "active_session_tokens": int(
+            (
+                (raw.get("usage") or {}).get("active_session_tokens")
+                if isinstance(raw.get("usage"), dict)
+                else raw.get("active_session_tokens")
+            )
+            or 0
+        ),
+        "usage_available": bool((raw.get("usage") or {}).get("available", False))
+        if isinstance(raw.get("usage"), dict)
+        else bool(raw.get("usage_available", False)),
     }
 
 
@@ -567,7 +610,11 @@ class AgyHeadlessClient:
                 async with self._session.request(method, url, headers=self._headers(), json=payload) as resp:
                     data = await resp.json()
                     if resp.status >= 400:
-                        msg = str(data.get("error") or f"HTTP {resp.status}") if isinstance(data, dict) else str(resp.status)
+                        msg = (
+                            str(data.get("error") or f"HTTP {resp.status}")
+                            if isinstance(data, dict)
+                            else str(resp.status)
+                        )
                         raise CannotConnectError(msg)
                     return data if isinstance(data, dict) else {"ok": True}
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:

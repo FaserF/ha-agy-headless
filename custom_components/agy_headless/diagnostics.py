@@ -17,7 +17,6 @@ TO_REDACT = {CONF_API_TOKEN, "access_token", "refresh_token", "token"}
 ISSUE_KEYS_TO_REDACT = {"node"}
 
 
-
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     """Return diagnostics for a config entry with secrets redacted."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
