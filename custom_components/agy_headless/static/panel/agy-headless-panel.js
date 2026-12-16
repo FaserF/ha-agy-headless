@@ -29,11 +29,11 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 	let t = "";
 	for (let n of e.cssRules) t += n.cssText;
 	return a(t);
-})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: ee, getOwnPropertySymbols: te, getPrototypeOf: ne } = Object, f = globalThis, p = f.trustedTypes, re = p ? p.emptyScript : "", ie = f.reactiveElementPolyfillSupport, m = (e, t) => e, h = {
+})(e) : e, { is: l, defineProperty: u, getOwnPropertyDescriptor: d, getOwnPropertyNames: ee, getOwnPropertySymbols: te, getPrototypeOf: ne } = Object, f = globalThis, re = f.trustedTypes, ie = re ? re.emptyScript : "", ae = f.reactiveElementPolyfillSupport, p = (e, t) => e, m = {
 	toAttribute(e, t) {
 		switch (t) {
 			case Boolean:
-				e = e ? re : null;
+				e = e ? ie : null;
 				break;
 			case Object:
 			case Array: e = e == null ? e : JSON.stringify(e);
@@ -58,23 +58,23 @@ var e = globalThis, t = e.ShadowRoot && (e.ShadyCSS === void 0 || e.ShadyCSS.nat
 		}
 		return n;
 	}
-}, g = (e, t) => !l(e, t), ae = {
+}, h = (e, t) => !l(e, t), oe = {
 	attribute: !0,
 	type: String,
-	converter: h,
+	converter: m,
 	reflect: !1,
 	useDefault: !1,
-	hasChanged: g
+	hasChanged: h
 };
 Symbol.metadata ??= Symbol("metadata"), f.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
-var _ = class extends HTMLElement {
+var g = class extends HTMLElement {
 	static addInitializer(e) {
 		this._$Ei(), (this.l ??= []).push(e);
 	}
 	static get observedAttributes() {
 		return this.finalize(), this._$Eh && [...this._$Eh.keys()];
 	}
-	static createProperty(e, t = ae) {
+	static createProperty(e, t = oe) {
 		if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(e, t), !t.noAccessor) {
 			let n = Symbol(), r = this.getPropertyDescriptor(e, n, t);
 			r !== void 0 && u(this.prototype, e, r);
@@ -100,16 +100,16 @@ var _ = class extends HTMLElement {
 		};
 	}
 	static getPropertyOptions(e) {
-		return this.elementProperties.get(e) ?? ae;
+		return this.elementProperties.get(e) ?? oe;
 	}
 	static _$Ei() {
-		if (this.hasOwnProperty(m("elementProperties"))) return;
+		if (this.hasOwnProperty(p("elementProperties"))) return;
 		let e = ne(this);
 		e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
 	}
 	static finalize() {
-		if (this.hasOwnProperty(m("finalized"))) return;
-		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(m("properties"))) {
+		if (this.hasOwnProperty(p("finalized"))) return;
+		if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(p("properties"))) {
 			let e = this.properties, t = [...ee(e), ...te(e)];
 			for (let n of t) this.createProperty(n, e[n]);
 		}
@@ -171,14 +171,14 @@ var _ = class extends HTMLElement {
 	_$ET(e, t) {
 		let n = this.constructor.elementProperties.get(e), r = this.constructor._$Eu(e, n);
 		if (r !== void 0 && !0 === n.reflect) {
-			let i = (n.converter?.toAttribute === void 0 ? h : n.converter).toAttribute(t, n.type);
+			let i = (n.converter?.toAttribute === void 0 ? m : n.converter).toAttribute(t, n.type);
 			this._$Em = e, i == null ? this.removeAttribute(r) : this.setAttribute(r, i), this._$Em = null;
 		}
 	}
 	_$AK(e, t) {
 		let n = this.constructor, r = n._$Eh.get(e);
 		if (r !== void 0 && this._$Em !== r) {
-			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? h : e.converter;
+			let e = n.getPropertyOptions(r), i = typeof e.converter == "function" ? { fromAttribute: e.converter } : e.converter?.fromAttribute === void 0 ? m : e.converter;
 			this._$Em = r;
 			let a = i.fromAttribute(t, e.type);
 			this[r] = a ?? this._$Ej?.get(r) ?? a, this._$Em = null;
@@ -187,7 +187,7 @@ var _ = class extends HTMLElement {
 	requestUpdate(e, t, n, r = !1, i) {
 		if (e !== void 0) {
 			let a = this.constructor;
-			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? g)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
+			if (!1 === r && (i = this[e]), n ??= a.getPropertyOptions(e), !((n.hasChanged ?? h)(i, t) || n.useDefault && n.reflect && i === this._$Ej?.get(e) && !this.hasAttribute(a._$Eu(e, n)))) return;
 			this.C(e, t, n);
 		}
 		!1 === this.isUpdatePending && (this._$ES = this._$EP());
@@ -251,88 +251,88 @@ var _ = class extends HTMLElement {
 	updated(e) {}
 	firstUpdated(e) {}
 };
-_.elementStyles = [], _.shadowRootOptions = { mode: "open" }, _[m("elementProperties")] = /* @__PURE__ */ new Map(), _[m("finalized")] = /* @__PURE__ */ new Map(), ie?.({ ReactiveElement: _ }), (f.reactiveElementVersions ??= []).push("2.1.2");
+g.elementStyles = [], g.shadowRootOptions = { mode: "open" }, g[p("elementProperties")] = /* @__PURE__ */ new Map(), g[p("finalized")] = /* @__PURE__ */ new Map(), ae?.({ ReactiveElement: g }), (f.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var v = globalThis, y = (e) => e, b = v.trustedTypes, oe = b ? b.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, x = "$lit$", S = `lit$${Math.random().toFixed(9).slice(2)}$`, se = "?" + S, ce = `<${se}>`, C = document, w = () => C.createComment(""), T = (e) => e === null || typeof e != "object" && typeof e != "function", E = Array.isArray, le = (e) => E(e) || typeof e?.[Symbol.iterator] == "function", D = "[ 	\n\f\r]", O = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ue = /-->/g, de = />/g, k = RegExp(`>|${D}(?:([^\\s"'>=/]+)(${D}*=${D}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), fe = /'/g, A = /"/g, j = /^(?:script|style|textarea|title)$/i, M = (e) => (t, ...n) => ({
+var _ = globalThis, se = (e) => e, v = _.trustedTypes, ce = v ? v.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, y = "$lit$", b = `lit$${Math.random().toFixed(9).slice(2)}$`, le = "?" + b, ue = `<${le}>`, x = document, S = () => x.createComment(""), C = (e) => e === null || typeof e != "object" && typeof e != "function", w = Array.isArray, de = (e) => w(e) || typeof e?.[Symbol.iterator] == "function", T = "[ 	\n\f\r]", E = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, fe = /-->/g, pe = />/g, D = RegExp(`>|${T}(?:([^\\s"'>=/]+)(${T}*=${T}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), me = /'/g, O = /"/g, he = /^(?:script|style|textarea|title)$/i, k = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
-}), N = M(1), P = M(2), F = Symbol.for("lit-noChange"), I = Symbol.for("lit-nothing"), pe = /* @__PURE__ */ new WeakMap(), L = C.createTreeWalker(C, 129);
-function me(e, t) {
-	if (!E(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-	return oe === void 0 ? t : oe.createHTML(t);
+}), A = k(1), j = k(2), M = Symbol.for("lit-noChange"), N = Symbol.for("lit-nothing"), ge = /* @__PURE__ */ new WeakMap(), P = x.createTreeWalker(x, 129);
+function F(e, t) {
+	if (!w(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+	return ce === void 0 ? t : ce.createHTML(t);
 }
-var he = (e, t) => {
-	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = O;
+var _e = (e, t) => {
+	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = E;
 	for (let t = 0; t < n; t++) {
 		let n = e[t], s, c, l = -1, u = 0;
-		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === O ? c[1] === "!--" ? o = ue : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = k) : (j.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = k) : o = de : o === k ? c[0] === ">" ? (o = i ?? O, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? k : c[3] === "\"" ? A : fe) : o === A || o === fe ? o = k : o === ue || o === de ? o = O : (o = k, i = void 0);
-		let d = o === k && e[t + 1].startsWith("/>") ? " " : "";
-		a += o === O ? n + ce : l >= 0 ? (r.push(s), n.slice(0, l) + x + n.slice(l) + S + d) : n + S + (l === -2 ? t : d);
+		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === E ? c[1] === "!--" ? o = fe : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = D) : (he.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = D) : o = pe : o === D ? c[0] === ">" ? (o = i ?? E, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? D : c[3] === "\"" ? O : me) : o === O || o === me ? o = D : o === fe || o === pe ? o = E : (o = D, i = void 0);
+		let d = o === D && e[t + 1].startsWith("/>") ? " " : "";
+		a += o === E ? n + ue : l >= 0 ? (r.push(s), n.slice(0, l) + y + n.slice(l) + b + d) : n + b + (l === -2 ? t : d);
 	}
-	return [me(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
-}, R = class e {
+	return [F(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
+}, I = class e {
 	constructor({ strings: t, _$litType$: n }, r) {
 		let i;
 		this.parts = [];
-		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = he(t, n);
-		if (this.el = e.createElement(l, r), L.currentNode = this.el.content, n === 2 || n === 3) {
+		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = _e(t, n);
+		if (this.el = e.createElement(l, r), P.currentNode = this.el.content, n === 2 || n === 3) {
 			let e = this.el.content.firstChild;
 			e.replaceWith(...e.childNodes);
 		}
-		for (; (i = L.nextNode()) !== null && c.length < s;) {
+		for (; (i = P.nextNode()) !== null && c.length < s;) {
 			if (i.nodeType === 1) {
-				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(x)) {
-					let t = u[o++], n = i.getAttribute(e).split(S), r = /([.?@])?(.*)/.exec(t);
+				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(y)) {
+					let t = u[o++], n = i.getAttribute(e).split(b), r = /([.?@])?(.*)/.exec(t);
 					c.push({
 						type: 1,
 						index: a,
 						name: r[2],
 						strings: n,
-						ctor: r[1] === "." ? _e : r[1] === "?" ? ve : r[1] === "@" ? ye : V
+						ctor: r[1] === "." ? ye : r[1] === "?" ? be : r[1] === "@" ? xe : z
 					}), i.removeAttribute(e);
-				} else e.startsWith(S) && (c.push({
+				} else e.startsWith(b) && (c.push({
 					type: 6,
 					index: a
 				}), i.removeAttribute(e));
-				if (j.test(i.tagName)) {
-					let e = i.textContent.split(S), t = e.length - 1;
+				if (he.test(i.tagName)) {
+					let e = i.textContent.split(b), t = e.length - 1;
 					if (t > 0) {
-						i.textContent = b ? b.emptyScript : "";
-						for (let n = 0; n < t; n++) i.append(e[n], w()), L.nextNode(), c.push({
+						i.textContent = v ? v.emptyScript : "";
+						for (let n = 0; n < t; n++) i.append(e[n], S()), P.nextNode(), c.push({
 							type: 2,
 							index: ++a
 						});
-						i.append(e[t], w());
+						i.append(e[t], S());
 					}
 				}
 			} else if (i.nodeType === 8) {
-				if (i.data === se) c.push({
+				if (i.data === le) c.push({
 					type: 2,
 					index: a
 				});
 				else {
 					let e = -1;
-					for (; (e = i.data.indexOf(S, e + 1)) !== -1;) c.push({
+					for (; (e = i.data.indexOf(b, e + 1)) !== -1;) c.push({
 						type: 7,
 						index: a
-					}), e += S.length - 1;
+					}), e += b.length - 1;
 				}
 			}
 			a++;
 		}
 	}
 	static createElement(e, t) {
-		let n = C.createElement("template");
+		let n = x.createElement("template");
 		return n.innerHTML = e, n;
 	}
 };
-function z(e, t, n = e, r) {
-	if (t === F) return t;
-	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = T(t) ? void 0 : t._$litDirective$;
-	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = z(e, i._$AS(e, t.values), i, r)), t;
+function L(e, t, n = e, r) {
+	if (t === M) return t;
+	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = C(t) ? void 0 : t._$litDirective$;
+	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = L(e, i._$AS(e, t.values), i, r)), t;
 }
-var ge = class {
+var ve = class {
 	constructor(e, t) {
 		this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
 	}
@@ -343,28 +343,28 @@ var ge = class {
 		return this._$AM._$AU;
 	}
 	u(e) {
-		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? C).importNode(t, !0);
-		L.currentNode = r;
-		let i = L.nextNode(), a = 0, o = 0, s = n[0];
+		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? x).importNode(t, !0);
+		P.currentNode = r;
+		let i = P.nextNode(), a = 0, o = 0, s = n[0];
 		for (; s !== void 0;) {
 			if (a === s.index) {
 				let t;
-				s.type === 2 ? t = new B(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new be(i, this, e)), this._$AV.push(t), s = n[++o];
+				s.type === 2 ? t = new R(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Se(i, this, e)), this._$AV.push(t), s = n[++o];
 			}
-			a !== s?.index && (i = L.nextNode(), a++);
+			a !== s?.index && (i = P.nextNode(), a++);
 		}
-		return L.currentNode = C, r;
+		return P.currentNode = x, r;
 	}
 	p(e) {
 		let t = 0;
 		for (let n of this._$AV) n !== void 0 && (n.strings === void 0 ? n._$AI(e[t]) : (n._$AI(e, n, t), t += n.strings.length - 2)), t++;
 	}
-}, B = class e {
+}, R = class e {
 	get _$AU() {
 		return this._$AM?._$AU ?? this._$Cv;
 	}
 	constructor(e, t, n, r) {
-		this.type = 2, this._$AH = I, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
+		this.type = 2, this._$AH = N, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
 	}
 	get parentNode() {
 		let e = this._$AA.parentNode, t = this._$AM;
@@ -377,7 +377,7 @@ var ge = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = z(this, e, t), T(e) ? e === I || e == null || e === "" ? (this._$AH !== I && this._$AR(), this._$AH = I) : e !== this._$AH && e !== F && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? le(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = L(this, e, t), C(e) ? e === N || e == null || e === "" ? (this._$AH !== N && this._$AR(), this._$AH = N) : e !== this._$AH && e !== M && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? de(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -386,36 +386,36 @@ var ge = class {
 		this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
 	}
 	_(e) {
-		this._$AH !== I && T(this._$AH) ? this._$AA.nextSibling.data = e : this.T(C.createTextNode(e)), this._$AH = e;
+		this._$AH !== N && C(this._$AH) ? this._$AA.nextSibling.data = e : this.T(x.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
-		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = R.createElement(me(n.h, n.h[0]), this.options)), n);
+		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = I.createElement(F(n.h, n.h[0]), this.options)), n);
 		if (this._$AH?._$AD === r) this._$AH.p(t);
 		else {
-			let e = new ge(r, this), n = e.u(this.options);
+			let e = new ve(r, this), n = e.u(this.options);
 			e.p(t), this.T(n), this._$AH = e;
 		}
 	}
 	_$AC(e) {
-		let t = pe.get(e.strings);
-		return t === void 0 && pe.set(e.strings, t = new R(e)), t;
+		let t = ge.get(e.strings);
+		return t === void 0 && ge.set(e.strings, t = new I(e)), t;
 	}
 	k(t) {
-		E(this._$AH) || (this._$AH = [], this._$AR());
+		w(this._$AH) || (this._$AH = [], this._$AR());
 		let n = this._$AH, r, i = 0;
-		for (let a of t) i === n.length ? n.push(r = new e(this.O(w()), this.O(w()), this, this.options)) : r = n[i], r._$AI(a), i++;
+		for (let a of t) i === n.length ? n.push(r = new e(this.O(S()), this.O(S()), this, this.options)) : r = n[i], r._$AI(a), i++;
 		i < n.length && (this._$AR(r && r._$AB.nextSibling, i), n.length = i);
 	}
 	_$AR(e = this._$AA.nextSibling, t) {
 		for (this._$AP?.(!1, !0, t); e !== this._$AB;) {
-			let t = y(e).nextSibling;
-			y(e).remove(), e = t;
+			let t = se(e).nextSibling;
+			se(e).remove(), e = t;
 		}
 	}
 	setConnected(e) {
 		this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
 	}
-}, V = class {
+}, z = class {
 	get tagName() {
 		return this.element.tagName;
 	}
@@ -423,47 +423,47 @@ var ge = class {
 		return this._$AM._$AU;
 	}
 	constructor(e, t, n, r, i) {
-		this.type = 1, this._$AH = I, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = I;
+		this.type = 1, this._$AH = N, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = N;
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = z(this, e, t, 0), a = !T(e) || e !== this._$AH && e !== F, a && (this._$AH = e);
+		if (i === void 0) e = L(this, e, t, 0), a = !C(e) || e !== this._$AH && e !== M, a && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) s = z(this, r[n + o], t, o), s === F && (s = this._$AH[o]), a ||= !T(s) || s !== this._$AH[o], s === I ? e = I : e !== I && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) s = L(this, r[n + o], t, o), s === M && (s = this._$AH[o]), a ||= !C(s) || s !== this._$AH[o], s === N ? e = N : e !== N && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
 	j(e) {
-		e === I ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+		e === N ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
 	}
-}, _e = class extends V {
+}, ye = class extends z {
 	constructor() {
 		super(...arguments), this.type = 3;
 	}
 	j(e) {
-		this.element[this.name] = e === I ? void 0 : e;
+		this.element[this.name] = e === N ? void 0 : e;
 	}
-}, ve = class extends V {
+}, be = class extends z {
 	constructor() {
 		super(...arguments), this.type = 4;
 	}
 	j(e) {
-		this.element.toggleAttribute(this.name, !!e && e !== I);
+		this.element.toggleAttribute(this.name, !!e && e !== N);
 	}
-}, ye = class extends V {
+}, xe = class extends z {
 	constructor(e, t, n, r, i) {
 		super(e, t, n, r, i), this.type = 5;
 	}
 	_$AI(e, t = this) {
-		if ((e = z(this, e, t, 0) ?? I) === F) return;
-		let n = this._$AH, r = e === I && n !== I || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== I && (n === I || r);
+		if ((e = L(this, e, t, 0) ?? N) === M) return;
+		let n = this._$AH, r = e === N && n !== N || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== N && (n === N || r);
 		r && this.element.removeEventListener(this.name, this, n), i && this.element.addEventListener(this.name, this, e), this._$AH = e;
 	}
 	handleEvent(e) {
 		typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
 	}
-}, be = class {
+}, Se = class {
 	constructor(e, t, n) {
 		this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = n;
 	}
@@ -471,18 +471,18 @@ var ge = class {
 		return this._$AM._$AU;
 	}
 	_$AI(e) {
-		z(this, e);
+		L(this, e);
 	}
 };
-(0, v.litHtmlPolyfillSupport)?.(R, B), (v.litHtmlVersions ??= []).push("3.3.3");
-var xe = (e, t, n) => {
+(0, _.litHtmlPolyfillSupport)?.(I, R), (_.litHtmlVersions ??= []).push("3.3.3");
+var Ce = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new B(t.insertBefore(w(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new R(t.insertBefore(S(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, H = globalThis, U = class extends _ {
+}, B = globalThis, V = class extends g {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -492,7 +492,7 @@ var xe = (e, t, n) => {
 	}
 	update(e) {
 		let t = this.render();
-		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = xe(t, this.renderRoot, this.renderOptions);
+		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Ce(t, this.renderRoot, this.renderOptions);
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -501,22 +501,22 @@ var xe = (e, t, n) => {
 		super.disconnectedCallback(), this._$Do?.setConnected(!1);
 	}
 	render() {
-		return F;
+		return M;
 	}
 };
-U._$litElement$ = !0, U.finalized = !0, H.litElementHydrateSupport?.({ LitElement: U }), (0, H.litElementPolyfillSupport)?.({ LitElement: U }), (H.litElementVersions ??= []).push("4.2.2");
+V._$litElement$ = !0, V.finalized = !0, B.litElementHydrateSupport?.({ LitElement: V }), (0, B.litElementPolyfillSupport)?.({ LitElement: V }), (B.litElementVersions ??= []).push("4.2.2");
 // node_modules/@lit/reactive-element/decorators/custom-element.js
-var Se = (e) => (t, n) => {
+var H = (e) => (t, n) => {
 	n === void 0 ? customElements.define(e, t) : n.addInitializer(() => {
 		customElements.define(e, t);
 	});
-}, Ce = {
+}, we = {
 	attribute: !0,
 	type: String,
-	converter: h,
+	converter: m,
 	reflect: !1,
-	hasChanged: g
-}, we = (e = Ce, t, n) => {
+	hasChanged: h
+}, Te = (e = we, t, n) => {
 	let { kind: r, metadata: i } = n, a = globalThis.litPropertyMetadata.get(i);
 	if (a === void 0 && globalThis.litPropertyMetadata.set(i, a = /* @__PURE__ */ new Map()), r === "setter" && ((e = Object.create(e)).wrapped = !0), a.set(n.name, e), r === "accessor") {
 		let { name: r } = n;
@@ -539,74 +539,22 @@ var Se = (e) => (t, n) => {
 	}
 	throw Error("Unsupported decorator location: " + r);
 };
-function W(e) {
-	return (t, n) => typeof n == "object" ? we(e, t, n) : ((e, t, n) => {
+function U(e) {
+	return (t, n) => typeof n == "object" ? Te(e, t, n) : ((e, t, n) => {
 		let r = t.hasOwnProperty(n);
 		return t.constructor.createProperty(n, e), r ? Object.getOwnPropertyDescriptor(t, n) : void 0;
 	})(e, t, n);
 }
 // node_modules/@lit/reactive-element/decorators/state.js
-function G(e) {
-	return W({
+function W(e) {
+	return U({
 		...e,
 		state: !0,
 		attribute: !1
 	});
 }
-// \0virtual:ha-repo-meta
-var K = {
-	name: "Antigravity Headless",
-	domain: "agy_headless",
-	version: "0.1.0",
-	githubRepo: "FaserF/ha-agy-headless",
-	documentation: "https://github.com/FaserF/ha-agy-headless",
-	issueTracker: "https://github.com/FaserF/ha-agy-headless/issues",
-	codeowners: ["@FaserF"],
-	license: "MIT",
-	credits: [],
-	readmeSections: [
-		{
-			id: "overview",
-			title: "Overview",
-			html: "<p><a href=\"https://img.shields.io/badge/Home_Assistant-Marketplace-41BDF5.svg?style=for-the-badge&amp;logo=homeassistant&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![Home Assistant Marketplace (fka HACS)</a>](https://www.home-assistant.io)</p>\n<p>[![Downloads (Current release)](&lt;https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&amp;style=flat-square&gt;)](https://github.com/FaserF/ha-agy-headless/releases)</p>\n<p><a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless.svg\" target=\"_blank\" rel=\"noopener noreferrer\">![GitHub Release</a>](https://github.com/FaserF/ha-agy-headless/releases)</p>\n<p>&gt; Monitor, manage, and automate headless <strong>Google Antigravity CLI (<code>agy</code>)</strong> instances directly inside Home Assistant — supporting the <strong>Home Assistant App (Add-on)</strong>, <strong>Standalone Docker</strong>, and <strong>Remote Nodes</strong>.</p>\n<p>&gt;</p>\n<p>&gt; <strong>Works seamlessly with the <a href=\"https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless\" target=\"_blank\" rel=\"noopener noreferrer\">Antigravity Headless Home Assistant App</a> OR the <a href=\"https://github.com/FaserF/hassio-addons/pkgs/container/antigravity-headless\" target=\"_blank\" rel=\"noopener noreferrer\">Standalone Docker Image (<code>antigravity-headless</code>)</a>.</strong></p>\n<p>---</p>\n<p>| Component                | Version                                                                                                                                                                                                                                                                                                           | Status     |</p>\n<p>| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |</p>\n<p>| <strong>App (Stable)</strong>         | <a href=\"https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FFaserF%2Fhassio-addons%2Fmaster%2Fantigravity-headless%2Fconfig.yaml&amp;query=%24.version&amp;label=App&amp;style=flat-square&amp;color=blue\" target=\"_blank\" rel=\"noopener noreferrer\">![App Version</a>](https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless) | engine     |</p>\n<p>| <strong>Integration (Stable)</strong> | <a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square&amp;label=Stable\" target=\"_blank\" rel=\"noopener noreferrer\">![Integration Stable</a>](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                                                      | interface  |</p>\n<p>| <strong>Integration (Beta)</strong>   | <a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless?include_prereleases&amp;style=flat-square&amp;label=Beta&amp;color=orange\" target=\"_blank\" rel=\"noopener noreferrer\">![Integration Beta</a>](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                          | testing    |</p>\n<p>| <strong>Activity</strong>             | <a href=\"https://img.shields.io/github/last-commit/FaserF/ha-agy-headless?style=flat-square&amp;label=Last%20Update\" target=\"_blank\" rel=\"noopener noreferrer\">![Last Commit</a>](https://github.com/FaserF/ha-agy-headless/commits/main)                                                                                                                                |            |</p>\n<p>---</p>"
-		},
-		{
-			id: "support-this-project",
-			title: "❤️ Support This Project",
-			html: "<p>&gt; I maintain this integration in my <strong>free time alongside my regular job</strong> — bug hunting, new features, and testing across Home Assistant OS and Docker nodes.</p>\n<p>&gt;</p>\n<p>&gt; <strong>This project is and will always remain 100% free.</strong> Every feature is available to everyone.</p>\n<p>&lt;div align=&quot;center&quot;&gt;</p>\n<p><a href=\"https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&amp;logo=github-sponsors&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![GitHub Sponsors</a>](https://github.com/sponsors/FaserF)&amp;nbsp;&amp;nbsp;</p>\n<p><a href=\"https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![PayPal</a>](https://www.paypal.com/paypalme/FaserF)</p>\n<p>&lt;/div&gt;</p>\n<p>---</p>\n<p>&gt; [!CAUTION]</p>\n<p>&gt; <strong>Terms of Service &amp; Rate-Limit Notice</strong></p>\n<p>&gt;</p>\n<p>&gt; This integration is designed with strict ToS-safe defaults: local-only health checks, 100% local SQLite/transcript telemetry via <a href=\"https://github.com/blx10/AGY-Context-Plugin\" target=\"_blank\" rel=\"noopener noreferrer\"><code>blx10/AGY-Context-Plugin</code></a>, 3-hour quota polling (60 min enforced floor), 24-hour GitHub API caching with ETag/rate-limit backoff, and instant local log-based quota exhaustion detection.</p>\n<p>&gt;</p>\n<p>&gt; Avoid aggressive manual polling or automated multi-account rotation that violates Google's <strong><a href=\"https://policies.google.com/terms\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Service</a></strong>. Use at your own risk.</p>\n<p>---</p>"
-		},
-		{
-			id: "installation",
-			title: "📥 Installation",
-			html: "<h4>Home Assistant Marketplace (fka HACS) (Recommended)</h4>\n<p><a href=\"https://my.home-assistant.io/badges/marketplace_repository.svg\" target=\"_blank\" rel=\"noopener noreferrer\">![Open your Home Assistant instance and open a repository in the Marketplace.</a>](https://my.home-assistant.io/redirect/marketplace_repository/?owner=FaserF&amp;repository=ha-agy-headless&amp;category=integration)</p>\n<p>1. Click the button above or add <code>https://github.com/FaserF/ha-agy-headless</code> (Category: <strong>Integration</strong>) as a custom repository in HACS.</p>\n<p>2. Install <strong>Antigravity Headless</strong> and restart Home Assistant.</p>\n<p>3. For the Home Assistant App, Supervisor autodiscovery configures <strong>Antigravity Home Assistant App</strong> automatically.</p>\n<h4>Manual Installation</h4>\n<p>1. Download <code>agy_headless.zip</code> from <a href=\"https://github.com/FaserF/ha-agy-headless/releases\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub Releases</a>.</p>\n<p>2. Extract into <code>config/custom_components/agy_headless/</code>.</p>\n<p>3. Restart Home Assistant.</p>\n<p>---</p>"
-		},
-		{
-			id: "features",
-			title: "🌟 Features",
-			html: "<ul>\n<li><strong>🔍 Zero-Config App Discovery</strong>: Automatically discovers the <strong>Antigravity Home Assistant App</strong> via Supervisor without using deprecated <code>SUPERVISOR_TOKEN</code> calls.</li>\n<li><strong>🐳 Standalone Docker &amp; Remote Nodes</strong>: Monitor and control Docker containers (<code>:8091</code> + <code>:7681</code> Web Terminal) or remote HTTP/JSON endpoints.</li>\n<li><strong>📊 <code>blx10/AGY-Context-Plugin</code> Telemetry</strong>: When installed in the container, exposes <strong>Context Usage (%)</strong>, <strong>Prompt Cache Hit Rate (%)</strong>, <strong>Efficiency Score</strong>, <strong>Quota Burn-Rate ETA</strong>, and <strong>Estimated Cost (Today / 30d USD)</strong> — 100% locally from SQLite and transcripts with zero extra LLM or API calls.</li>\n<li><strong>⚡ Instant Local Quota Exhaustion Detection</strong>: Detects <code>429</code> / <code>RESOURCE_EXHAUSTED</code> from local transcripts and <code>tmux</code> logs immediately without waiting for the 3-hour quota probe or spamming <code>agy</code> CLI/APIs.</li>\n<li><strong>🔐 Hybrid Google Account Management</strong>: Guided Web Terminal sign-in banner (<code>agy</code> wizard), OAuth JSON import, 1-click logout, account selector (<code>select</code>), and fleet-wide <code>AccountPoolCache</code> sharing.</li>\n<li><strong>🔄 Transparent CLI Updates</strong>: Tracks <code>Antigravity CLI</code> updates with official <a href=\"https://antigravity.google/docs/changelog/?tab=cli\" target=\"_blank\" rel=\"noopener noreferrer\">Antigravity CLI Changelog</a> links, 24h-cached GitHub release notes, and clear notice when managed by the Home Assistant App.</li>\n</ul>\n<p>---</p>"
-		},
-		{
-			id: "google-sign-in-account-management",
-			title: "🔐 Google Sign-In & Account Management",
-			html: "<h4>Home Assistant App (Preferred)</h4>\n<p>1. Open <strong>Settings → Devices &amp; Services → Antigravity Home Assistant App → Configure → Manage Google Accounts</strong>.</p>\n<p>2. Open the <strong>Antigravity</strong> Web Terminal in your Home Assistant sidebar (Ingress). If no account is signed in yet, the terminal automatically shows a sign-in banner — press <strong>Enter</strong> to walk through <code>agy</code>'s interactive Google login.</p>\n<p>3. Alternatively, paste an existing <code>antigravity-oauth-token</code> JSON directly in the integration options or log out accounts with 1 click.</p>\n<h4>Standalone Docker</h4>\n<p>1. Open the container Web Terminal on <code>:7681</code> (or run <code>docker exec -it antigravity-remote agy-attach</code>) to walk through <code>agy</code>'s interactive login.</p>\n<p>2. Add the node in Home Assistant via <strong>Settings → Devices &amp; Services → Add Integration → Antigravity Headless</strong> (<code>instance_type: remote</code>, <code>status_url: http://&lt;host&gt;:8091/status</code>).</p>\n<p>---</p>"
-		},
-		{
-			id: "entities-services-events",
-			title: "📊 Entities, Services & Events",
-			html: "<h4>Sensors &amp; Binary Sensors</h4>\n<p>| Entity | Unit / Class | Description |</p>\n<p>| :--- | :--- | :--- |</p>\n<p>| <code>Active Account</code> | — | Active Google email (<code>subscription</code>, <code>accounts</code>, <code>accounts_count</code>, <code>shared_cache_hit</code>) |</p>\n<p>| <code>Gemini Quota</code> / <code>Claude Quota</code> | <code>%</code> | Remaining 5h quota pool |</p>\n<p>| <code>Gemini Reset (5h)</code> / <code>Claude Reset (5h)</code> | Timestamp | Next 5h quota reset time |</p>\n<p>| <code>Healthy Accounts</code> | Count | Healthy accounts in shared pool (<code>accounts_summary</code>) |</p>\n<p>| <code>Next Account Ready</code> | Timestamp | Earliest reset among exhausted accounts |</p>\n<p>| <code>Active Agents</code> | Count | Running <code>agy</code> agent processes (<code>running</code>, <code>reachable</code>, <code>remote_control_active</code>) |</p>\n<p>| <code>Backoff State</code> / <code>Last Probe</code> | — / Timestamp | Current backoff state &amp; last quota probe timestamp |</p>\n<p>| <code>Context Usage</code> *(Plugin)* | <code>%</code> | Active context window usage (<code>tokens_used</code>, <code>context_limit</code>, <code>active_conversations</code>) |</p>\n<p>| <code>Prompt Cache Hit Rate</code> *(Plugin)* | <code>%</code> | Session prompt cache efficiency |</p>\n<p>| <code>Efficiency Score</code> *(Plugin)* | <code>0–100</code> | Context efficiency score |</p>\n<p>| <code>Quota Burn-Rate ETA</code> *(Plugin)* | — | Estimated time until quota depletion |</p>\n<p>| <code>Estimated Cost (Today)</code> *(Plugin)* | <code>USD</code> | API-equivalent daily cost (<code>cost_30d_usd</code>, <code>cost_session_quota_pct</code>, <code>accounts_usage</code>) |</p>\n<p>| <code>ToS Healthy</code> / <code>Quota Exhausted</code> | Binary | Instant ToS health &amp; quota exhaustion problem state |</p>\n<p>| <code>Unfinished Tasks</code> | Binary | Interrupted/unfinished conversation detected locally (<code>count</code>, <code>conversation_id</code>, <code>age_minutes</code>, <code>reason</code>) |</p>\n<h4>Controls &amp; Update</h4>\n<p>| Entity | Type | Description |</p>\n<p>| :--- | :--- | :--- |</p>\n<p>| <code>Account</code> | <code>select</code> | Switch active Google account manually |</p>\n<p>| <code>Switch Account</code> | <code>button</code> | Cycle/switch to next healthy Google account |</p>\n<p>| <code>Auto Switch</code> | <code>switch</code> | Toggle automatic failover on exhaustion/ToS alert |</p>\n<p>| <code>Auto Resume</code> | <code>switch</code> | Toggle 24/7 local watchdog &amp; auto-resume on account switch |</p>\n<p>| <code>Resume Interrupted Task</code> | <code>button</code> | Manually resume the latest interrupted conversation |</p>\n<p>| <code>Refresh Status</code> | <code>button</code> | Cooldown-guarded health &amp; quota refresh |</p>\n<p>| <code>Restart Instance</code> | <code>button</code> | Restart the HA App or remote <code>agy --remote-control</code> session |</p>\n<p>| <code>Antigravity CLI</code> | <code>update</code> | CLI version tracking, 24h-cached release notes &amp; manual update |</p>\n<h4>Services</h4>\n<ul>\n<li><code>agy_headless.refresh_quota</code> (<code>entry_id</code>, <code>force</code>)</li>\n<li><code>agy_headless.restart_instance</code> (<code>entry_id</code>)</li>\n<li><code>agy_headless.handoff_to_paseo</code> (<code>entry_id</code>, <code>reason</code>, <code>target_node</code>)</li>\n<li><code>agy_headless.resume_task</code> (<code>entry_id</code>, <code>conversation_id</code>, <code>prompt</code>)</li>\n</ul>\n<p>---</p>"
-		},
-		{
-			id: "home-assistant-telegram-automation-examples",
-			title: "🤖 Home Assistant Telegram Automation Examples",
-			html: "<p>All events (<code>agy_headless_tos_alert</code>, <code>agy_headless_quota_exhausted</code>, <code>agy_headless_account_switched</code>, <code>agy_headless_account_reactivated</code>, <code>agy_headless_handoff_triggered</code>) include <code>node_name</code>, <code>subscription</code>, <code>gemini_rem</code>, <code>gemini_reset</code>, <code>healthy_accounts</code>, <code>total_accounts</code>, <code>next_available_account</code>, <code>next_account_ready</code>, and <code>remote_control_url</code>.</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;1. ToS / Verification Alert → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: ToS &amp; Verification Alert&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type: agy_headless_tos_alert\ncondition:\n  - condition: template\n    value_template: &gt;\n      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 900 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;⚠️ Antigravity ToS / Verification Alert&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}\n        👤 Account: {{ trigger.event.data.email | default(trigger.event.data.active_account, true) | default(&quot;unknown&quot;) }}\n        💳 Plan: {{ trigger.event.data.subscription | default(&quot;unknown&quot;, true) }}\n        ❗ Reason: {{ trigger.event.data.reason | default(&quot;tos_violation&quot;, true) }}\n        {% if trigger.event.data.validation_url %}🔗 Verify: {{ trigger.event.data.validation_url }}{% endif %}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;2. Quota Exhausted &amp; Next Ready / Paseo Handoff → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Quota Exhausted &amp; Paseo Handoff&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type:\n      - agy_headless_quota_exhausted\n      - agy_headless_handoff_triggered\ncondition:\n  - condition: template\n    value_template: &gt;\n      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 900 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;🔄 Antigravity Quota / Fallback&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}\n        👤 Account: {{ trigger.event.data.active_account | default(&quot;unknown&quot;, true) }}\n        📊 Pool: {{ trigger.event.data.healthy_accounts | default(&quot;?&quot;) }}/{{ trigger.event.data.total_accounts | default(&quot;?&quot;) }} healthy\n        {% set nr = trigger.event.data.next_account_ready %}\n        {% set nr_ts = (nr | float(0)) if (nr is number) else as_timestamp(nr, 0) %}\n        {% if trigger.event.data.next_available_account %}⏳ Next Ready: {{ trigger.event.data.next_available_account }} ({{ nr_ts | timestamp_custom('%d.%m %H:%M', true) if nr_ts &gt; 0 else 'unknown' }}){% endif %}\n        🤖 Fallback: {{ trigger.event.data.target_node | default(&quot;omniroute&quot;, true) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;3. Account Switched / Reactivated → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Account Switched or Reactivated&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type:\n      - agy_headless_account_switched\n      - agy_headless_account_reactivated\ncondition:\n  - condition: template\n    value_template: &gt;\n      {% set frm = (trigger.event.data.from_email | default('', true)) | trim | lower %}\n      {% set to_em = (trigger.event.data.to_email | default(trigger.event.data.email, true) | default('', true)) | trim | lower %}\n      {{ to_em != '' and frm != to_em }}\n  - condition: template\n    value_template: &gt;\n      {% set is_manual = (trigger.event.data.reason | default('', true)) in ['manual_button', 'manual_select'] %}\n      {{ is_manual or (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 300 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;✅ Antigravity Account Switched&quot;\n      message: |\n        {% set gr = trigger.event.data.gemini_rem | float(-1) %}\n        {% set gp = (gr * 100 if 0 &lt;= gr &lt;= 1 else gr) | round(0) | int if gr &gt;= 0 else '?' %}\n        {% set rst = trigger.event.data.gemini_reset %}\n        {% set rst_ts = (rst | float(0)) if (rst is number) else as_timestamp(rst, 0) %}\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(&quot;pool&quot;) }}\n        🔁 Switch: {{ trigger.event.data.from_email | default(&quot;-&quot;) }} → {{ trigger.event.data.to_email | default(trigger.event.data.email) }}\n        💳 Plan: {{ trigger.event.data.subscription | default(&quot;unknown&quot;, true) }}\n        📊 Gemini: {{ gp }}% | Pool: {{ trigger.event.data.healthy_accounts | default(&quot;?&quot;) }}/{{ trigger.event.data.total_accounts | default(&quot;?&quot;) }}\n        {% if rst_ts &gt; 0 %}⏳ Reset: {{ rst_ts | timestamp_custom('%d.%m %H:%M', true) }}{% endif %}\n        📝 Reason: {{ trigger.event.data.reason | default(&quot;ok&quot;, true) }}\n        {% if trigger.event.data.remote_control_url %}🔗 Open: {{ trigger.event.data.remote_control_url }}{% endif %}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;4. Telegram Bot Commands &amp; Inline Callbacks (/agy_status, /agy_switch, /agy_refresh)&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Telegram Commands&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_switch_node1\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_switch\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_refresh\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_status\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_resume\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_switch_node1\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_refresh\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_status\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_resume\naction:\n  - variables:\n      cmd: &quot;{{ trigger.event.data.command | default(trigger.event.data.data, true) | default('') }}&quot;\n  - if:\n      - condition: template\n        value_template: &quot;{{ trigger.event.event_type == 'telegram_callback' }}&quot;\n    then:\n      - service: telegram_bot.answer_callback_query\n        data:\n          callback_query_id: &quot;{{ trigger.event.data.id }}&quot;\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_refresh' }}&quot;\n        sequence:\n          - service: agy_headless.refresh_quota\n            data:\n              force: true\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_status' }}&quot;\n        sequence:\n          - service: telegram_bot.send_message\n            data:\n              chat_id: !secret telegram_chat_id\n              parse_mode: html\n              message: |\n                📊 Antigravity Fleet Status\n                • Node 1: {{ states('sensor.antigravity_headless_active_account') }} ({{ states('sensor.antigravity_headless_gemini_quota') }}%)\n              inline_keyboard:\n                - &quot;Switch Node 1:/agy_switch_node1, Refresh:/agy_refresh&quot;\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_resume' }}&quot;\n        sequence:\n          - service: agy_headless.resume_task\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd in ['/agy_switch_node1', '/agy_switch'] }}&quot;\n        sequence:\n          - variables:\n              hint: &quot;{{ (trigger.event.data.args | default([], true) | first | default('') | lower) }}&quot;\n              matched: &quot;{{ state_attr('select.antigravity_headless_account', 'options') | default([], true) | select('search', hint) | list | first | default('') if hint else '' }}&quot;\n          - if:\n              - condition: template\n                value_template: &quot;{{ matched | length &gt; 0 }}&quot;\n            then:\n              - service: select.select_option\n                target:\n                  entity_id: select.antigravity_headless_account\n                data:\n                  option: &quot;{{ matched }}&quot;\n            else:\n              - service: button.press\n                target:\n                  entity_id: button.antigravity_headless_switch_account\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;5. Unfinished Task Reminder → Telegram (with Resume &amp; Switch Buttons)&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Unfinished Task Reminder&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: agy_headless_unfinished_task\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;⏸️ Unfinished Antigravity Task Detected&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(&quot;node&quot;) }}\n        🆔 Task: {{ trigger.event.data.unfinished_task_id }}\n        ⏱️ Age: {{ trigger.event.data.unfinished_task_age_minutes | default(&quot;?&quot;) }} min\n        📝 Reason: {{ trigger.event.data.unfinished_task_reason | default(&quot;interrupted&quot;) }}\n      inline_keyboard:\n        - &quot;Resume Now:/agy_resume, Switch Account:/agy_switch&quot;\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;6. Auto-Resume Confirmation → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Task Auto-Resumed&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: agy_headless_task_resumed\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;▶️ Antigravity Task Resumed&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.entry_id) }}\n        🆔 Task: {{ trigger.event.data.last_resumed_task_id | default(trigger.event.data.conversation_id) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;7. Stalled Task Escalation (&gt; 30 min) → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Stalled Task Escalation (&gt; 30m)&quot;\nmode: single\ntrigger:\n  - platform: state\n    entity_id: binary_sensor.antigravity_home_assistant_app_unfinished_tasks\n    to: &quot;on&quot;\n    for:\n      minutes: 30\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;🚨 Antigravity Task Still Unfinished (&gt; 30m)&quot;\n      message: |\n        🆔 Task: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'conversation_id') }}\n        📝 Reason: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'reason') }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;8. Daily Cost, Context &amp; Unfinished Tasks Digest → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Daily Digest&quot;\ntrigger:\n  - platform: time\n    at: &quot;20:00:00&quot;\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;📈 Antigravity Daily Digest&quot;\n      message: |\n        💰 Today Cost: ${{ states('sensor.antigravity_home_assistant_app_estimated_cost_today') }}\n        🧠 Context Usage: {{ states('sensor.antigravity_home_assistant_app_context_usage') }}%\n        ⚡ Efficiency Score: {{ states('sensor.antigravity_home_assistant_app_efficiency_score') }}\n        ⏸️ Unfinished Tasks: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'count') | default(0) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>---</p>"
-		},
-		{
-			id: "credits-acknowledgments",
-			title: "🙏 Credits & Acknowledgments",
-			html: "<ul>\n<li><strong><a href=\"https://github.com/blx10/AGY-Context-Plugin\" target=\"_blank\" rel=\"noopener noreferrer\"><code>blx10/AGY-Context-Plugin</code></a></strong> — 100% local SQLite &amp; transcript telemetry engine (context window breakdown, prompt cache hit rate, efficiency score, burn-rate ETA, and API-equivalent cost tracking).</li>\n<li><strong><a href=\"https://github.com/laijsg1/Hachimi\" target=\"_blank\" rel=\"noopener noreferrer\"><code>laijsg1/Hachimi</code></a></strong> — Architecture inspiration for scoped background task threads, event collapsing, zero-token heartbeat pre-checks, failure diagnostics, and session context checkpoints.</li>\n<li><strong><a href=\"https://github.com/ahmetdotsh/agy-context\" target=\"_blank\" rel=\"noopener noreferrer\"><code>ahmetdotsh/agy-context</code></a></strong> — Original Antigravity context inspection plugin.</li>\n<li><strong><a href=\"https://github.com/yottabit42/antigravity_headless\" target=\"_blank\" rel=\"noopener noreferrer\"><code>yottabit42/antigravity_headless</code></a></strong> — Foundational headless Antigravity container concept.</li>\n<li><strong><a href=\"https://github.com/tsl0922/ttyd\" target=\"_blank\" rel=\"noopener noreferrer\"><code>tsl0922/ttyd</code></a></strong> — Web Terminal powering Home Assistant Ingress and Standalone Docker sign-in.</li>\n<li><strong><a href=\"https://github.com/morhimi/ha-antigravity-app\" target=\"_blank\" rel=\"noopener noreferrer\"><code>morhimi/ha-antigravity-app</code></a></strong> — Inspiration and reference for ephemeral <code>/api/generate</code>, <code>github_token</code> validation, orphan summary pruning, and Home Assistant harness optimizations.</li>\n<li><strong>Google Antigravity (<code>agy</code>)</strong> — Official Antigravity CLI.</li>\n</ul>"
-		}
-	]
-}, Te = o`
+// shared/ha-panel-shell.ts
+var Ee = o`
   :host {
     display: block;
     min-height: 100vh;
@@ -1017,7 +965,7 @@ var K = {
     }
   }
 `;
-function Ee(e) {
+function De(e) {
 	e.dispatchEvent(new CustomEvent("hass-toggle-menu", {
 		bubbles: !0,
 		composed: !0
@@ -1029,7 +977,7 @@ function Ee(e) {
 		}));
 	} catch {}
 }
-function De() {
+function Oe() {
 	try {
 		if (window.parent && window.parent !== window) {
 			if (window.parent.history.length > 1) {
@@ -1042,65 +990,65 @@ function De() {
 	} catch {}
 	window.history.length > 1 ? window.history.back() : window.location.assign("/");
 }
-function Oe(e) {
+function ke(e) {
 	let t = e.showSidebarToggle ?? !0, n = e.showBack ?? !0;
-	return N`
+	return A`
     <header class="ha-topbar">
       <div class="ha-topbar-left">
-        ${t ? N`
+        ${t ? A`
               <button
                 class="ha-icon-btn"
                 title="Toggle Home Assistant sidebar"
                 aria-label="Toggle Home Assistant sidebar"
-                @click=${() => Ee(e.host)}
+                @click=${() => De(e.host)}
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z" />
                 </svg>
               </button>
-            ` : I}
-        ${n ? N`
+            ` : N}
+        ${n ? A`
               <button
                 class="ha-icon-btn"
                 title="Back to Home Assistant"
                 aria-label="Back to Home Assistant"
-                @click=${() => e.onBack ? e.onBack() : De()}
+                @click=${() => e.onBack ? e.onBack() : Oe()}
               >
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
                 </svg>
               </button>
-            ` : I}
+            ` : N}
         <div class="ha-topbar-title-wrap">
           <div class="ha-topbar-icon" aria-hidden="true">${e.icon}</div>
           <h1 class="ha-topbar-title">${e.title}</h1>
         </div>
       </div>
-      <div class="ha-topbar-right">${e.actions ?? I}</div>
+      <div class="ha-topbar-right">${e.actions ?? N}</div>
     </header>
   `;
 }
-function ke(e, t, n, r = "Panel sections", i) {
-	let a = N`
+function Ae(e, t, n, r = "Panel sections", i) {
+	let a = A`
     <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
     </svg>
   `;
-	return N`
+	return A`
     <div class="ha-dock">
       <nav class="ha-nav-strip" aria-label=${r}>
-        ${e.map((e) => N`
+        ${e.map((e) => A`
             <button
               class=${t === e.id ? "active" : ""}
               aria-current=${t === e.id ? "page" : "false"}
               @click=${() => n(e.id)}
             >
-              ${e.icon ?? I}
+              ${e.icon ?? N}
               <span class="ha-nav-label">${e.shortLabel ?? e.label}</span>
             </button>
           `)}
       </nav>
-      ${i ? N`
+      ${i ? A`
             <button
               class="ha-dock-action ${i.active ? "active" : ""}"
               title=${i.label ?? "Settings & About"}
@@ -1109,22 +1057,22 @@ function ke(e, t, n, r = "Panel sections", i) {
             >
               ${i.icon ?? a}
             </button>
-          ` : I}
+          ` : N}
     </div>
   `;
 }
 // node_modules/lit-html/directive.js
-var Ae = {
+var je = {
 	ATTRIBUTE: 1,
 	CHILD: 2,
 	PROPERTY: 3,
 	BOOLEAN_ATTRIBUTE: 4,
 	EVENT: 5,
 	ELEMENT: 6
-}, je = (e) => (...t) => ({
+}, Me = (e) => (...t) => ({
 	_$litDirective$: e,
 	values: t
-}), Me = class {
+}), Ne = class {
 	constructor(e) {}
 	get _$AU() {
 		return this._$AM._$AU;
@@ -1138,13 +1086,13 @@ var Ae = {
 	update(e, t) {
 		return this.render(...t);
 	}
-}, q = class extends Me {
+}, G = class extends Ne {
 	constructor(e) {
-		if (super(e), this.it = I, e.type !== Ae.CHILD) throw Error(this.constructor.directiveName + "() can only be used in child bindings");
+		if (super(e), this.it = N, e.type !== je.CHILD) throw Error(this.constructor.directiveName + "() can only be used in child bindings");
 	}
 	render(e) {
-		if (e === I || e == null) return this._t = void 0, this.it = e;
-		if (e === F) return e;
+		if (e === N || e == null) return this._t = void 0, this.it = e;
+		if (e === M) return e;
 		if (typeof e != "string") throw Error(this.constructor.directiveName + "() called with a non-string value");
 		if (e === this.it) return this._t;
 		this.it = e;
@@ -1156,8 +1104,8 @@ var Ae = {
 		};
 	}
 };
-q.directiveName = "unsafeHTML", q.resultType = 1;
-var Ne = je(q), Pe = o`
+G.directiveName = "unsafeHTML", G.resultType = 1;
+var Pe = Me(G), Fe = o`
   .ha-glass-card {
     background: var(--ha-ui-glass-bg);
     border: 1px solid var(--ha-ui-glass-border);
@@ -1369,51 +1317,51 @@ var Ne = je(q), Pe = o`
     }
   }
 `;
-function J(e, t = "neutral") {
-	return N`<span class="ha-ui-pill ${t === "neutral" ? "" : t}">${e}</span>`;
+function K(e, t = "neutral") {
+	return A`<span class="ha-ui-pill ${t === "neutral" ? "" : t}">${e}</span>`;
 }
-function Y(e) {
-	return N`
+function q(e) {
+	return A`
     <section class="ha-hero-card gpu-layer">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div>
           <div class="ha-hero-eyebrow">${e.eyebrow}</div>
           <div class="ha-hero-value">${e.value}</div>
-          ${e.subtitle ? N`<div class="ha-hero-sub">${e.subtitle}</div>` : I}
+          ${e.subtitle ? A`<div class="ha-hero-sub">${e.subtitle}</div>` : N}
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          ${e.badge ?? I}
-          ${e.actions ?? I}
+          ${e.badge ?? N}
+          ${e.actions ?? N}
         </div>
       </div>
     </section>
   `;
 }
-function X(e = 4, t = 88) {
-	return N`
+function J(e = 4, t = 88) {
+	return A`
     <div class="ha-kpi-grid" aria-busy="true" aria-label="Loading">
-      ${Array.from({ length: e }).map(() => N`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
+      ${Array.from({ length: e }).map(() => A`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
     </div>
   `;
 }
-function Fe(e = 4, t = 44) {
-	return N`
+function Ie(e = 4, t = 44) {
+	return A`
     <div style="display:flex;flex-direction:column;gap:8px" aria-busy="true">
-      ${Array.from({ length: e }).map(() => N`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
+      ${Array.from({ length: e }).map(() => A`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
     </div>
   `;
 }
-function Z(e) {
-	return N`
+function Y(e) {
+	return A`
     <div class="ha-ui-empty">
       <div class="ha-ui-empty-title">${e.title}</div>
-      ${e.subtitle ? N`<div style="font-size:0.84rem;max-width:380px">${e.subtitle}</div>` : I}
-      ${e.actionLabel && e.onAction ? N`<button class="ha-ui-btn primary" @click=${e.onAction}>${e.actionLabel}</button>` : I}
+      ${e.subtitle ? A`<div style="font-size:0.84rem;max-width:380px">${e.subtitle}</div>` : N}
+      ${e.actionLabel && e.onAction ? A`<button class="ha-ui-btn primary" @click=${e.onAction}>${e.actionLabel}</button>` : N}
     </div>
   `;
 }
 // shared/ha-ui/about-view.ts
-var Ie = o`
+var Le = o`
   .ha-subtabs {
     display: flex;
     flex-wrap: wrap;
@@ -1504,22 +1452,22 @@ var Ie = o`
     color: var(--accent);
   }
 `;
-async function Le(e) {
+async function Re(e) {
 	if (!e) return [];
 	let t = await fetch(`https://api.github.com/repos/${e}/issues?state=open&per_page=8`, { headers: { Accept: "application/vnd.github+json" } });
 	if (!t.ok) throw Error(`GitHub API ${t.status}`);
 	return (await t.json()).filter((e) => !e.pull_request);
 }
-function Re(e, t, n, r) {
+function ze(e, t, n, r) {
 	let i = e.issueTracker ? `${e.issueTracker.replace(/\/$/, "")}/new/choose` : "";
-	return N`
+	return A`
     <div class="ha-tab-enter">
-      ${Y({
+      ${q({
 		eyebrow: e.domain,
 		value: e.name,
 		subtitle: `License: ${e.license}${e.codeowners.length ? ` • Maintainers: ${e.codeowners.join(", ")}` : ""}`,
-		badge: J(`v${e.version}`, "accent"),
-		actions: i ? N`
+		badge: K(`v${e.version}`, "accent"),
+		actions: i ? A`
               <a class="ha-ui-btn primary" href=${i} target="_blank" rel="noopener noreferrer">
                 Report Issue
               </a>
@@ -1538,20 +1486,20 @@ function Re(e, t, n, r) {
         </button>
       </div>
 
-      ${t.subTab === "overview" ? N`
+      ${t.subTab === "overview" ? A`
             <div class="ha-link-grid">
-              ${e.documentation ? N`
+              ${e.documentation ? A`
                     <a class="ha-link-tile" href=${e.documentation} target="_blank" rel="noopener noreferrer">
                       <span class="ha-hero-eyebrow">Repository</span>
                       <strong>GitHub & Docs ↗</strong>
                     </a>
-                  ` : I}
-              ${e.issueTracker ? N`
+                  ` : N}
+              ${e.issueTracker ? A`
                     <a class="ha-link-tile" href=${e.issueTracker} target="_blank" rel="noopener noreferrer">
                       <span class="ha-hero-eyebrow">Support</span>
                       <strong>Issue Tracker ↗</strong>
                     </a>
-                  ` : I}
+                  ` : N}
               <div class="ha-link-tile">
                 <span class="ha-hero-eyebrow">License</span>
                 <strong>${e.license}</strong>
@@ -1563,25 +1511,25 @@ function Re(e, t, n, r) {
               <p style="margin:8px 0 0;font-size:0.86rem;line-height:1.5">
                 Built with the <strong>HA-UI Standard</strong>${e.codeowners.length ? ` (${e.codeowners.join(", ")})` : ""}.
               </p>
-              ${e.credits.length ? N`
+              ${e.credits.length ? A`
                     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
-                      ${e.credits.map((e) => J(e, "neutral"))}
+                      ${e.credits.map((e) => K(e, "neutral"))}
                     </div>
-                  ` : I}
+                  ` : N}
             </div>
-          ` : t.subTab === "readme" ? ze(e, t, n) : Be(e, t, i, r)}
+          ` : t.subTab === "readme" ? Be(e, t, n) : Ve(e, t, i, r)}
     </div>
   `;
 }
-function ze(e, t, n) {
-	if (!e.readmeSections.length) return Z({
+function Be(e, t, n) {
+	if (!e.readmeSections.length) return Y({
 		title: "No README found",
 		subtitle: "Add a README.md to the repository root."
 	});
 	let r = e.readmeSections.find((e) => e.id === t.readmeSectionId) ?? e.readmeSections[0];
-	return N`
+	return A`
     <div class="ha-subtabs" aria-label="README chapters">
-      ${e.readmeSections.map((e) => N`
+      ${e.readmeSections.map((e) => A`
           <button
             class="ha-subtab ${e.id === r.id ? "active" : ""}"
             @click=${() => n({ readmeSectionId: e.id })}
@@ -1592,26 +1540,26 @@ function ze(e, t, n) {
     </div>
     <div class="ha-glass-card ha-md">
       <h3 style="margin:0 0 8px;font-size:1.05rem">${r.title}</h3>
-      ${Ne(r.html)}
+      ${Pe(r.html)}
     </div>
   `;
 }
-function Be(e, t, n, r) {
-	if (t.issuesLoading) return Fe(4, 52);
-	if (t.issuesError) return Z({
+function Ve(e, t, n, r) {
+	if (t.issuesLoading) return Ie(4, 52);
+	if (t.issuesError) return Y({
 		title: "Could not load GitHub issues",
 		subtitle: t.issuesError,
 		actionLabel: r ? "Retry" : void 0,
 		onAction: r
 	});
 	let i = t.issues ?? [];
-	return i.length ? N`
+	return i.length ? A`
     <div class="ha-glass-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <span class="ha-hero-eyebrow">Open GitHub Issues (${e.githubRepo})</span>
-        ${r ? N`<button class="ha-ui-btn" style="padding:4px 10px;font-size:0.76rem" @click=${r}>Refresh</button>` : I}
+        ${r ? A`<button class="ha-ui-btn" style="padding:4px 10px;font-size:0.76rem" @click=${r}>Refresh</button>` : N}
       </div>
-      ${i.map((e) => N`
+      ${i.map((e) => A`
           <a class="ha-issue-row" href=${e.html_url} target="_blank" rel="noopener noreferrer">
             <div>
               <strong>#${e.number} ${e.title}</strong>
@@ -1620,12 +1568,12 @@ function Be(e, t, n, r) {
               </div>
             </div>
             <div style="display:flex;gap:4px;flex-wrap:wrap">
-              ${(e.labels ?? []).slice(0, 2).map((e) => J(e.name, "accent"))}
+              ${(e.labels ?? []).slice(0, 2).map((e) => K(e.name, "accent"))}
             </div>
           </a>
         `)}
     </div>
-  ` : Z({
+  ` : Y({
 		title: "No Open Issues",
 		subtitle: e.githubRepo ? `Everything looks clean in ${e.githubRepo}.` : "No GitHub repository linked.",
 		actionLabel: n ? "Open New Issue" : void 0,
@@ -1633,7 +1581,7 @@ function Be(e, t, n, r) {
 	});
 }
 // shared/ha-ui/chat.ts
-var Ve = o`
+var He = o`
   .ha-chat-shell {
     display: flex;
     flex-direction: column;
@@ -1714,30 +1662,30 @@ var Ve = o`
     outline: none;
   }
 `;
-function He(e, t = "No messages yet", n = "Send a message or prompt to start.") {
-	return e.length ? N`
+function Ue(e, t = "No messages yet", n = "Send a message or prompt to start.") {
+	return e.length ? A`
     <div class="ha-chat-feed" role="log" aria-live="polite">
-      ${e.map((e) => N`
+      ${e.map((e) => A`
           <div class="ha-chat-msg ${e.role}">
             <div class="ha-chat-meta">
               <span>${e.author ?? (e.role === "user" ? "You" : e.role === "assistant" ? "Agent" : "System")}</span>
               <span style="display:inline-flex;align-items:center;gap:6px">
-                ${e.status && e.status !== "sent" ? J(e.status, e.status === "error" ? "neg" : e.status === "streaming" ? "accent" : "warn") : I}
-                ${e.timestamp ? N`<span>${e.timestamp}</span>` : I}
+                ${e.status && e.status !== "sent" ? K(e.status, e.status === "error" ? "neg" : e.status === "streaming" ? "accent" : "warn") : N}
+                ${e.timestamp ? A`<span>${e.timestamp}</span>` : N}
               </span>
             </div>
             <p class="ha-chat-body">${e.text}</p>
-            ${e.meta ? N`<div style="font-size:0.74rem;color:var(--muted);margin-top:4px">${e.meta}</div>` : I}
+            ${e.meta ? A`<div style="font-size:0.74rem;color:var(--muted);margin-top:4px">${e.meta}</div>` : N}
           </div>
         `)}
     </div>
-  ` : Z({
+  ` : Y({
 		title: t,
 		subtitle: n
 	});
 }
-function Ue(e) {
-	return N`
+function We(e) {
+	return A`
     <div class="ha-chat-composer">
       <textarea
         class="ha-chat-input"
@@ -1761,7 +1709,7 @@ function Ue(e) {
   `;
 }
 // shared/ha-ui/config-view.ts
-var We = o`
+var Ge = o`
   .ha-cfg-field {
     display: flex;
     flex-direction: column;
@@ -1796,7 +1744,7 @@ var We = o`
     margin-bottom: 10px;
   }
 `;
-async function Ge(e, t, n) {
+async function Ke(e, t, n) {
 	let r = await e.callApi("GET", `config/config_entries/entry?domain=${encodeURIComponent(t)}`);
 	if (!r.length) return {
 		entries: [],
@@ -1826,37 +1774,37 @@ async function Ge(e, t, n) {
 		error: ""
 	};
 }
-async function Ke(e, t, n) {
+async function qe(e, t, n) {
 	return e.callApi("POST", `config/config_entries/options/flow/${t}`, n);
 }
-function qe(e) {
+function Je(e) {
 	return e.replace(/_/g, " ").replace(/\b\w/g, (e) => e.toUpperCase());
 }
-function Je(e, t, n, r, i) {
-	if (t.loading) return Fe(4, 54);
+function Ye(e, t, n, r, i) {
+	if (t.loading) return Ie(4, 54);
 	let a = t.entries ?? [];
-	if (!a.length) return Z({
+	if (!a.length) return Y({
 		title: "No Config Entries Found",
 		subtitle: `Configure ${e} in Home Assistant Settings -> Devices & Services.`,
 		actionLabel: "Open HA Integrations",
 		onAction: () => window.parent?.location?.assign("/config/integrations")
 	});
 	let o = a.find((e) => e.entry_id === t.selectedEntryId) ?? a[0], s = t.flow?.data_schema ?? [];
-	return N`
+	return A`
     <div class="ha-tab-enter">
-      ${Y({
+      ${q({
 		eyebrow: "Integration Config",
 		value: o.title || e,
 		subtitle: `Entry state: ${o.state}`,
-		badge: J(o.state === "loaded" ? "Loaded" : o.state, o.state === "loaded" ? "pos" : "warn"),
-		actions: N`
+		badge: K(o.state === "loaded" ? "Loaded" : o.state, o.state === "loaded" ? "pos" : "warn"),
+		actions: A`
           <a class="ha-ui-btn" href=${`/config/integrations/integration/${e}`} target="_top">
             HA Settings ↗
           </a>
         `
 	})}
 
-      ${a.length > 1 ? N`
+      ${a.length > 1 ? A`
             <div class="ha-glass-card">
               <label class="ha-cfg-label" for="ha-cfg-entry">Config Entry</label>
               <select
@@ -1865,23 +1813,23 @@ function Je(e, t, n, r, i) {
                 .value=${o.entry_id}
                 @change=${(e) => i(e.target.value)}
               >
-                ${a.map((e) => N`<option value=${e.entry_id}>${e.title}</option>`)}
+                ${a.map((e) => A`<option value=${e.entry_id}>${e.title}</option>`)}
               </select>
             </div>
-          ` : I}
+          ` : N}
 
       <div class="ha-glass-card">
-        ${s.length ? N`
-              ${s.map((e) => Ye(e, t.values[e.name], n))}
-              ${t.error ? N`<div style="color:var(--neg);font-size:0.84rem;margin-bottom:10px">${t.error}</div>` : I}
-              ${t.savedMsg ? N`<div style="color:var(--pos);font-size:0.84rem;margin-bottom:10px">${t.savedMsg}</div>` : I}
+        ${s.length ? A`
+              ${s.map((e) => Xe(e, t.values[e.name], n))}
+              ${t.error ? A`<div style="color:var(--neg);font-size:0.84rem;margin-bottom:10px">${t.error}</div>` : N}
+              ${t.savedMsg ? A`<div style="color:var(--pos);font-size:0.84rem;margin-bottom:10px">${t.savedMsg}</div>` : N}
               <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
                 <button class="ha-ui-btn" ?disabled=${t.saving} @click=${() => i(o.entry_id)}>Reset</button>
                 <button class="ha-ui-btn primary" ?disabled=${t.saving} @click=${r}>
                   ${t.saving ? "Saving..." : "Save Options"}
                 </button>
               </div>
-            ` : Z({
+            ` : Y({
 		title: "No Inline Options Available",
 		subtitle: "This integration uses multi-step or entity-based configuration in Home Assistant Settings.",
 		actionLabel: "Open in HA Settings",
@@ -1891,9 +1839,9 @@ function Je(e, t, n, r, i) {
     </div>
   `;
 }
-function Ye(e, t, n) {
-	let r = qe(e.name);
-	if (e.type === "boolean" || e.selector?.boolean !== void 0) return N`
+function Xe(e, t, n) {
+	let r = Je(e.name);
+	if (e.type === "boolean" || e.selector?.boolean !== void 0) return A`
       <label class="ha-cfg-toggle-row">
         <span class="ha-cfg-label">${r}</span>
         <input
@@ -1906,7 +1854,7 @@ function Ye(e, t, n) {
 	let i = e.options ?? e.selector?.select?.options;
 	if (i) {
 		let a = Array.isArray(i) ? i.map((e) => Array.isArray(e) ? [String(e[0]), String(e[1])] : [String(e), String(e)]) : Object.entries(i).map(([e, t]) => [e, String(t)]);
-		return N`
+		return A`
       <div class="ha-cfg-field">
         <label class="ha-cfg-label">${r}</label>
         <select
@@ -1914,13 +1862,13 @@ function Ye(e, t, n) {
           .value=${String(t ?? "")}
           @change=${(t) => n(e.name, t.target.value)}
         >
-          ${a.map(([e, t]) => N`<option value=${e}>${t}</option>`)}
+          ${a.map(([e, t]) => A`<option value=${e}>${t}</option>`)}
         </select>
       </div>
     `;
 	}
 	let a = e.type === "integer" || e.type === "float" || !!e.selector?.number, o = e.name.includes("token") || e.name.includes("password") || e.name.includes("key");
-	return N`
+	return A`
     <div class="ha-cfg-field">
       <label class="ha-cfg-label">${r}</label>
       <input
@@ -1936,7 +1884,7 @@ function Ye(e, t, n) {
   `;
 }
 // shared/ha-ui/tokens.css.ts
-var Xe = o`
+var Ze = o`
   :host {
     --ha-ui-spring: var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1));
     --ha-ui-spring-fast: var(--faserf-spring-fast, 180ms cubic-bezier(0.22, 1, 0.36, 1));
@@ -2007,18 +1955,289 @@ var Xe = o`
   }
 `;
 // \0@oxc-project+runtime@0.161.0/helpers/esm/decorate.js
-function Q(e, t, n, r) {
+function X(e, t, n, r) {
 	var i = arguments.length, a = i < 3 ? t : r === null ? r = Object.getOwnPropertyDescriptor(t, n) : r, o;
 	if (typeof Reflect == "object" && typeof Reflect.decorate == "function") a = Reflect.decorate(e, t, n, r);
 	else for (var s = e.length - 1; s >= 0; s--) (o = e[s]) && (a = (i < 3 ? o(a) : i > 3 ? o(t, n, a) : o(t, n)) || a);
 	return i > 3 && a && Object.defineProperty(t, n, a), a;
 }
-// panel/src/index.ts
-var Ze = class extends U {
+// panel/src/scrum-tab.ts
+var Qe = class extends V {
+	constructor(...e) {
+		super(...e), this._tasks = [], this._repos = [], this._settings = {
+			default_model: "hydrogen",
+			default_thinking: "medium",
+			omnifilter_enabled: !0,
+			omnifilter_model: "auto/smart",
+			auto_dispatch_enabled: !0
+		}, this._dbBackend = "sqlite", this._omniAvailable = !1, this._busy = !1, this._err = "", this._title = "", this._repo = "", this._prio = "P2", this._model = "hydrogen", this._thinking = "medium", this._prompt = "", this._subInputs = {};
+	}
+	connectedCallback() {
+		super.connectedCallback(), this._refresh();
+	}
+	async _refresh() {
+		if (this.hass) {
+			this._busy = !0, this._err = "";
+			try {
+				let e = await this.hass.callWS({ type: "agy_headless/scrum_state" });
+				this._tasks = e.tasks || [], this._repos = e.repos || [], e.settings && (this._settings = e.settings), this._dbBackend = e.dbBackend?.backend || "sqlite", this._omniAvailable = !!e.omnirouteAvailable;
+			} catch (e) {
+				this._err = String(e);
+			} finally {
+				this._busy = !1;
+			}
+		}
+	}
+	async _action(e, t, n) {
+		await this.hass.callWS({
+			type: "agy_headless/scrum_action",
+			method: e,
+			path: t,
+			payload: n
+		}), await this._refresh();
+	}
+	async _prefilterPreview() {
+		if (!this._prompt.trim()) return;
+		let e = await this.hass.callWS({
+			type: "agy_headless/scrum_action",
+			method: "POST",
+			path: "api/scrum/prefilter",
+			payload: {
+				prompt: this._prompt,
+				mode: "new_chat",
+				model: String(this._settings.omnifilter_model || "auto/smart"),
+				repo_path: this._repo
+			}
+		});
+		e.ok && e.optimized ? this._prompt = e.optimized : this._err = `OmniFilter error: ${e.error || "unavailable"}`;
+	}
+	async _createTask(e) {
+		let t = this._prompt.trim();
+		if (!t) return;
+		let n = t;
+		if (this._settings.omnifilter_enabled && this._omniAvailable) {
+			let e = await this.hass.callWS({
+				type: "agy_headless/scrum_action",
+				method: "POST",
+				path: "api/scrum/prefilter",
+				payload: {
+					prompt: t,
+					mode: "new_chat",
+					model: String(this._settings.omnifilter_model || "auto/smart"),
+					repo_path: this._repo
+				}
+			});
+			e.ok && e.optimized && (n = e.optimized);
+		}
+		await this._action("POST", "api/scrum/tasks", {
+			title: this._title.trim() || t.slice(0, 60),
+			repo_path: this._repo,
+			priority: this._prio,
+			model: this._model || "hydrogen",
+			thinking_level: this._thinking || "medium",
+			raw_prompt: t,
+			prompt: n,
+			status: e
+		}), this._title = "", this._prompt = "";
+	}
+	async _addSubtask(e) {
+		let t = (this._subInputs[e] || "").trim();
+		t && (this._subInputs = {
+			...this._subInputs,
+			[e]: ""
+		}, await this._action("POST", `api/scrum/tasks/${encodeURIComponent(e)}/subtasks`, { prompt: t }));
+	}
+	render() {
+		return A`
+      <div class="scrum-wrap">
+        <div class="ha-glass-card scrum-bar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.8rem">
+            <span>DB: <strong>${this._dbBackend.toUpperCase()}</strong></span>
+            <span>OmniRoute (${String(this._settings.omnifilter_model || "auto/smart")}): <strong>${this._omniAvailable ? this._settings.omnifilter_enabled ? "ON" : "OFF" : "Offline"}</strong></span>
+            <span>24/7 Dispatch: <strong>${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}</strong></span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { omnifilter_enabled: !this._settings.omnifilter_enabled })}>Toggle OmniFilter</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { auto_dispatch_enabled: !this._settings.auto_dispatch_enabled })}>Toggle 24/7</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._refresh()}>Refresh</button>
+          </div>
+        </div>
+
+        ${this._err ? A`<div class="ha-glass-card" style="color:var(--error-color,#f87171)">${this._err}</div>` : ""}
+
+        <div class="ha-glass-card scrum-form">
+          <div class="scrum-row">
+            <input class="scrum-input" placeholder="Title (optional)" .value=${this._title} @input=${(e) => this._title = e.target.value} />
+            <select class="scrum-select" .value=${this._repo} @change=${(e) => this._repo = e.target.value}>
+              <option value="">(Active Workspace)</option>
+              ${this._repos.map((e) => A`<option value=${e.path}>${e.name} (${e.branch}${e.dirty ? "*" : ""})</option>`)}
+            </select>
+            <select class="scrum-select" .value=${this._prio} @change=${(e) => this._prio = e.target.value}>
+              <option value="P0">P0 Critical</option>
+              <option value="P1">P1 High</option>
+              <option value="P2">P2 Medium</option>
+              <option value="P3">P3 Low</option>
+            </select>
+            <input class="scrum-input" placeholder="Model" .value=${this._model} @input=${(e) => this._model = e.target.value} />
+            <select class="scrum-select" .value=${this._thinking} @change=${(e) => this._thinking = e.target.value}>
+              <option value="low">Thinking: Low</option>
+              <option value="medium">Thinking: Medium</option>
+              <option value="high">Thinking: High</option>
+              <option value="xhigh">Thinking: XHigh</option>
+            </select>
+          </div>
+          <textarea class="scrum-textarea" rows="3" placeholder="Prompt or /command (e.g. /plan /grill-me)..." .value=${this._prompt} @input=${(e) => this._prompt = e.target.value}></textarea>
+          <div class="scrum-actions">
+            <button class="ha-ui-btn" @click=${() => void this._prefilterPreview()}>Preview OmniFilter</button>
+            <button class="ha-ui-btn" @click=${() => void this._createTask("backlog")}>+ Backlog Idea</button>
+            <button class="ha-ui-btn primary" @click=${() => void this._createTask("planned")}>+ Plan & Auto-Run</button>
+          </div>
+        </div>
+
+        <div class="scrum-board">
+          ${[
+			{
+				key: "backlog",
+				label: "Backlog",
+				statuses: ["backlog"]
+			},
+			{
+				key: "planned",
+				label: "Planned",
+				statuses: ["planned"]
+			},
+			{
+				key: "active",
+				label: "Queued / Running",
+				statuses: ["queued", "running"]
+			},
+			{
+				key: "paused",
+				label: "Paused (Quota)",
+				statuses: ["paused_quota"]
+			},
+			{
+				key: "done",
+				label: "Done / Failed",
+				statuses: ["done", "failed"]
+			}
+		].map((e) => {
+			let t = this._tasks.filter((t) => e.statuses.includes(t.status));
+			return A`
+              <div class="scrum-col">
+                <div style="font-weight:600;font-size:0.8rem;opacity:0.8">${e.label} (${t.length})</div>
+                ${t.map((e) => A`
+                  <div class="scrum-card">
+                    <div style="display:flex;justify-content:space-between">
+                      <strong>${e.priority} · ${e.title}</strong>
+                      <span>${e.status}</span>
+                    </div>
+                    <div class="scrum-meta">
+                      <span>${(e.repo_path || "default").split("/").pop()}</span>
+                      <span>${e.model}/${e.thinking_level}</span>
+                    </div>
+                    <div style="white-space:pre-wrap;max-height:60px;overflow:hidden">${e.prompt}</div>
+                    ${(e.subtasks || []).map((e) => A`<div class="scrum-meta">↳ ${e.prompt} (${e.status})</div>`)}
+                    <div class="sub-row">
+                      <input class="scrum-input" placeholder="Add subtask..." .value=${this._subInputs[e.task_id] || ""} @input=${(t) => this._subInputs = {
+				...this._subInputs,
+				[e.task_id]: t.target.value
+			}} />
+                      <button class="ha-ui-btn" @click=${() => void this._addSubtask(e.task_id)}>+Sub</button>
+                    </div>
+                    <div class="scrum-actions">
+                      ${e.status === "running" ? "" : A`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/dispatch`)}>Run</button>`}
+                      <button class="ha-ui-btn" @click=${() => void this._action("DELETE", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`)}>Delete</button>
+                    </div>
+                  </div>
+                `)}
+              </div>
+            `;
+		})}
+        </div>
+      </div>
+    `;
+	}
+}, Z = (Qe.styles = [
+	Ze,
+	Fe,
+	o`
+      .scrum-wrap { display: grid; gap: 12px; }
+      .scrum-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+      .scrum-form { display: grid; gap: 8px; }
+      .scrum-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+      .scrum-input, .scrum-select, .scrum-textarea {
+        width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(255,255,255,0.12));
+        background: var(--surface-2, rgba(255,255,255,0.05)); color: inherit; font: inherit;
+      }
+      .scrum-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+      .scrum-col { background: var(--surface-2, rgba(255,255,255,0.03)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; }
+      .scrum-card { background: var(--card-background-color, rgba(0,0,0,0.2)); border: 1px solid var(--divider-color, rgba(255,255,255,0.1)); border-radius: 8px; padding: 8px; display: grid; gap: 6px; font-size: 0.85rem; }
+      .scrum-meta { font-size: 0.75rem; opacity: 0.75; display: flex; flex-wrap: wrap; gap: 6px; }
+      .scrum-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+      .sub-row { display: flex; gap: 4px; }
+    `
+], Qe);
+X([U({ attribute: !1 })], Z.prototype, "hass", void 0), X([W()], Z.prototype, "_tasks", void 0), X([W()], Z.prototype, "_repos", void 0), X([W()], Z.prototype, "_settings", void 0), X([W()], Z.prototype, "_dbBackend", void 0), X([W()], Z.prototype, "_omniAvailable", void 0), X([W()], Z.prototype, "_busy", void 0), X([W()], Z.prototype, "_err", void 0), X([W()], Z.prototype, "_title", void 0), X([W()], Z.prototype, "_repo", void 0), X([W()], Z.prototype, "_prio", void 0), X([W()], Z.prototype, "_model", void 0), X([W()], Z.prototype, "_thinking", void 0), X([W()], Z.prototype, "_prompt", void 0), X([W()], Z.prototype, "_subInputs", void 0), Z = X([H("agy-scrum-tab")], Z);
+// \0virtual:ha-repo-meta
+var Q = {
+	name: "Antigravity Headless",
+	domain: "agy_headless",
+	version: "0.1.0",
+	githubRepo: "FaserF/ha-agy-headless",
+	documentation: "https://github.com/FaserF/ha-agy-headless",
+	issueTracker: "https://github.com/FaserF/ha-agy-headless/issues",
+	codeowners: ["@FaserF"],
+	license: "MIT",
+	credits: [],
+	readmeSections: [
+		{
+			id: "overview",
+			title: "Overview",
+			html: "<p><a href=\"https://img.shields.io/badge/Home_Assistant-Marketplace-41BDF5.svg?style=for-the-badge&amp;logo=homeassistant&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![Home Assistant Marketplace (fka HACS)</a>](https://www.home-assistant.io)</p>\n<p>[![Downloads (Current release)](&lt;https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&amp;style=flat-square&gt;)](https://github.com/FaserF/ha-agy-headless/releases)</p>\n<p><a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless.svg\" target=\"_blank\" rel=\"noopener noreferrer\">![GitHub Release</a>](https://github.com/FaserF/ha-agy-headless/releases)</p>\n<p>&gt; Monitor, manage, and automate headless <strong>Google Antigravity CLI (<code>agy</code>)</strong> instances directly inside Home Assistant — supporting the <strong>Home Assistant App (Add-on)</strong>, <strong>Standalone Docker</strong>, and <strong>Remote Nodes</strong>.</p>\n<p>&gt;</p>\n<p>&gt; <strong>Works seamlessly with the <a href=\"https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless\" target=\"_blank\" rel=\"noopener noreferrer\">Antigravity Headless Home Assistant App</a> OR the <a href=\"https://github.com/FaserF/hassio-addons/pkgs/container/antigravity-headless\" target=\"_blank\" rel=\"noopener noreferrer\">Standalone Docker Image (<code>antigravity-headless</code>)</a>.</strong></p>\n<p>---</p>\n<p>| Component                | Version                                                                                                                                                                                                                                                                                                           | Status     |</p>\n<p>| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |</p>\n<p>| <strong>App (Stable)</strong>         | <a href=\"https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FFaserF%2Fhassio-addons%2Fmaster%2Fantigravity-headless%2Fconfig.yaml&amp;query=%24.version&amp;label=App&amp;style=flat-square&amp;color=blue\" target=\"_blank\" rel=\"noopener noreferrer\">![App Version</a>](https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless) | engine     |</p>\n<p>| <strong>Integration (Stable)</strong> | <a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square&amp;label=Stable\" target=\"_blank\" rel=\"noopener noreferrer\">![Integration Stable</a>](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                                                      | interface  |</p>\n<p>| <strong>Integration (Beta)</strong>   | <a href=\"https://img.shields.io/github/v/release/FaserF/ha-agy-headless?include_prereleases&amp;style=flat-square&amp;label=Beta&amp;color=orange\" target=\"_blank\" rel=\"noopener noreferrer\">![Integration Beta</a>](https://github.com/FaserF/ha-agy-headless/releases)                                                                                                          | testing    |</p>\n<p>| <strong>Activity</strong>             | <a href=\"https://img.shields.io/github/last-commit/FaserF/ha-agy-headless?style=flat-square&amp;label=Last%20Update\" target=\"_blank\" rel=\"noopener noreferrer\">![Last Commit</a>](https://github.com/FaserF/ha-agy-headless/commits/main)                                                                                                                                |            |</p>\n<p>---</p>"
+		},
+		{
+			id: "support-this-project",
+			title: "❤️ Support This Project",
+			html: "<p>&gt; I maintain this integration in my <strong>free time alongside my regular job</strong> — bug hunting, new features, and testing across Home Assistant OS and Docker nodes.</p>\n<p>&gt;</p>\n<p>&gt; <strong>This project is and will always remain 100% free.</strong> Every feature is available to everyone.</p>\n<p>&lt;div align=&quot;center&quot;&gt;</p>\n<p><a href=\"https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&amp;logo=github-sponsors&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![GitHub Sponsors</a>](https://github.com/sponsors/FaserF)&amp;nbsp;&amp;nbsp;</p>\n<p><a href=\"https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white\" target=\"_blank\" rel=\"noopener noreferrer\">![PayPal</a>](https://www.paypal.com/paypalme/FaserF)</p>\n<p>&lt;/div&gt;</p>\n<p>---</p>\n<p>&gt; [!CAUTION]</p>\n<p>&gt; <strong>Terms of Service &amp; Rate-Limit Notice</strong></p>\n<p>&gt;</p>\n<p>&gt; This integration is designed with strict ToS-safe defaults: local-only health checks, 100% local SQLite/transcript telemetry via <a href=\"https://github.com/blx10/AGY-Context-Plugin\" target=\"_blank\" rel=\"noopener noreferrer\"><code>blx10/AGY-Context-Plugin</code></a>, 3-hour quota polling (60 min enforced floor), 24-hour GitHub API caching with ETag/rate-limit backoff, and instant local log-based quota exhaustion detection.</p>\n<p>&gt;</p>\n<p>&gt; Avoid aggressive manual polling or automated multi-account rotation that violates Google's <strong><a href=\"https://policies.google.com/terms\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Service</a></strong>. Use at your own risk.</p>\n<p>---</p>"
+		},
+		{
+			id: "installation",
+			title: "📥 Installation",
+			html: "<h4>Home Assistant Marketplace (fka HACS) (Recommended)</h4>\n<p><a href=\"https://my.home-assistant.io/badges/marketplace_repository.svg\" target=\"_blank\" rel=\"noopener noreferrer\">![Open your Home Assistant instance and open a repository in the Marketplace.</a>](https://my.home-assistant.io/redirect/marketplace_repository/?owner=FaserF&amp;repository=ha-agy-headless&amp;category=integration)</p>\n<p>1. Click the button above or add <code>https://github.com/FaserF/ha-agy-headless</code> (Category: <strong>Integration</strong>) as a custom repository in HACS.</p>\n<p>2. Install <strong>Antigravity Headless</strong> and restart Home Assistant.</p>\n<p>3. For the Home Assistant App, Supervisor autodiscovery configures <strong>Antigravity Home Assistant App</strong> automatically.</p>\n<h4>Manual Installation</h4>\n<p>1. Download <code>agy_headless.zip</code> from <a href=\"https://github.com/FaserF/ha-agy-headless/releases\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub Releases</a>.</p>\n<p>2. Extract into <code>config/custom_components/agy_headless/</code>.</p>\n<p>3. Restart Home Assistant.</p>\n<p>---</p>"
+		},
+		{
+			id: "features",
+			title: "🌟 Features",
+			html: "<ul>\n<li><strong>🔍 Zero-Config App Discovery</strong>: Automatically discovers the <strong>Antigravity Home Assistant App</strong> via Supervisor without using deprecated <code>SUPERVISOR_TOKEN</code> calls.</li>\n<li><strong>🐳 Standalone Docker &amp; Remote Nodes</strong>: Monitor and control Docker containers (<code>:8091</code> + <code>:7681</code> Web Terminal) or remote HTTP/JSON endpoints.</li>\n<li><strong>📊 <code>blx10/AGY-Context-Plugin</code> Telemetry</strong>: When installed in the container, exposes <strong>Context Usage (%)</strong>, <strong>Prompt Cache Hit Rate (%)</strong>, <strong>Efficiency Score</strong>, <strong>Quota Burn-Rate ETA</strong>, and <strong>Estimated Cost (Today / 30d USD)</strong> — 100% locally from SQLite and transcripts with zero extra LLM or API calls.</li>\n<li><strong>⚡ Instant Local Quota Exhaustion Detection</strong>: Detects <code>429</code> / <code>RESOURCE_EXHAUSTED</code> from local transcripts and <code>tmux</code> logs immediately without waiting for the 3-hour quota probe or spamming <code>agy</code> CLI/APIs.</li>\n<li><strong>🔐 Hybrid Google Account Management</strong>: Guided Web Terminal sign-in banner (<code>agy</code> wizard), OAuth JSON import, 1-click logout, account selector (<code>select</code>), and fleet-wide <code>AccountPoolCache</code> sharing.</li>\n<li><strong>🔄 Transparent CLI Updates</strong>: Tracks <code>Antigravity CLI</code> updates with official <a href=\"https://antigravity.google/docs/changelog/?tab=cli\" target=\"_blank\" rel=\"noopener noreferrer\">Antigravity CLI Changelog</a> links, 24h-cached GitHub release notes, and clear notice when managed by the Home Assistant App.</li>\n</ul>\n<p>---</p>"
+		},
+		{
+			id: "google-sign-in-account-management",
+			title: "🔐 Google Sign-In & Account Management",
+			html: "<h4>Home Assistant App (Preferred)</h4>\n<p>1. Open <strong>Settings → Devices &amp; Services → Antigravity Home Assistant App → Configure → Manage Google Accounts</strong>.</p>\n<p>2. Open the <strong>Antigravity</strong> Web Terminal in your Home Assistant sidebar (Ingress). If no account is signed in yet, the terminal automatically shows a sign-in banner — press <strong>Enter</strong> to walk through <code>agy</code>'s interactive Google login.</p>\n<p>3. Alternatively, paste an existing <code>antigravity-oauth-token</code> JSON directly in the integration options or log out accounts with 1 click.</p>\n<h4>Standalone Docker</h4>\n<p>1. Open the container Web Terminal on <code>:7681</code> (or run <code>docker exec -it antigravity-remote agy-attach</code>) to walk through <code>agy</code>'s interactive login.</p>\n<p>2. Add the node in Home Assistant via <strong>Settings → Devices &amp; Services → Add Integration → Antigravity Headless</strong> (<code>instance_type: remote</code>, <code>status_url: http://&lt;host&gt;:8091/status</code>).</p>\n<p>---</p>"
+		},
+		{
+			id: "entities-services-events",
+			title: "📊 Entities, Services & Events",
+			html: "<h4>Sensors &amp; Binary Sensors</h4>\n<p>| Entity | Unit / Class | Description |</p>\n<p>| :--- | :--- | :--- |</p>\n<p>| <code>Active Account</code> | — | Active Google email (<code>subscription</code>, <code>accounts</code>, <code>accounts_count</code>, <code>shared_cache_hit</code>) |</p>\n<p>| <code>Gemini Quota</code> / <code>Claude Quota</code> | <code>%</code> | Remaining 5h quota pool |</p>\n<p>| <code>Gemini Reset (5h)</code> / <code>Claude Reset (5h)</code> | Timestamp | Next 5h quota reset time |</p>\n<p>| <code>Healthy Accounts</code> | Count | Healthy accounts in shared pool (<code>accounts_summary</code>) |</p>\n<p>| <code>Next Account Ready</code> | Timestamp | Earliest reset among exhausted accounts |</p>\n<p>| <code>Active Agents</code> | Count | Running <code>agy</code> agent processes (<code>running</code>, <code>reachable</code>, <code>remote_control_active</code>) |</p>\n<p>| <code>Backoff State</code> / <code>Last Probe</code> | — / Timestamp | Current backoff state &amp; last quota probe timestamp |</p>\n<p>| <code>Context Usage</code> *(Plugin)* | <code>%</code> | Active context window usage (<code>tokens_used</code>, <code>context_limit</code>, <code>active_conversations</code>) |</p>\n<p>| <code>Prompt Cache Hit Rate</code> *(Plugin)* | <code>%</code> | Session prompt cache efficiency |</p>\n<p>| <code>Efficiency Score</code> *(Plugin)* | <code>0–100</code> | Context efficiency score |</p>\n<p>| <code>Quota Burn-Rate ETA</code> *(Plugin)* | — | Estimated time until quota depletion |</p>\n<p>| <code>Estimated Cost (Today)</code> *(Plugin)* | <code>USD</code> | API-equivalent daily cost (<code>cost_30d_usd</code>, <code>cost_session_quota_pct</code>, <code>accounts_usage</code>) |</p>\n<p>| <code>ToS Healthy</code> / <code>Quota Exhausted</code> | Binary | Instant ToS health &amp; quota exhaustion problem state |</p>\n<p>| <code>Unfinished Tasks</code> | Binary | Interrupted/unfinished conversation detected locally (<code>count</code>, <code>conversation_id</code>, <code>age_minutes</code>, <code>reason</code>) |</p>\n<h4>Controls &amp; Update</h4>\n<p>| Entity | Type | Description |</p>\n<p>| :--- | :--- | :--- |</p>\n<p>| <code>Account</code> | <code>select</code> | Switch active Google account manually |</p>\n<p>| <code>Switch Account</code> | <code>button</code> | Cycle/switch to next healthy Google account |</p>\n<p>| <code>Auto Switch</code> | <code>switch</code> | Toggle automatic failover on exhaustion/ToS alert |</p>\n<p>| <code>Auto Resume</code> | <code>switch</code> | Toggle 24/7 local watchdog &amp; auto-resume on account switch |</p>\n<p>| <code>Resume Interrupted Task</code> | <code>button</code> | Manually resume the latest interrupted conversation |</p>\n<p>| <code>Refresh Status</code> | <code>button</code> | Cooldown-guarded health &amp; quota refresh |</p>\n<p>| <code>Restart Instance</code> | <code>button</code> | Restart the HA App or remote <code>agy --remote-control</code> session |</p>\n<p>| <code>Antigravity CLI</code> | <code>update</code> | CLI version tracking, 24h-cached release notes &amp; manual update |</p>\n<h4>Services</h4>\n<ul>\n<li><code>agy_headless.refresh_quota</code> (<code>entry_id</code>, <code>force</code>)</li>\n<li><code>agy_headless.restart_instance</code> (<code>entry_id</code>)</li>\n<li><code>agy_headless.handoff_to_paseo</code> (<code>entry_id</code>, <code>reason</code>, <code>target_node</code>)</li>\n<li><code>agy_headless.resume_task</code> (<code>entry_id</code>, <code>conversation_id</code>, <code>prompt</code>)</li>\n</ul>\n<p>---</p>"
+		},
+		{
+			id: "home-assistant-telegram-automation-examples",
+			title: "🤖 Home Assistant Telegram Automation Examples",
+			html: "<p>All events (<code>agy_headless_tos_alert</code>, <code>agy_headless_quota_exhausted</code>, <code>agy_headless_account_switched</code>, <code>agy_headless_account_reactivated</code>, <code>agy_headless_handoff_triggered</code>) include <code>node_name</code>, <code>subscription</code>, <code>gemini_rem</code>, <code>gemini_reset</code>, <code>healthy_accounts</code>, <code>total_accounts</code>, <code>next_available_account</code>, <code>next_account_ready</code>, and <code>remote_control_url</code>.</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;1. ToS / Verification Alert → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: ToS &amp; Verification Alert&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type: agy_headless_tos_alert\ncondition:\n  - condition: template\n    value_template: &gt;\n      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 900 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;⚠️ Antigravity ToS / Verification Alert&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}\n        👤 Account: {{ trigger.event.data.email | default(trigger.event.data.active_account, true) | default(&quot;unknown&quot;) }}\n        💳 Plan: {{ trigger.event.data.subscription | default(&quot;unknown&quot;, true) }}\n        ❗ Reason: {{ trigger.event.data.reason | default(&quot;tos_violation&quot;, true) }}\n        {% if trigger.event.data.validation_url %}🔗 Verify: {{ trigger.event.data.validation_url }}{% endif %}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;2. Quota Exhausted &amp; Next Ready / Paseo Handoff → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Quota Exhausted &amp; Paseo Handoff&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type:\n      - agy_headless_quota_exhausted\n      - agy_headless_handoff_triggered\ncondition:\n  - condition: template\n    value_template: &gt;\n      {{ (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 900 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;🔄 Antigravity Quota / Fallback&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(trigger.event.data.entry_id) }}\n        👤 Account: {{ trigger.event.data.active_account | default(&quot;unknown&quot;, true) }}\n        📊 Pool: {{ trigger.event.data.healthy_accounts | default(&quot;?&quot;) }}/{{ trigger.event.data.total_accounts | default(&quot;?&quot;) }} healthy\n        {% set nr = trigger.event.data.next_account_ready %}\n        {% set nr_ts = (nr | float(0)) if (nr is number) else as_timestamp(nr, 0) %}\n        {% if trigger.event.data.next_available_account %}⏳ Next Ready: {{ trigger.event.data.next_available_account }} ({{ nr_ts | timestamp_custom('%d.%m %H:%M', true) if nr_ts &gt; 0 else 'unknown' }}){% endif %}\n        🤖 Fallback: {{ trigger.event.data.target_node | default(&quot;omniroute&quot;, true) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;3. Account Switched / Reactivated → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Account Switched or Reactivated&quot;\nmode: single\nmax_exceeded: silent\ntrigger:\n  - platform: event\n    event_type:\n      - agy_headless_account_switched\n      - agy_headless_account_reactivated\ncondition:\n  - condition: template\n    value_template: &gt;\n      {% set frm = (trigger.event.data.from_email | default('', true)) | trim | lower %}\n      {% set to_em = (trigger.event.data.to_email | default(trigger.event.data.email, true) | default('', true)) | trim | lower %}\n      {{ to_em != '' and frm != to_em }}\n  - condition: template\n    value_template: &gt;\n      {% set is_manual = (trigger.event.data.reason | default('', true)) in ['manual_button', 'manual_select'] %}\n      {{ is_manual or (now() - (state_attr(this.entity_id, 'last_triggered') | default(as_datetime(0), true))).total_seconds() &gt; 300 }}\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;✅ Antigravity Account Switched&quot;\n      message: |\n        {% set gr = trigger.event.data.gemini_rem | float(-1) %}\n        {% set gp = (gr * 100 if 0 &lt;= gr &lt;= 1 else gr) | round(0) | int if gr &gt;= 0 else '?' %}\n        {% set rst = trigger.event.data.gemini_reset %}\n        {% set rst_ts = (rst | float(0)) if (rst is number) else as_timestamp(rst, 0) %}\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.node, true) | default(&quot;pool&quot;) }}\n        🔁 Switch: {{ trigger.event.data.from_email | default(&quot;-&quot;) }} → {{ trigger.event.data.to_email | default(trigger.event.data.email) }}\n        💳 Plan: {{ trigger.event.data.subscription | default(&quot;unknown&quot;, true) }}\n        📊 Gemini: {{ gp }}% | Pool: {{ trigger.event.data.healthy_accounts | default(&quot;?&quot;) }}/{{ trigger.event.data.total_accounts | default(&quot;?&quot;) }}\n        {% if rst_ts &gt; 0 %}⏳ Reset: {{ rst_ts | timestamp_custom('%d.%m %H:%M', true) }}{% endif %}\n        📝 Reason: {{ trigger.event.data.reason | default(&quot;ok&quot;, true) }}\n        {% if trigger.event.data.remote_control_url %}🔗 Open: {{ trigger.event.data.remote_control_url }}{% endif %}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;4. Telegram Bot Commands &amp; Inline Callbacks (/agy_status, /agy_switch, /agy_refresh)&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Telegram Commands&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_switch_node1\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_switch\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_refresh\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_status\n  - platform: event\n    event_type: telegram_command\n    event_data:\n      command: /agy_resume\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_switch_node1\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_refresh\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_status\n  - platform: event\n    event_type: telegram_callback\n    event_data:\n      data: /agy_resume\naction:\n  - variables:\n      cmd: &quot;{{ trigger.event.data.command | default(trigger.event.data.data, true) | default('') }}&quot;\n  - if:\n      - condition: template\n        value_template: &quot;{{ trigger.event.event_type == 'telegram_callback' }}&quot;\n    then:\n      - service: telegram_bot.answer_callback_query\n        data:\n          callback_query_id: &quot;{{ trigger.event.data.id }}&quot;\n  - choose:\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_refresh' }}&quot;\n        sequence:\n          - service: agy_headless.refresh_quota\n            data:\n              force: true\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_status' }}&quot;\n        sequence:\n          - service: telegram_bot.send_message\n            data:\n              chat_id: !secret telegram_chat_id\n              parse_mode: html\n              message: |\n                📊 Antigravity Fleet Status\n                • Node 1: {{ states('sensor.antigravity_headless_active_account') }} ({{ states('sensor.antigravity_headless_gemini_quota') }}%)\n              inline_keyboard:\n                - &quot;Switch Node 1:/agy_switch_node1, Refresh:/agy_refresh&quot;\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd == '/agy_resume' }}&quot;\n        sequence:\n          - service: agy_headless.resume_task\n      - conditions:\n          - condition: template\n            value_template: &quot;{{ cmd in ['/agy_switch_node1', '/agy_switch'] }}&quot;\n        sequence:\n          - variables:\n              hint: &quot;{{ (trigger.event.data.args | default([], true) | first | default('') | lower) }}&quot;\n              matched: &quot;{{ state_attr('select.antigravity_headless_account', 'options') | default([], true) | select('search', hint) | list | first | default('') if hint else '' }}&quot;\n          - if:\n              - condition: template\n                value_template: &quot;{{ matched | length &gt; 0 }}&quot;\n            then:\n              - service: select.select_option\n                target:\n                  entity_id: select.antigravity_headless_account\n                data:\n                  option: &quot;{{ matched }}&quot;\n            else:\n              - service: button.press\n                target:\n                  entity_id: button.antigravity_headless_switch_account\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;5. Unfinished Task Reminder → Telegram (with Resume &amp; Switch Buttons)&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Unfinished Task Reminder&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: agy_headless_unfinished_task\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;⏸️ Unfinished Antigravity Task Detected&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(&quot;node&quot;) }}\n        🆔 Task: {{ trigger.event.data.unfinished_task_id }}\n        ⏱️ Age: {{ trigger.event.data.unfinished_task_age_minutes | default(&quot;?&quot;) }} min\n        📝 Reason: {{ trigger.event.data.unfinished_task_reason | default(&quot;interrupted&quot;) }}\n      inline_keyboard:\n        - &quot;Resume Now:/agy_resume, Switch Account:/agy_switch&quot;\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;6. Auto-Resume Confirmation → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Task Auto-Resumed&quot;\nmode: queued\ntrigger:\n  - platform: event\n    event_type: agy_headless_task_resumed\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;▶️ Antigravity Task Resumed&quot;\n      message: |\n        🖥️ Node: {{ trigger.event.data.node_name | default(trigger.event.data.entry_id) }}\n        🆔 Task: {{ trigger.event.data.last_resumed_task_id | default(trigger.event.data.conversation_id) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;7. Stalled Task Escalation (&gt; 30 min) → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Stalled Task Escalation (&gt; 30m)&quot;\nmode: single\ntrigger:\n  - platform: state\n    entity_id: binary_sensor.antigravity_home_assistant_app_unfinished_tasks\n    to: &quot;on&quot;\n    for:\n      minutes: 30\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;🚨 Antigravity Task Still Unfinished (&gt; 30m)&quot;\n      message: |\n        🆔 Task: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'conversation_id') }}\n        📝 Reason: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'reason') }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>&lt;details&gt;</p>\n<p>&lt;summary&gt;8. Daily Cost, Context &amp; Unfinished Tasks Digest → Telegram&lt;/summary&gt;</p>\n<pre><code>\nalias: &quot;Antigravity: Daily Digest&quot;\ntrigger:\n  - platform: time\n    at: &quot;20:00:00&quot;\naction:\n  - service: telegram_bot.send_message\n    data:\n      chat_id: !secret telegram_chat_id\n      parse_mode: html\n      title: &quot;📈 Antigravity Daily Digest&quot;\n      message: |\n        💰 Today Cost: ${{ states('sensor.antigravity_home_assistant_app_estimated_cost_today') }}\n        🧠 Context Usage: {{ states('sensor.antigravity_home_assistant_app_context_usage') }}%\n        ⚡ Efficiency Score: {{ states('sensor.antigravity_home_assistant_app_efficiency_score') }}\n        ⏸️ Unfinished Tasks: {{ state_attr('binary_sensor.antigravity_home_assistant_app_unfinished_tasks', 'count') | default(0) }}\n</code></pre>\n<p>&lt;/details&gt;</p>\n<p>---</p>"
+		},
+		{
+			id: "credits-acknowledgments",
+			title: "🙏 Credits & Acknowledgments",
+			html: "<ul>\n<li><strong><a href=\"https://github.com/blx10/AGY-Context-Plugin\" target=\"_blank\" rel=\"noopener noreferrer\"><code>blx10/AGY-Context-Plugin</code></a></strong> — 100% local SQLite &amp; transcript telemetry engine (context window breakdown, prompt cache hit rate, efficiency score, burn-rate ETA, and API-equivalent cost tracking).</li>\n<li><strong><a href=\"https://github.com/laijsg1/Hachimi\" target=\"_blank\" rel=\"noopener noreferrer\"><code>laijsg1/Hachimi</code></a></strong> — Architecture inspiration for scoped background task threads, event collapsing, zero-token heartbeat pre-checks, failure diagnostics, and session context checkpoints.</li>\n<li><strong><a href=\"https://github.com/ahmetdotsh/agy-context\" target=\"_blank\" rel=\"noopener noreferrer\"><code>ahmetdotsh/agy-context</code></a></strong> — Original Antigravity context inspection plugin.</li>\n<li><strong><a href=\"https://github.com/yottabit42/antigravity_headless\" target=\"_blank\" rel=\"noopener noreferrer\"><code>yottabit42/antigravity_headless</code></a></strong> — Foundational headless Antigravity container concept.</li>\n<li><strong><a href=\"https://github.com/tsl0922/ttyd\" target=\"_blank\" rel=\"noopener noreferrer\"><code>tsl0922/ttyd</code></a></strong> — Web Terminal powering Home Assistant Ingress and Standalone Docker sign-in.</li>\n<li><strong><a href=\"https://github.com/morhimi/ha-antigravity-app\" target=\"_blank\" rel=\"noopener noreferrer\"><code>morhimi/ha-antigravity-app</code></a></strong> — Inspiration and reference for ephemeral <code>/api/generate</code>, <code>github_token</code> validation, orphan summary pruning, and Home Assistant harness optimizations.</li>\n<li><strong>Google Antigravity (<code>agy</code>)</strong> — Official Antigravity CLI.</li>\n</ul>"
+		}
+	]
+}, $e = class extends V {
 	constructor(...e) {
 		super(...e), this._tab = "overview", this._sysTab = "config", this._about = {
 			subTab: "overview",
-			readmeSectionId: K.readmeSections[0]?.id ?? "overview"
+			readmeSectionId: Q.readmeSections[0]?.id ?? "overview"
 		}, this._cfg = { values: {} }, this._chatDraft = "", this._chatSending = !1, this._messages = [], this._busy = !1, this._msg = "", this._err = "", this._poolFilter = "all";
 	}
 	_openSystem(e = "config") {
@@ -2033,7 +2252,7 @@ var Ze = class extends U {
 				savedMsg: ""
 			};
 			try {
-				let t = await Ge(this.hass, K.domain, e);
+				let t = await Ke(this.hass, Q.domain, e);
 				this._cfg = {
 					...this._cfg,
 					...t
@@ -2057,7 +2276,7 @@ var Ze = class extends U {
 				savedMsg: ""
 			};
 			try {
-				await Ke(this.hass, e, this._cfg.values), this._cfg = {
+				await qe(this.hass, e, this._cfg.values), this._cfg = {
 					...this._cfg,
 					saving: !1,
 					savedMsg: "Options saved."
@@ -2078,7 +2297,7 @@ var Ze = class extends U {
 			issuesError: ""
 		};
 		try {
-			let e = await Le(K.githubRepo);
+			let e = await Re(Q.githubRepo);
 			this._about = {
 				...this._about,
 				issues: e,
@@ -2177,10 +2396,10 @@ var Ze = class extends U {
 	}
 	_renderChat() {
 		let e = this._snap?.instances?.[0];
-		return this._snap ? e ? N`
+		return this._snap ? e ? A`
       <div class="ha-tab-enter ha-chat-shell">
-        ${He(this._messages, "Dispatch Prompt to Antigravity", "Send a prompt directly to your headless Antigravity session.")}
-        ${Ue({
+        ${Ue(this._messages, "Dispatch Prompt to Antigravity", "Send a prompt directly to your headless Antigravity session.")}
+        ${We({
 			value: this._chatDraft,
 			placeholder: "Ask Antigravity to analyze, code, or run a task...",
 			sending: this._chatSending,
@@ -2189,27 +2408,27 @@ var Ze = class extends U {
 			onSend: () => void this._sendPrompt()
 		})}
       </div>
-    ` : Z({
+    ` : Y({
 			title: "No Active Instance",
 			subtitle: "Configure Antigravity Headless first."
-		}) : X(2, 96);
+		}) : J(2, 96);
 	}
 	_renderOverview() {
 		let e = this._snap?.instances?.[0];
-		if (!this._snap) return X(3, 96);
-		if (!e) return Z({
+		if (!this._snap) return J(3, 96);
+		if (!e) return Y({
 			title: "No Antigravity Headless Instance",
 			subtitle: "Configure Antigravity Headless in Home Assistant Settings to view health & quotas."
 		});
 		let t = e.healthy ? e.tos_status === "rate_limited" ? "warn" : "pos" : "neg";
-		return N`
+		return A`
       <div class="ha-tab-enter">
-        ${Y({
+        ${q({
 			eyebrow: e.name || "Antigravity Headless",
 			value: e.healthy ? "Online" : "Offline",
 			subtitle: e.active_account ? `Active account: ${e.active_account}` : "No active account reported",
-			badge: J(e.tos_status || (e.healthy ? "Healthy" : "Unreachable"), t),
-			actions: N`
+			badge: K(e.tos_status || (e.healthy ? "Healthy" : "Unreachable"), t),
+			actions: A`
             <button class="ha-ui-btn primary" ?disabled=${this._busy} @click=${() => this._refreshQuota(e.entry_id)}>
               Refresh Quota
             </button>
@@ -2233,25 +2452,25 @@ var Ze = class extends U {
           </div>
         </div>
 
-        ${e.last_task_summary ? N`
+        ${e.last_task_summary ? A`
               <div class="ha-glass-card">
                 <div class="ha-hero-eyebrow">Latest Task Summary</div>
                 <p style="margin:8px 0 0;font-size:0.88rem;line-height:1.45">${e.last_task_summary}</p>
               </div>
-            ` : I}
+            ` : N}
       </div>
     `;
 	}
 	_renderAccounts() {
 		let e = this._snap?.instances?.[0];
-		if (!this._snap) return X(4, 96);
+		if (!this._snap) return J(4, 96);
 		let t = e?.accounts ?? [];
-		if (!t.length) return Z({
+		if (!t.length) return Y({
 			title: "No Accounts in Pool",
 			subtitle: "Add Google accounts to your Antigravity Headless add-on to monitor quotas."
 		});
 		let n = t.filter((e) => this._poolFilter === "healthy" ? e.tos_healthy !== !1 && !e.rate_limited : this._poolFilter === "tos" ? e.tos_healthy === !1 : this._poolFilter !== "limited" || !!e.rate_limited && e.tos_healthy !== !1), r = t.filter((e) => e.tos_healthy === !1).length, i = t.filter((e) => !!e.rate_limited && e.tos_healthy !== !1).length, a = t.length - r - i;
-		return N`
+		return A`
       <div class="ha-tab-enter">
         <div class="row-between" style="margin-bottom:12px">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2274,14 +2493,14 @@ var Ze = class extends U {
         </div>
         <div class="pool-grid">
         ${n.map((e) => {
-			let t = e.quota_pct !== null && e.quota_pct !== void 0, n = t ? Math.max(0, Math.min(100, Number(e.quota_pct))) : 0, r = e.tos_healthy === !1, i = r || e.rate_limited || t && n < 15 ? "neg" : t && n < 40 ? "warn" : "", a = e.plan_tier === "pro_trial" ? "Pro Trial" : e.plan_tier === "pro" ? "Pro" : e.plan_tier === "ultra" ? "Ultra" : e.tier || "Ready", o = r ? J(e.tos_status === "family_tos_ban" ? "Family ToS Ban" : e.tos_status || "ToS Banned", "neg") : e.active ? J("Active", "accent") : e.rate_limited ? J("Rate Limited", "neg") : J(a, "pos");
-			return N`
+			let t = e.quota_pct !== null && e.quota_pct !== void 0, n = t ? Math.max(0, Math.min(100, Number(e.quota_pct))) : 0, r = e.tos_healthy === !1, i = r || e.rate_limited || t && n < 15 ? "neg" : t && n < 40 ? "warn" : "", a = e.plan_tier === "pro_trial" ? "Pro Trial" : e.plan_tier === "pro" ? "Pro" : e.plan_tier === "ultra" ? "Ultra" : e.tier || "Ready", o = r ? K(e.tos_status === "family_tos_ban" ? "Family ToS Ban" : e.tos_status || "ToS Banned", "neg") : e.active ? K("Active", "accent") : e.rate_limited ? K("Rate Limited", "neg") : K(a, "pos");
+			return A`
             <div class="ha-glass-card interactive">
               <div class="row-between">
                 <strong style="font-size:0.92rem;word-break:break-all">${e.email}</strong>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                  ${e.family_group ? J(e.family_group, "accent") : I}
-                  ${e.plan_tier === "pro_trial" ? J("Pro Trial", "warn") : I}
+                  ${e.family_group ? K(e.family_group, "accent") : N}
+                  ${e.plan_tier === "pro_trial" ? K("Pro Trial", "warn") : N}
                   ${o}
                 </div>
               </div>
@@ -2290,7 +2509,7 @@ var Ze = class extends U {
               </div>
               <div class="row-between" style="margin-top:8px;font-size:0.78rem;color:var(--muted)">
                 <span>Gemini: ${t ? `${n.toFixed(0)}%` : "—"}${e.claude_pct !== null && e.claude_pct !== void 0 ? ` · Claude: ${Number(e.claude_pct).toFixed(0)}%` : ""}</span>
-                ${e.tos_source_account ? N`<span>Via: ${e.tos_source_account}</span>` : e.cooldown_until ? N`<span>Reset: ${e.cooldown_until}</span>` : I}
+                ${e.tos_source_account ? A`<span>Via: ${e.tos_source_account}</span>` : e.cooldown_until ? A`<span>Reset: ${e.cooldown_until}</span>` : N}
               </div>
             </div>
           `;
@@ -2301,7 +2520,7 @@ var Ze = class extends U {
 	}
 	_renderDiagnostics() {
 		let e = this._snap?.instances?.[0];
-		return this._snap ? e ? N`
+		return this._snap ? e ? A`
       <div class="ha-tab-enter">
         <div class="ha-glass-card">
           <div class="row-between">
@@ -2315,52 +2534,57 @@ var Ze = class extends U {
           </div>
         </div>
 
-        ${e.last_diagnosis ? N`
+        ${e.last_diagnosis ? A`
               <div class="ha-glass-card">
                 <div class="row-between">
                   <h3 style="margin:0;font-size:1rem">Latest Failure Diagnosis</h3>
-                  ${J(e.last_diagnosis.diag_id || "Diagnosed", "warn")}
+                  ${K(e.last_diagnosis.diag_id || "Diagnosed", "warn")}
                 </div>
                 <p style="margin:8px 0 0;font-size:0.86rem">${e.last_diagnosis.summary || e.last_diagnosis.root_cause || "No details."}</p>
               </div>
-            ` : Z({
+            ` : Y({
 			title: "No Recent Failure Diagnoses",
 			subtitle: "All recent Antigravity Headless tasks completed without recorded anomalies."
 		})}
       </div>
-    ` : I : X(2, 96);
+    ` : N : J(2, 96);
 	}
 	render() {
 		let e = [
 			{
 				id: "overview",
 				label: "Overview",
-				icon: P`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>`
+				icon: j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>`
+			},
+			{
+				id: "scrum",
+				label: "Scrum",
+				icon: j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>`
 			},
 			{
 				id: "chat",
 				label: "Dispatch",
-				icon: P`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`
+				icon: j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`
 			},
 			{
 				id: "accounts",
 				label: "Pool",
-				icon: P`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`
+				icon: j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`
 			},
 			{
 				id: "diagnostics",
 				label: "Logs",
-				icon: P`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>`
+				icon: j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>`
 			}
-		], t = P`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`, n = N`
+		], t = j`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`, n = A`
       <button class="ha-icon-btn" ?disabled=${this._busy} title="Refresh" aria-label="Refresh" @click=${() => this._load()}>
         <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
         </svg>
       </button>
     `;
-		return N`
-      ${Oe({
+		return A`
+      ${ke({
 			host: this,
 			title: "Antigravity Headless",
 			icon: t,
@@ -2369,7 +2593,7 @@ var Ze = class extends U {
 			onBack: () => this._tab = "overview"
 		})}
       <div class="ha-content">
-        ${this._tab === "overview" ? this._renderOverview() : this._tab === "chat" ? this._renderChat() : this._tab === "accounts" ? this._renderAccounts() : this._tab === "diagnostics" ? this._renderDiagnostics() : N`
+        ${this._tab === "overview" ? this._renderOverview() : this._tab === "scrum" ? A`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>` : this._tab === "chat" ? this._renderChat() : this._tab === "accounts" ? this._renderAccounts() : this._tab === "diagnostics" ? this._renderDiagnostics() : A`
                   <div class="ha-subtabs">
                     <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
                       Integration Config
@@ -2378,13 +2602,13 @@ var Ze = class extends U {
                       About & README
                     </button>
                   </div>
-                  ${this._sysTab === "config" ? Je(K.domain, this._cfg, (e, t) => this._cfg = {
+                  ${this._sysTab === "config" ? Ye(Q.domain, this._cfg, (e, t) => this._cfg = {
 			...this._cfg,
 			values: {
 				...this._cfg.values,
 				[e]: t
 			}
-		}, () => void this._saveConfig(), (e) => void this._loadConfig(e)) : Re(K, this._about, (e) => {
+		}, () => void this._saveConfig(), (e) => void this._loadConfig(e)) : ze(Q, this._about, (e) => {
 			this._about = {
 				...this._about,
 				...e
@@ -2392,28 +2616,28 @@ var Ze = class extends U {
 		}, () => void this._loadIssues())}
                 `}
       </div>
-      ${ke(e, this._tab === "system" ? "overview" : this._tab, (e) => this._tab = e, "Antigravity Headless sections", {
+      ${Ae(e, this._tab === "system" ? "overview" : this._tab, (e) => this._tab = e, "Antigravity Headless sections", {
 			active: this._tab === "system",
 			label: "Config & About",
 			onClick: () => this._openSystem(this._sysTab)
 		})}
-      ${this._err || this._msg ? N`
+      ${this._err || this._msg ? A`
             <div class="ha-toast ${this._err ? "err" : "ok"}" role="status">
               <span>${this._err || this._msg}</span>
               <button class="ha-ui-btn" style="padding:3px 8px;font-size:0.75rem" @click=${() => {
 			this._err = "", this._msg = "";
 		}}>✕</button>
             </div>
-          ` : I}
+          ` : N}
     `;
 	}
-}, $ = (Ze.styles = [
-	Xe,
-	Te,
-	Pe,
-	Ie,
-	We,
-	Ve,
+}, $ = ($e.styles = [
+	Ze,
+	Ee,
+	Fe,
+	Le,
+	Ge,
+	He,
 	o`
       .pool-grid {
         display: grid;
@@ -2452,6 +2676,6 @@ var Ze = class extends U {
         flex-wrap: wrap;
       }
     `
-], Ze);
-Q([W({ attribute: !1 })], $.prototype, "hass", void 0), Q([G()], $.prototype, "_tab", void 0), Q([G()], $.prototype, "_sysTab", void 0), Q([G()], $.prototype, "_about", void 0), Q([G()], $.prototype, "_cfg", void 0), Q([G()], $.prototype, "_snap", void 0), Q([G()], $.prototype, "_chatDraft", void 0), Q([G()], $.prototype, "_chatSending", void 0), Q([G()], $.prototype, "_messages", void 0), Q([G()], $.prototype, "_busy", void 0), Q([G()], $.prototype, "_msg", void 0), Q([G()], $.prototype, "_err", void 0), Q([G()], $.prototype, "_poolFilter", void 0), $ = Q([Se("agy-headless-panel")], $);
+], $e);
+X([U({ attribute: !1 })], $.prototype, "hass", void 0), X([W()], $.prototype, "_tab", void 0), X([W()], $.prototype, "_sysTab", void 0), X([W()], $.prototype, "_about", void 0), X([W()], $.prototype, "_cfg", void 0), X([W()], $.prototype, "_snap", void 0), X([W()], $.prototype, "_chatDraft", void 0), X([W()], $.prototype, "_chatSending", void 0), X([W()], $.prototype, "_messages", void 0), X([W()], $.prototype, "_busy", void 0), X([W()], $.prototype, "_msg", void 0), X([W()], $.prototype, "_err", void 0), X([W()], $.prototype, "_poolFilter", void 0), $ = X([H("agy-headless-panel")], $);
 export { $ as AgyHeadlessPanel };

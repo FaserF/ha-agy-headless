@@ -102,9 +102,73 @@ def ws_snapshot(
     connection.send_result(msg["id"], {"instances": instances})
 
 
+def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
+    entries = hass.data.get(DOMAIN, {})
+    if entry_id and entry_id in entries and hasattr(entries[entry_id], "client"):
+        return entries[entry_id]
+    for eid, rt in entries.items():
+        if not str(eid).startswith("_") and hasattr(rt, "client"):
+            return rt
+    return None
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "agy_headless/scrum_state",
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_scrum_state(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return live Scrum board state and discovered repositories."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
+        return
+    try:
+        scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
+        repos = await rt.client.async_scrum_request("GET", "api/repos")
+        connection.send_result(msg["id"], {**scrum, "repos": repos.get("repos", [])})
+    except Exception as err:
+        connection.send_error(msg["id"], "scrum_error", str(err))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "agy_headless/scrum_action",
+        vol.Required("method"): vol.In(["GET", "POST", "PATCH", "DELETE"]),
+        vol.Required("path"): str,
+        vol.Optional("payload"): dict,
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_scrum_action(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Proxy a Scrum/Subtask/PreFilter/Settings action to the add-on."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
+        return
+    try:
+        res = await rt.client.async_scrum_request(msg["method"], msg["path"], payload=msg.get("payload"))
+        connection.send_result(msg["id"], res)
+    except Exception as err:
+        connection.send_error(msg["id"], "scrum_error", str(err))
+
+
 def async_register_ws_api(hass: HomeAssistant) -> None:
     """Register agy_headless WebSocket commands once."""
     if hass.data.get(f"{DOMAIN}_ws_registered"):
         return
     websocket_api.async_register_command(hass, ws_snapshot)
+    websocket_api.async_register_command(hass, ws_scrum_state)
+    websocket_api.async_register_command(hass, ws_scrum_action)
     hass.data[f"{DOMAIN}_ws_registered"] = True

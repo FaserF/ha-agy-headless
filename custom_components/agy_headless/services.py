@@ -374,3 +374,64 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ),
         ),
     )
+
+    async def _handle_create_scrum_task(call: ServiceCall) -> None:
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            await rt.client.async_scrum_request(
+                "POST",
+                "api/scrum/tasks",
+                payload={
+                    "title": call.data.get("title") or call.data["prompt"][:60],
+                    "repo_path": call.data.get("repo_path", ""),
+                    "prompt": call.data["prompt"],
+                    "priority": call.data.get("priority", "P2"),
+                    "model": call.data.get("model", "hydrogen"),
+                    "thinking_level": call.data.get("thinking_level", "medium"),
+                    "status": call.data.get("status", "planned"),
+                },
+            )
+
+    async def _handle_add_scrum_subtask(call: ServiceCall) -> None:
+        task_id = str(call.data["task_id"]).strip()
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            await rt.client.async_scrum_request(
+                "POST",
+                f"api/scrum/tasks/{task_id}/subtasks",
+                payload={"prompt": call.data["prompt"]},
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        "create_scrum_task",
+        _handle_create_scrum_task,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("title"): cv.string,
+                    vol.Optional("repo_path", default=""): cv.string,
+                    vol.Required("prompt"): cv.string,
+                    vol.Optional("priority", default="P2"): cv.string,
+                    vol.Optional("model", default="hydrogen"): cv.string,
+                    vol.Optional("thinking_level", default="medium"): cv.string,
+                    vol.Optional("status", default="planned"): cv.string,
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "add_scrum_subtask",
+        _handle_add_scrum_subtask,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Required("task_id"): cv.string,
+                    vol.Required("prompt"): cv.string,
+                }
+            ),
+        ),
+    )

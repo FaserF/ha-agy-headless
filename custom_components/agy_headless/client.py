@@ -539,3 +539,38 @@ class AgyHeadlessClient:
         if isinstance(data, dict) and data.get("ok") is False:
             detail = str(data.get("error") or data.get("detail") or "CLI update failed")
             raise CannotConnectError(detail)
+
+    def _ingress_api_url(self, path: str) -> str:
+        """Resolve the add-on/remote Ingress server (:7681) URL for Scrum & Repo APIs."""
+        base = self._addon_status_url or self._status_url
+        if not base and self._instance_type == INSTANCE_TYPE_ADDON:
+            raise CannotConnectError("Add-on endpoint not yet resolved")
+        clean_path = path.lstrip("/")
+        if ":8091" in base:
+            root = base.split(":8091", 1)[0] + ":7681"
+            return f"{root}/{clean_path}"
+        if "/api/agy/status/" in base:
+            prefix, node = base.rsplit("/api/agy/status/", 1)
+            return f"{prefix}/api/agy/proxy/{node}/{clean_path}"
+        return f"{base.rstrip('/')}/{clean_path}"
+
+    async def async_scrum_request(
+        self, method: str, path: str, payload: dict[str, Any] | None = None, timeout: int = 20
+    ) -> dict[str, Any]:
+        """Execute a Scrum/Repo/OmniFilter API request against the add-on Ingress server."""
+        if not self._addon_status_url and self._instance_type == INSTANCE_TYPE_ADDON:
+            info = await self._hassio_addon_info()
+            host = info.get("hostname")
+            if host:
+                self._addon_status_url = f"http://{host}:8091/status"
+        url = self._ingress_api_url(path)
+        try:
+            async with asyncio.timeout(timeout):
+                async with self._session.request(method, url, headers=self._headers(), json=payload) as resp:
+                    data = await resp.json()
+                    if resp.status >= 400:
+                        msg = str(data.get("error") or f"HTTP {resp.status}") if isinstance(data, dict) else str(resp.status)
+                        raise CannotConnectError(msg)
+                    return data if isinstance(data, dict) else {"ok": True}
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise CannotConnectError(f"Scrum request {method} {path} failed") from err

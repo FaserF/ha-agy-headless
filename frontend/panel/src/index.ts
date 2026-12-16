@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import "./scrum-tab";
 import repoMeta from "virtual:ha-repo-meta";
 import {
   type AboutViewState,
@@ -71,7 +72,7 @@ interface AgySnapshot {
   }>;
 }
 
-type TabId = "overview" | "chat" | "accounts" | "diagnostics" | "system";
+type TabId = "overview" | "scrum" | "chat" | "accounts" | "diagnostics" | "system";
 
 @customElement("agy-headless-panel")
 export class AgyHeadlessPanel extends LitElement {
@@ -471,8 +472,9 @@ export class AgyHeadlessPanel extends LitElement {
   }
 
   render() {
-    const tabs: HaNavItem<"overview" | "chat" | "accounts" | "diagnostics">[] = [
+    const tabs: HaNavItem<"overview" | "scrum" | "chat" | "accounts" | "diagnostics">[] = [
       { id: "overview", label: "Overview", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
+      { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
       { id: "chat", label: "Dispatch", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
       { id: "accounts", label: "Pool", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
       { id: "diagnostics", label: "Logs", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>` },
@@ -497,7 +499,9 @@ export class AgyHeadlessPanel extends LitElement {
       <div class="ha-content">
         ${this._tab === "overview"
           ? this._renderOverview()
-          : this._tab === "chat"
+          : this._tab === "scrum"
+            ? html`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>`
+            : this._tab === "chat"
             ? this._renderChat()
             : this._tab === "accounts"
               ? this._renderAccounts()

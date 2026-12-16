@@ -148,3 +148,69 @@ checkpoint_context:
       selector:
         text:
           multiline: true
+
+create_scrum_task:
+  name: Create Scrum Task
+  description: Create or queue a Scrum task on the Antigravity Headless 24/7 board.
+  fields:
+    entry_id:
+      name: Config Entry ID
+      selector:
+        text:
+    title:
+      name: Title
+      selector:
+        text:
+    repo_path:
+      name: Target Repository Path
+      selector:
+        text:
+    prompt:
+      name: Prompt
+      required: true
+      selector:
+        text:
+          multiline: true
+    priority:
+      name: Priority
+      default: "P2"
+      selector:
+        select:
+          options: ["P0", "P1", "P2", "P3"]
+    model:
+      name: Model
+      default: "hydrogen"
+      selector:
+        text:
+    thinking_level:
+      name: Thinking Level
+      default: "medium"
+      selector:
+        select:
+          options: ["low", "medium", "high", "xhigh"]
+    status:
+      name: Initial Column
+      default: "planned"
+      selector:
+        select:
+          options: ["backlog", "planned", "queued"]
+
+add_scrum_subtask:
+  name: Add Scrum Subtask
+  description: Add a subtask to an existing Scrum task (enqueues live into ACP if running).
+  fields:
+    entry_id:
+      name: Config Entry ID
+      selector:
+        text:
+    task_id:
+      name: Scrum Task ID
+      required: true
+      selector:
+        text:
+    prompt:
+      name: Subtask Prompt
+      required: true
+      selector:
+        text:
+          multiline: true
