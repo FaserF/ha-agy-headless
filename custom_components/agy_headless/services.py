@@ -149,7 +149,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
             rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
             q_coord = getattr(rt, "quota_coordinator", None)
             active_acc = str(((q_coord.data if q_coord else None) or {}).get("active_account") or "").strip()
-            dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+            if hasattr(dev_reg, "async_get_device_by_identifier"):
+                dev = dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+            else:
+                dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
             visit_url = (dev.configuration_url if dev and dev.configuration_url else "") or (
                 f"https://accounts.google.com/AccountChooser?continue={quote('https://antigravity.google', safe='')}&Email={quote(active_acc, safe='')}"
                 if active_acc
