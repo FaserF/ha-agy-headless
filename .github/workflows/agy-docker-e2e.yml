@@ -30,6 +30,6 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-agy-e2e.yml@main
     with:
       mode: "ci"
-      cluster_test: ${{ inputs.cluster_test ?? true }}
+      cluster_test: ${{ github.event_name != 'workflow_dispatch' || inputs.cluster_test }}
       ha_integration_test: true
     secrets: inherit
