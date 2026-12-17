@@ -87,11 +87,17 @@ def ws_snapshot(
         health = rt.health_coordinator.data or {}
         quota = rt.quota_coordinator.data or {}
         active_em = quota.get("active_account") or health.get("active_account")
+        inst_type = getattr(rt, "instance_type", "addon")
+        addon_slug = getattr(getattr(rt, "client", None), "addon_slug", None)
+        ingress_url = health.get("ingress_url") or (
+            f"/hassio/ingress/{addon_slug}" if inst_type == "addon" and addon_slug else None
+        )
         instances.append(
             {
                 "entry_id": entry_id,
                 "name": getattr(rt.device_info, "name", None) or "Antigravity Headless",
-                "instance_type": getattr(rt, "instance_type", "addon"),
+                "instance_type": inst_type,
+                "ingress_url": ingress_url,
                 "healthy": bool(rt.health_coordinator.last_update_success),
                 "version": health.get("version"),
                 "active_account": active_em,
@@ -185,6 +191,37 @@ async def ws_scrum_action(
         connection.send_error(msg["id"], "scrum_error", str(err))
 
 
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/quotanap_action",
+            vol.Required("action"): vol.In(["status", "checkpoint", "poll", "resume", "handoff"]),
+            vol.Optional("entry_id"): str,
+            vol.Optional("payload"): dict,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_quotanap_action(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Proxy QuotaNap status/checkpoint/poll/resume/handoff calls to the instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "offline": True, "error": "no_instance"})
+        return
+    action = msg["action"]
+    method = "GET" if action in ("status", "handoff") else "POST"
+    try:
+        res = await rt.client.async_scrum_request(method, f"api/quotanap/{action}", payload=msg.get("payload"))
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"data": res})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
 def async_register_ws_api(hass: HomeAssistant) -> None:
     """Register agy_headless WebSocket commands once."""
     if hass.data.get(f"{DOMAIN}_ws_registered"):
@@ -192,4 +229,5 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_snapshot)
     websocket_api.async_register_command(hass, ws_scrum_state)
     websocket_api.async_register_command(hass, ws_scrum_action)
+    websocket_api.async_register_command(hass, ws_quotanap_action)
     hass.data[f"{DOMAIN}_ws_registered"] = True

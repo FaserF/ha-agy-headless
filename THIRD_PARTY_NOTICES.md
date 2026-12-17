@@ -1,0 +1,5 @@
+# Third-Party Notices & Credits
+
+- **BarYamin/antigravity-mobile-addon** (MIT License) — Embedded mobile-first `agy acp` Chat UI, `/btw` side questions, multi-modal attachments, `/artifact` viewer, and Minimal theme inspiration (incl. `@domgrimm`).
+- **oranmcclintock/quotanap** (MIT License) — QuotaNap guardrail model, 0-token `/usage` polling, burn-velocity & spike circuit breakers, and `.quotanap/handoff.json` schema.
+- **IBM Plex Sans & IBM Plex Mono** (SIL Open Font License 1.1) — Bundled locally in `frontend/shared/fonts/`.
