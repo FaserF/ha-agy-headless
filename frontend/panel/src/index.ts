@@ -3,6 +3,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import "./scrum-tab";
 import repoMeta from "virtual:ha-repo-meta";
 import {
+  resolveInitialPanelRoute,
+  reloadIntegrationConfigEntry,
+  extractFlowValues,
   type AboutViewState,
   type ConfigViewState,
   type HaChatMessage,
@@ -143,15 +146,43 @@ export class AgyHeadlessPanel extends LitElement {
     }
   }
 
-  private async _saveConfig(): Promise<void> {
+  private async _saveConfig(overrideValues?: Record<string, unknown>): Promise<void> {
     const flowId = this._cfg.flow?.flow_id;
     if (!this.hass || !flowId) return;
     this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
     try {
-      await submitIntegrationOptionsFlow(this.hass, flowId, this._cfg.values);
-      this._cfg = { ...this._cfg, saving: false, savedMsg: "Options saved." };
+      const next = await submitIntegrationOptionsFlow(
+        this.hass as any,
+        flowId,
+        overrideValues ?? this._cfg.values,
+      );
+      if (next.type === "form" || next.type === "menu") {
+        const hist = [...(this._cfg.stepHistory ?? []), next.step_id || next.type];
+        this._cfg = {
+          ...this._cfg,
+          saving: false,
+          flow: next,
+          stepHistory: hist,
+          values: next.type === "form" ? extractFlowValues(next) : this._cfg.values,
+        };
+      } else {
+        this._cfg = { ...this._cfg, saving: false, flow: next, savedMsg: "Options saved." };
+      }
     } catch (err) {
       this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _reloadEntry(entryId: string): Promise<void> {
+    if (!this.hass) return;
+    this._cfg = { ...this._cfg, reloadingEntry: true, error: "" };
+    try {
+      await reloadIntegrationConfigEntry(this.hass as any, entryId);
+      await this._loadConfig(entryId);
+    } catch (err) {
+      this._cfg = { ...this._cfg, error: err instanceof Error ? err.message : String(err) };
+    } finally {
+      this._cfg = { ...this._cfg, reloadingEntry: false };
     }
   }
 
@@ -165,7 +196,22 @@ export class AgyHeadlessPanel extends LitElement {
     }
   }
 
+  @state() private _preferredEntryId?: string;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    const initial = resolveInitialPanelRoute(repoMeta.panelConfig);
+    if (initial.tab === "system") {
+      this._tab = "system";
+      this._sysTab = initial.sysTab;
+      this._preferredEntryId = initial.entryId;
+    }
+  }
+
   willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading) {
+      void this._loadConfig(this._preferredEntryId);
+    }
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
       void this._load();
     }
@@ -465,9 +511,26 @@ export class AgyHeadlessPanel extends LitElement {
                               this._cfg,
                               (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }),
                               () => void this._saveConfig(),
-                              (eid) => void this._loadConfig(eid),
-                              this,
-                            )
+                              (eid) => void this._loadConfig(eid), this, {
+                        meta: repoMeta,
+                        hass: this.hass as any,
+                        onToggleInfo: (key) =>
+                          (this._cfg = {
+                            ...this._cfg,
+                            openInfoKeys: { ...this._cfg.openInfoKeys, [key]: !this._cfg.openInfoKeys?.[key] },
+                          }),
+                        onToggleSecret: (key) =>
+                          (this._cfg = {
+                            ...this._cfg,
+                            revealedSecrets: { ...this._cfg.revealedSecrets, [key]: !this._cfg.revealedSecrets?.[key] },
+                          }),
+                        onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
+                        onOpenReadme: (sectionId) => {
+                          this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
+                          this._openSystem("about");
+                        },
+                        onReloadEntry: (eid) => void this._reloadEntry(eid),
+                      })
                           : renderAboutView(
                               repoMeta,
                               this._about,
