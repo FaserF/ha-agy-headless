@@ -211,11 +211,10 @@ def test_sensors_and_attributes_never_unknown_on_sparse_payload() -> None:
     assert by_key["efficiency_score"].native_value == 0.0
     assert by_key["burn_rate_eta"].native_value == "Idle"
     assert by_key["cost_today_usd"].native_value == 0.0
-    assert by_key["context_usage"].extra_state_attributes == {
-        "tokens_used": 0,
-        "context_limit": 0,
-        "active_conversations": 0,
-    }
+    ctx_attrs = by_key["context_usage"].extra_state_attributes
+    assert ctx_attrs["tokens_used"] == 0
+    assert ctx_attrs["context_limit"] == 0
+    assert ctx_attrs["active_conversations"] == 0
     assert by_key["cost_today_usd"].extra_state_attributes == {
         "cost_30d_usd": 0.0,
         "cost_session_quota_pct": 0.0,

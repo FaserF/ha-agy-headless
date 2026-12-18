@@ -181,7 +181,8 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         old_ver = self.installed_version
         target_ver = version or self.latest_version
         self._attr_in_progress = True
-        self.async_write_ha_state()
+        if self.hass is not None:
+            self.async_write_ha_state()
         try:
             await self._runtime.client.async_update_cli()
             await self._runtime.health_coordinator.async_refresh()
@@ -193,4 +194,5 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
                 )
         finally:
             self._attr_in_progress = False
-            self.async_write_ha_state()
+            if self.hass is not None:
+                self.async_write_ha_state()
