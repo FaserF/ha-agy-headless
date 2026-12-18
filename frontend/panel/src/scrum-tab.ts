@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { haUiPrimitiveStyles, haUiTokens, renderStatusPill } from "../../shared/ha-ui";
+import { haUiPrimitiveStyles, haUiTokens, renderStatusPill } from "@faserf/ha-ui";
 
 interface HassLike {
   callWS: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;

@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { renderEmptyState, renderSearchFilterBar, renderSkeletonCards, renderStatusPill } from "../../shared/ha-ui";
+import { renderEmptyState, renderSearchFilterBar, renderSkeletonCards, renderStatusPill } from "@faserf/ha-ui";
 import type { AccountQuota, AgyInstance } from "./types";
 
 export type PoolFilter = "all" | "healthy" | "tos" | "limited";

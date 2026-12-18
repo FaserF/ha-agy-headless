@@ -30,7 +30,7 @@ import {
   renderStatusPill,
   renderToast,
   submitIntegrationOptionsFlow,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import { type PoolFilter, renderAccountsTab } from "./accounts-tab";
 import { renderChatTab } from "./chat-tab";
 import { renderQuotaNapTab } from "./quotanap-tab";

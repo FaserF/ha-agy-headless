@@ -7,7 +7,7 @@ import {
   renderEmptyState,
   renderSegmentedControl,
   renderStatusPill,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { AgyInstance } from "./types";
 
 export interface ChatTabOptions {

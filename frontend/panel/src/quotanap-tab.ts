@@ -5,7 +5,7 @@ import {
   renderProgressRing,
   renderSkeletonCards,
   renderStatusPill,
-} from "../../shared/ha-ui";
+} from "@faserf/ha-ui";
 import type { AgyInstance, QuotaNapStatus } from "./types";
 
 export interface QuotaNapTabOptions {
