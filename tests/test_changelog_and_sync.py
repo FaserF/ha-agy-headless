@@ -12,7 +12,10 @@ class ChangelogAndSyncTests(unittest.TestCase):
     """Test reusable release workflow cross-repo sync configuration."""
 
     def test_reusable_release_has_cross_repo_sync_token_steps(self) -> None:
-        wf_txt = (REPO_ROOT / ".github" / "workflows" / "reusable-release.yml").read_text(encoding="utf-8")
+        reusable_path = REPO_ROOT / ".github" / "workflows" / "reusable-release.yml"
+        if not reusable_path.is_file():
+            self.skipTest("reusable-release.yml is hosted in FaserF/repo-template")
+        wf_txt = reusable_path.read_text(encoding="utf-8")
         self.assertIn("id: sync-target", wf_txt)
         self.assertIn("id: sync-token", wf_txt)
         self.assertIn("owner: ${{ steps.sync-target.outputs.owner }}", wf_txt)

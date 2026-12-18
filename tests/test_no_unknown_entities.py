@@ -14,6 +14,14 @@ ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headl
 
 
 def _install_ha_stubs() -> None:
+    try:
+        import homeassistant.components.sensor  # noqa: F401
+        import homeassistant.core  # noqa: F401
+
+        return
+    except ImportError:
+        pass
+
     def _mod(name: str, is_pkg: bool = True) -> Any:
         m = sys.modules.get(name)
         if m is None:
@@ -104,7 +112,11 @@ def _install_ha_stubs() -> None:
     ha_sensor.SensorEntity = _BaseEntity
     ha_sensor.SensorEntityDescription = _Desc
     ha_sensor.SensorDeviceClass = types.SimpleNamespace(TIMESTAMP="timestamp")
-    ha_sensor.SensorStateClass = types.SimpleNamespace(MEASUREMENT="measurement", TOTAL="total")
+    ha_sensor.SensorStateClass = types.SimpleNamespace(
+        MEASUREMENT="measurement",
+        TOTAL="total",
+        TOTAL_INCREASING="total_increasing",
+    )
 
     ha_bs = _mod("homeassistant.components.binary_sensor")
     ha_bs.BinarySensorEntity = _BaseEntity
