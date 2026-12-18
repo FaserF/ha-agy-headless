@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     AGY_CLI_GITHUB_RELEASES_API,
     AGY_CLI_MANIFEST_URL,
+    AGY_CLI_MANIFEST_URL_TEMPLATE,
     AGY_CLI_RELEASE_URL,
     DOMAIN,
     GITHUB_RELEASE_CACHE_SECONDS,
@@ -119,7 +120,13 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
                     self._release_notes = cache.release_notes
                 return
 
-            manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
+            arch = str((self.coordinator.data or {}).get("arch") or "amd64").strip().lower()
+            if arch not in ("amd64", "arm64"):
+                arch = "amd64"
+            manifest_url = AGY_CLI_MANIFEST_URL_TEMPLATE.format(arch=arch)
+            manifest = await self._runtime.client.async_get_latest_cli_version(manifest_url)
+            if not manifest and manifest_url != AGY_CLI_MANIFEST_URL:
+                manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
             ver = manifest.get("version")
             latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
             if latest_ver:

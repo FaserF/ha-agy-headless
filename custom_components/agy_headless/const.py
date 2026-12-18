@@ -8,6 +8,9 @@ PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update"]
 AGY_CLI_MANIFEST_URL = (
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
 )
+AGY_CLI_MANIFEST_URL_TEMPLATE = (
+    "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_{arch}.json"
+)
 AGY_CLI_RELEASE_URL = "https://antigravity.google/docs/changelog/?tab=cli"
 AGY_CLI_GITHUB_RELEASES_API = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest"
 
