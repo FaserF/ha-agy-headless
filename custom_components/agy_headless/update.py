@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
@@ -181,12 +182,27 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         old_ver = self.installed_version
         target_ver = version or self.latest_version
         self._attr_in_progress = True
-        if self.hass is not None:
+        if getattr(self, "hass", None) is not None:
             self.async_write_ha_state()
         try:
-            await self._runtime.client.async_update_cli()
+            resp = await self._runtime.client.async_update_cli()
+            reported_ver = str((resp or {}).get("cli_version") or (resp or {}).get("version") or "").strip()
             await self._runtime.health_coordinator.async_refresh()
             new_ver = self.installed_version
+            if target_ver and new_ver == old_ver and new_ver != target_ver:
+                for _ in range(5):
+                    if reported_ver and reported_ver == target_ver:
+                        break
+                    await asyncio.sleep(2)
+                    await self._runtime.health_coordinator.async_refresh()
+                    new_ver = self.installed_version
+                    if new_ver != old_ver or new_ver == target_ver:
+                        break
+            if reported_ver and reported_ver != old_ver and new_ver == old_ver:
+                self._last_installed_version = reported_ver
+                if isinstance(self.coordinator.data, dict):
+                    self.coordinator.data["version"] = reported_ver
+                new_ver = reported_ver
             if target_ver and new_ver == old_ver and new_ver != target_ver:
                 raise HomeAssistantError(
                     f"Antigravity CLI update finished, but installed version is still {new_ver or 'unknown'} "
@@ -194,5 +210,5 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
                 )
         finally:
             self._attr_in_progress = False
-            if self.hass is not None:
+            if getattr(self, "hass", None) is not None:
                 self.async_write_ha_state()

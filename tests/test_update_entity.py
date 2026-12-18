@@ -8,7 +8,7 @@ import importlib.util
 import sys
 import types
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -243,6 +243,37 @@ async def test_update_entity_install_progress_and_mismatch_error() -> None:
     )
     ent = update_mod.AgyCliUpdateEntity(runtime, "dell")
 
-    with pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"):
+    with patch("asyncio.sleep", AsyncMock()), pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"):
         await ent.async_install(None, False)
+    assert ent._attr_in_progress is False
+
+
+@pytest.mark.asyncio
+async def test_update_entity_install_succeeds_with_reported_version() -> None:
+    """async_install must accept cli_version reported by update-cli even if health poll lags."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache({"latest_version": "1.6.0"})
+    client = MagicMock()
+    client.async_update_cli = AsyncMock(return_value={"ok": True, "cli_version": "1.6.0"})
+    coord = MagicMock()
+    coord.data = {"version": "1.5.32"}
+    coord.async_refresh = AsyncMock(return_value=None)
+    runtime = types.SimpleNamespace(
+        client=client,
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "dell")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=shared_cache,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "dell")
+    ent.hass = None
+
+    await ent.async_install(None, False)
+    assert ent.installed_version == "1.6.0"
     assert ent._attr_in_progress is False

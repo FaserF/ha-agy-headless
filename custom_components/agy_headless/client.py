@@ -580,12 +580,13 @@ class AgyHeadlessClient:
         except (aiohttp.ClientError, TimeoutError):
             return None, None, etag, None
 
-    async def async_update_cli(self) -> None:
+    async def async_update_cli(self) -> dict[str, Any]:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
         data = await self._post_action("update-cli", timeout=135)
         if isinstance(data, dict) and data.get("ok") is False:
             detail = str(data.get("error") or data.get("detail") or "CLI update failed")
             raise CannotConnectError(detail)
+        return data if isinstance(data, dict) else {"ok": True}
 
     def _ingress_api_url(self, path: str) -> str:
         """Resolve the add-on/remote Ingress server (:7681) URL for Scrum & Repo APIs."""
