@@ -91,13 +91,13 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         return bool(super().available or self.coordinator.data)
 
     @property
-    def installed_version(self) -> str | None:
-        """Return currently installed Antigravity CLI version (or None when not yet reported)."""
+    def installed_version(self) -> str:
+        """Return currently installed Antigravity CLI version (fallback '0.0.0' when unreported)."""
         ver = (self.coordinator.data or {}).get("version")
         if isinstance(ver, str) and ver.strip():
             self._last_installed_version = ver.strip()
             return self._last_installed_version
-        return self._last_installed_version
+        return self._last_installed_version or "0.0.0"
 
     @property
     def latest_version(self) -> str | None:
