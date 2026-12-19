@@ -19,7 +19,7 @@
     "http",
     "panel_custom"
   ],
-  "documentation": "https://github.com/FaserF/ha-agy-headless",
+  "documentation": "https://faserf.github.io/ha-agy-headless/",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/FaserF/ha-agy-headless/issues",
   "requirements": [],

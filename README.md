@@ -1,5 +1,11 @@
 <!-- readme:header-start -->
-# ha-agy-headless
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=Antigravity%20Headless&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Universal%20Home%20Assistant%20integration%20for%20Antigravity%20Headless%20add-on%20and%20remote%20instances&descAlignY=68&descSize=18" alt="Antigravity Headless Banner" width="100%">
+</p>
+<!-- ha-marketplace:exclude-end -->
+
+# Antigravity Headless
 
 <!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
@@ -8,23 +14,28 @@
 [![License](https://img.shields.io/github/license/FaserF/ha-agy-headless.svg?style=flat-square)](LICENSE)
 [![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-agy-headless&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=agy_headless)
-[![Documentation](https://img.shields.io/badge/docs-Material--MkDocs-blue.svg?style=flat-square)](https://faserf.github.io/ha-agy-headless/)
+[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/ha-agy-headless/)
 <!-- ha-marketplace:exclude-end -->
+
+Universal Home Assistant integration for Antigravity Headless add-on and remote instances
 
 ## 🧭 Quick Links
 
 | | | | |
 | :--- | :--- | :--- | :--- |
 | [📖 Docs](https://faserf.github.io/ha-agy-headless/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) |
-| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
 
+<!-- readme:docs-start -->
+## 📖 Documentation & Guides
+
+> Browse the interactive documentation UI at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+
+[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/)
+<!-- readme:docs-end -->
+
 <!-- readme:custom-start -->
-<img src="https://raw.githubusercontent.com/FaserF/ha-agy-headless/main/custom_components/agy_headless/brand/logo.png" width="100" alt="Antigravity Headless Logo">
-
-<!-- ha-marketplace:exclude-start -->
-<!-- ha-marketplace:exclude-end -->
-
 > Monitor, manage, and automate headless **Google Antigravity CLI (`agy`)** instances directly inside Home Assistant — supporting the **Home Assistant App (Add-on)**, **Standalone Docker**, and **Remote Nodes**.
 >
 > **Works seamlessly with the [Antigravity Headless Home Assistant App](https://github.com/FaserF/hassio-addons/tree/master/antigravity-headless) OR the [Standalone Docker Image (`antigravity-headless`)](https://github.com/FaserF/hassio-addons/pkgs/container/antigravity-headless).**
@@ -513,6 +524,8 @@ action:
 3. Download the integration and restart Home Assistant.
 4. Add the integration via **Settings → Devices & Services → Add Integration** (`agy_headless`).
 
+> 💡 **Browse all FaserF Home Assistant integrations & add-ons:** [https://fabiseitz.de/ha](https://fabiseitz.de/ha)
+
 <!-- ha-marketplace:exclude-end -->
 <!-- readme:install-end -->
 
@@ -527,6 +540,8 @@ action:
 [![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
 </div>
+
+More sponsorship options: [https://fabiseitz.de/sponsor.html](https://fabiseitz.de/sponsor.html)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->
