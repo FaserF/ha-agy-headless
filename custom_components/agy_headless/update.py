@@ -63,9 +63,27 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         self._attr_release_url = AGY_CLI_RELEASE_URL
 
     async def async_added_to_hass(self) -> None:
-        """Populate cached version & release notes on startup without waiting for manual poll."""
+        """Hydrate cached metadata immediately and refresh remote release metadata in background."""
         await super().async_added_to_hass()
+        cache = self._runtime.github_cache
+        if cache is not None:
+            if cache.latest_version:
+                self._latest_version = cache.latest_version
+            if cache.release_notes:
+                self._release_notes = cache.release_notes
+        if getattr(self, "hass", None) is not None and hasattr(self.hass, "async_create_background_task"):
+            self.hass.async_create_background_task(
+                self._async_refresh_release_metadata_and_write(),
+                name=f"{DOMAIN}_refresh_release_metadata",
+            )
+        elif getattr(self, "hass", None) is not None and hasattr(self.hass, "async_create_task"):
+            self.hass.async_create_task(self._async_refresh_release_metadata_and_write())
+
+    async def _async_refresh_release_metadata_and_write(self) -> None:
+        """Refresh release metadata in the background and push updated entity state."""
         await self._async_refresh_release_metadata()
+        if getattr(self, "hass", None) is not None:
+            self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
@@ -73,16 +91,16 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         return bool(super().available or self.coordinator.data)
 
     @property
-    def installed_version(self) -> str:
-        """Return currently installed Antigravity CLI version."""
+    def installed_version(self) -> str | None:
+        """Return currently installed Antigravity CLI version (or None when not yet reported)."""
         ver = (self.coordinator.data or {}).get("version")
         if isinstance(ver, str) and ver.strip():
             self._last_installed_version = ver.strip()
             return self._last_installed_version
-        return self._last_installed_version or "0.0.0"
+        return self._last_installed_version
 
     @property
-    def latest_version(self) -> str:
+    def latest_version(self) -> str | None:
         """Return latest Antigravity CLI version from shared cached manifest/GitHub."""
         cache = self._runtime.github_cache
         return (cache.latest_version if cache else None) or self._latest_version or self.installed_version
@@ -102,11 +120,14 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
 
     @property
     def release_summary(self) -> str | None:
-        """Return a short release summary for the update card."""
-        if summary := extract_release_summary(self._release_notes):
+        """Return a short release summary for the update card (preferring shared cache)."""
+        cache = self._runtime.github_cache
+        notes = (cache.release_notes if cache and cache.release_notes else None) or self._release_notes
+        if summary := extract_release_summary(notes):
             return summary
-        if self.latest_version and self.latest_version != self.installed_version:
-            return f"Antigravity CLI {self.latest_version} available"
+        latest = self.latest_version
+        if latest and latest != self.installed_version:
+            return f"Antigravity CLI {latest} available"
         return None
 
     async def _async_refresh_release_metadata(self) -> None:
