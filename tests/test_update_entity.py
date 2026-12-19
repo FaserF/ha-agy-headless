@@ -209,7 +209,7 @@ async def test_update_cli_raises_when_ok_false() -> None:
     client = client_mod.AgyHeadlessClient(
         session=MagicMock(),
         instance_type=const_mod.INSTANCE_TYPE_REMOTE,
-        status_url="http://100.64.0.3:8091/status",
+        status_url="http://worker.example.com:8091/status",
     )
     client._post_action = AsyncMock(return_value={"ok": False, "error": "installer_failed"})
 
