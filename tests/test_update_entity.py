@@ -277,3 +277,96 @@ async def test_update_entity_install_succeeds_with_reported_version() -> None:
     await ent.async_install(None, False)
     assert ent.installed_version == "1.6.0"
     assert ent._attr_in_progress is False
+
+
+@pytest.mark.asyncio
+async def test_update_entity_installed_version_fallback_when_missing() -> None:
+    """installed_version must fall back to '0.0.0' when unreported (no unknown entities)."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache({"latest_version": "1.6.1"})
+    coord = MagicMock()
+    coord.data = {"version": None}
+    runtime = types.SimpleNamespace(
+        client=MagicMock(),
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "ha")}},
+        instance_type=const_mod.INSTANCE_TYPE_ADDON,
+        github_cache=shared_cache,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "ha")
+    assert ent.installed_version == "0.0.0"
+    assert ent.latest_version == "1.6.1"
+
+
+@pytest.mark.asyncio
+async def test_update_entity_release_summary_uses_shared_cache() -> None:
+    """release_summary must prefer shared github_cache.release_notes over empty per-entity state."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache(
+        {"latest_version": "1.6.1", "release_notes": "Shared release note summary.\n\nDetails..."}
+    )
+    coord = MagicMock()
+    coord.data = {"version": "1.5.32"}
+    runtime = types.SimpleNamespace(
+        client=MagicMock(),
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "dell")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=shared_cache,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "dell")
+    assert ent._release_notes is None
+    assert ent.release_summary == "Shared release note summary."
+
+
+@pytest.mark.asyncio
+async def test_update_entity_async_added_to_hass_is_non_blocking() -> None:
+    """async_added_to_hass must hydrate from cache immediately and schedule refresh in background."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache(
+        {"latest_version": "1.6.1", "release_notes": "Cached notes"}
+    )
+    coord = MagicMock()
+    coord.data = {"version": "1.5.32"}
+    runtime = types.SimpleNamespace(
+        client=MagicMock(),
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "oracle")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=shared_cache,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "oracle")
+    scheduled: list[object] = []
+
+    def _schedule(coro: object, *, name: str = "") -> MagicMock:
+        scheduled.append((coro, name))
+        if hasattr(coro, "close"):
+            coro.close()
+        return MagicMock()
+
+    ent.hass = types.SimpleNamespace(async_create_background_task=_schedule)
+    ent._async_refresh_release_metadata = AsyncMock()
+
+    await ent.async_added_to_hass()
+    assert ent._latest_version == "1.6.1"
+    assert ent._release_notes == "Cached notes"
+    assert len(scheduled) == 1
+    ent._async_refresh_release_metadata.assert_not_awaited()
