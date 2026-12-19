@@ -447,6 +447,48 @@ action:
 
 </details>
 
+<details>
+<summary>9. First Account Quota Recovered After > 6h Outage → Telegram</summary>
+
+Notifies you on Telegram as soon as the **first** account has Gemini quota again, **only if** all accounts were at 0% Gemini quota for **more than 6 hours** beforehand.
+
+```yaml
+alias: "Antigravity: First Account Quota Recovered (> 6h Outage)"
+description: "Send a Telegram alert when the first Antigravity account regains Gemini quota after > 6 hours with zero healthy accounts."
+mode: single
+max_exceeded: silent
+trigger:
+  - platform: numeric_state
+    entity_id: sensor.antigravity_headless_healthy_accounts
+    above: 0
+condition:
+  - condition: template
+    value_template: >
+      {% set prev = trigger.from_state %}
+      {% if prev is none %}
+        false
+      {% else %}
+        {% set was_empty = prev.state | int(-1) == 0 %}
+        {% set outage_s = (now() - prev.last_changed).total_seconds() %}
+        {{ was_empty and outage_s >= 21600 }}
+      {% endif %}
+action:
+  - service: telegram_bot.send_message
+    data:
+      chat_id: !secret telegram_chat_id
+      parse_mode: html
+      title: "🟢 Antigravity Quota Back Online"
+      message: |
+        {% set outage_h = ((now() - trigger.from_state.last_changed).total_seconds() / 3600) | round(1) %}
+        ✅ First account has Gemini quota again after <b>{{ outage_h }} h</b> outage!
+        👤 Active: {{ states('sensor.antigravity_headless_active_account') }} ({{ states('sensor.antigravity_headless_gemini_quota') }}%)
+        📊 Healthy Pool: {{ states('sensor.antigravity_headless_healthy_accounts') }}
+      inline_keyboard:
+        - "📊 Status:/agy_status, 🔄 Refresh:/agy_refresh"
+```
+
+</details>
+
 ---
 
 ## 🙏 Credits & Acknowledgments
