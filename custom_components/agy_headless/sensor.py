@@ -374,7 +374,20 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "context_limit": int(data.get("context_limit") or 0),
                 "active_conversations": int(data.get("active_conversations") or 0),
                 "active_session_tokens": int(data.get("active_session_tokens") or 0),
+                "compaction_count": int(data.get("compaction_count") or 0),
+                "compaction_detected": bool(data.get("compaction_detected", False)),
+                "last_step_delta": int(data.get("last_step_delta") or 0),
+                "largest_tool_bytes": int(data.get("largest_tool_bytes") or 0),
                 "subagent_stats": data.get("subagent_stats") or {},
+            }
+        if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
+            return {
+                "cache_freshness": data.get("cache_freshness") or "unknown",
+                "cache_ttl_remaining_sec": data.get("cache_ttl_remaining_sec"),
+                "session_cache_hit_pct": data.get("session_cache_hit_pct"),
+                "warm_cache_avg_pct": data.get("warm_cache_avg_pct"),
+                "cached_tokens": int(data.get("cached_tokens") or 0),
+                "fresh_tokens": int(data.get("fresh_tokens") or 0),
             }
         if self.entity_description.key == "burn_rate_eta":
             return {
