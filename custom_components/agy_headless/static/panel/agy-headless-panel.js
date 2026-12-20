@@ -560,7 +560,7 @@ var Ae = [
 		label: "Auto"
 	},
 	{
-		id: "glass",
+		id: "dark",
 		label: "FaserF Glass"
 	},
 	{
@@ -568,14 +568,14 @@ var Ae = [
 		label: "OLED Dark"
 	},
 	{
-		id: "minimal",
+		id: "light",
 		label: "Minimal"
 	}
 ], je = "faserf_ui_theme";
 function Me() {
 	try {
 		let e = globalThis.localStorage?.getItem(je);
-		if (e === "auto" || e === "oled" || e === "minimal" || e === "glass") return e;
+		if (e === "auto" || e === "oled" || e === "minimal" || e === "dark") return e;
 	} catch {}
 	return "auto";
 }
@@ -631,7 +631,7 @@ var Pe = o`
     --ha-ui-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
-  :host([data-faserf-theme="minimal"]) {
+  :host([data-faserf-theme="light"]) {
     --ha-ui-glass-blur: blur(8px) saturate(110%);
     --ha-ui-glass-bg: var(--ha-card-background, var(--card-background-color, #181a1f));
     --ha-ui-glass-elevated: var(--ha-card-background, var(--card-background-color, #1e2128));
