@@ -329,9 +329,9 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
         """Expose multi-account pool metadata on relevant sensors."""
         data = self.coordinator.data or {}
         if self.entity_description.key == "active_account":
-            return {
-                "subscription": _active_quota_field(data, "subscription") or "Unknown",
-                "plan_tier": _active_quota_field(data, "plan_tier") or "unknown",
+            raw = {
+                "subscription": _active_quota_field(data, "subscription"),
+                "plan_tier": _active_quota_field(data, "plan_tier"),
                 "weekly_budget_usd": (
                     val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
                 ),
@@ -341,6 +341,12 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "accounts": data.get("accounts") or [],
                 "accounts_count": int(data.get("accounts_count") or 0),
                 "shared_cache_hit": bool(data.get("shared_cache_hit", False)),
+            }
+            return {
+                k: v
+                for k, v in raw.items()
+                if v is not None
+                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
             }
         if self.entity_description.key == "agents_running":
             return {
@@ -363,10 +369,16 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
             }
         if self.entity_description.key == "last_diagnosis":
             diag = data.get("last_diagnosis") or {}
+            raw = {
+                "summary": diag.get("summary"),
+                "remedy": diag.get("remedy"),
+                "thread_id": diag.get("thread_id"),
+            }
             return {
-                "summary": diag.get("summary") or "none",
-                "remedy": diag.get("remedy") or "none",
-                "thread_id": diag.get("thread_id") or "none",
+                k: v
+                for k, v in raw.items()
+                if v is not None
+                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
             }
         if self.entity_description.key == "context_usage":
             return {
@@ -386,23 +398,35 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "subagent_stats": data.get("subagent_stats") or {},
             }
         if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
-            return {
-                "cache_freshness": data.get("cache_freshness") or "unknown",
+            raw = {
+                "cache_freshness": data.get("cache_freshness"),
                 "cache_ttl_remaining_sec": data.get("cache_ttl_remaining_sec"),
                 "session_cache_hit_pct": data.get("session_cache_hit_pct"),
                 "warm_cache_avg_pct": data.get("warm_cache_avg_pct"),
                 "cached_tokens": int(data.get("cached_tokens") or 0),
                 "fresh_tokens": int(data.get("fresh_tokens") or 0),
             }
-        if self.entity_description.key == "burn_rate_eta":
             return {
-                "plan_tier": _active_quota_field(data, "plan_tier") or "unknown",
+                k: v
+                for k, v in raw.items()
+                if v is not None
+                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+            }
+        if self.entity_description.key == "burn_rate_eta":
+            raw = {
+                "plan_tier": _active_quota_field(data, "plan_tier"),
                 "weekly_budget_usd": (
                     val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
                 ),
                 "five_hour_budget_usd": (
                     val if (val := _active_quota_field(data, "five_hour_budget_usd")) is not None else 0.0
                 ),
+            }
+            return {
+                k: v
+                for k, v in raw.items()
+                if v is not None
+                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
             }
         if self.entity_description.key == "cost_today_usd":
             return {

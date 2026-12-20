@@ -109,13 +109,19 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
         if self.entity_description.key != "unfinished_tasks":
             return None
         data = self.coordinator.data or {}
-        return {
+        raw = {
             "count": int(data.get("unfinished_tasks_count") or 0),
-            "conversation_id": data.get("unfinished_task_id") or "none",
+            "conversation_id": data.get("unfinished_task_id"),
             "age_minutes": (
                 data.get("unfinished_task_age_minutes") if data.get("unfinished_task_age_minutes") is not None else 0
             ),
-            "reason": data.get("unfinished_task_reason") or "none",
-            "last_resumed_task_id": data.get("last_resumed_task_id") or "none",
-            "last_resumed_at": data.get("last_resumed_at") or "none",
+            "reason": data.get("unfinished_task_reason"),
+            "last_resumed_task_id": data.get("last_resumed_task_id"),
+            "last_resumed_at": data.get("last_resumed_at"),
+        }
+        return {
+            k: v
+            for k, v in raw.items()
+            if v is not None
+            and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
         }
