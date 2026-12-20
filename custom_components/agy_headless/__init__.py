@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -165,8 +166,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         allow_free_accounts=bool(cfg.get(CONF_ALLOW_FREE_ACCOUNTS, False)),
     )
     await quota_coord.async_load_cache()
-    await health_coord.async_config_entry_first_refresh()
-    await quota_coord.async_config_entry_first_refresh()
+
+    async def _bounded_first_refresh(coord: object, label: str) -> None:
+        logger = logging.getLogger(__name__)
+        try:
+            await asyncio.wait_for(coord.async_config_entry_first_refresh(), timeout=3.0)  # type: ignore[attr-defined]
+        except TimeoutError:
+            logger.info(
+                "AGY %s initial refresh exceeded 3.0s budget; continuing in background",
+                label,
+            )
+            entry.async_create_background_task(
+                hass,
+                coord.async_refresh(),  # type: ignore[attr-defined]
+                f"{DOMAIN}_{label}_deferred_{entry.entry_id}",
+            )
+        except Exception as err:  # noqa: BLE001
+            logger.debug("AGY %s initial refresh deferred (%s)", label, err)
+            entry.async_create_background_task(
+                hass,
+                coord.async_refresh(),  # type: ignore[attr-defined]
+                f"{DOMAIN}_{label}_deferred_{entry.entry_id}",
+            )
+
+    await asyncio.gather(
+        _bounded_first_refresh(health_coord, "health"),
+        _bounded_first_refresh(quota_coord, "quota"),
+    )
 
     health_data = health_coord.data or {}
     visit_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
