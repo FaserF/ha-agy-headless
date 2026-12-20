@@ -378,6 +378,11 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "compaction_detected": bool(data.get("compaction_detected", False)),
                 "last_step_delta": int(data.get("last_step_delta") or 0),
                 "largest_tool_bytes": int(data.get("largest_tool_bytes") or 0),
+                "total_sessions": int(data.get("total_sessions") or 0),
+                "days_active": int(data.get("days_active") or 0),
+                "longest_streak_days": int(data.get("longest_streak_days") or 0),
+                "tool_calls_total": int(data.get("tool_calls_total") or 0),
+                "errors_total": int(data.get("errors_total") or 0),
                 "subagent_stats": data.get("subagent_stats") or {},
             }
         if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
