@@ -456,6 +456,66 @@ async def ws_update_settings(
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
 
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/switch_account",
+            vol.Required("account"): str,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_switch_account(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Manually switch the active Google account on the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    email = str(msg["account"]).strip()
+    try:
+        res = await rt.client.async_scrum_request("POST", "api/accounts/switch", payload={"account": email})
+        await rt.quota_coordinator.async_force_refresh()
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"active_account": email})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/logout_account",
+            vol.Required("account"): str,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_logout_account(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remove a Google account from the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    email = str(msg["account"]).strip()
+    try:
+        res = await rt.client.async_scrum_request("POST", "api/accounts/logout", payload={"account": email})
+        await rt.quota_coordinator.async_force_refresh()
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
 def async_register_ws_api(hass: HomeAssistant) -> None:
     """Register agy_headless WebSocket commands once."""
     if hass.data.get(f"{DOMAIN}_ws_registered"):
@@ -469,4 +529,6 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_oauth_login)
     websocket_api.async_register_command(hass, ws_usage)
     websocket_api.async_register_command(hass, ws_update_settings)
+    websocket_api.async_register_command(hass, ws_switch_account)
+    websocket_api.async_register_command(hass, ws_logout_account)
     hass.data[f"{DOMAIN}_ws_registered"] = True

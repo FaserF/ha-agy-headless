@@ -7,6 +7,7 @@ import {
   reloadIntegrationConfigEntry,
   extractFlowValues,
   type AboutViewState,
+  type CommandPaletteItem,
   type ConfigViewState,
   type HaChatMessage,
   type HaChatSessionItem,
@@ -14,6 +15,7 @@ import {
   fetchOpenGitHubIssues,
   haAboutStyles,
   haChatStyles,
+  haCommandPaletteStyles,
   haConfigStyles,
   haControlStyles,
   haPanelShellStyles,
@@ -21,6 +23,7 @@ import {
   haUiTokens,
   loadIntegrationOptionsFlow,
   renderAboutView,
+  renderCommandPalette,
   renderConfigView,
   renderConnectionPulse,
   renderEmptyState,
@@ -30,6 +33,7 @@ import {
   renderHeroCard,
   renderSkeletonCards,
   renderStatusPill,
+  renderThemeSwitcher,
   renderToast,
   ScrollChromeController,
   SilentRefreshController,
@@ -49,6 +53,7 @@ export class AgyHeadlessPanel extends LitElement {
     haPanelShellStyles,
     haUiPrimitiveStyles,
     haControlStyles,
+    haCommandPaletteStyles,
     haAboutStyles,
     haConfigStyles,
     ...haChatStyles,
@@ -104,12 +109,16 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _tab: TabId = "overview";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
-  @state() private _chatMode: "embedded" | "native" = "native";
   @state() private _sessions: HaChatSessionItem[] = [];
   @state() private _activeSessionId = "";
   @state() private _sessionSearch = "";
   @state() private _sessionsLoading = false;
   @state() private _usage: UsageSummary | null = null;
+  @state() private _switchingEmail = "";
+  @state() private _modelsInfo: Record<string, unknown> = {};
+  @state() private _settingsInfo: Record<string, unknown> = {};
+  @state() private _cmdOpen = false;
+  @state() private _cmdQuery = "";
   @state() private _oauthOpen = false;
   @state() private _oauthStatus = "";
   @state() private _oauthUrl = "";
@@ -118,6 +127,13 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _oauthBusy = false;
   private _scrollChrome?: ScrollChromeController;
   private _silentRefresh?: SilentRefreshController;
+  private readonly _onKeyDown = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      this._cmdOpen = !this._cmdOpen;
+      this._cmdQuery = "";
+    }
+  };
   @state() private _about: AboutViewState = {
     subTab: "overview",
     readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview",
@@ -218,6 +234,8 @@ export class AgyHeadlessPanel extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.setAttribute("data-faserf-eco", "ha");
+    globalThis.window?.addEventListener("keydown", this._onKeyDown);
     const initial = resolveInitialPanelRoute(repoMeta.panelConfig);
     if (initial.tab === "system") {
       this._tab = "system";
@@ -239,6 +257,7 @@ export class AgyHeadlessPanel extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    globalThis.window?.removeEventListener("keydown", this._onKeyDown);
     this._scrollChrome?.detach();
     this._silentRefresh?.stop();
   }
@@ -278,7 +297,12 @@ export class AgyHeadlessPanel extends LitElement {
     if (!this.hass || !inst) return;
     this._sessionsLoading = true;
     try {
-      const res = await this.hass.callWS<{ ok?: boolean; sessions?: Array<Record<string, unknown>> }>({
+      const res = await this.hass.callWS<{
+        ok?: boolean;
+        sessions?: Array<Record<string, unknown>>;
+        models?: Record<string, unknown>;
+        settings?: Record<string, unknown>;
+      }>({
         type: "agy_headless/sessions",
         entry_id: inst.entry_id,
       });
@@ -290,10 +314,96 @@ export class AgyHeadlessPanel extends LitElement {
         meta: s.updated_at ? String(s.updated_at).slice(11, 16) : undefined,
         pinned: Boolean(s.pinned),
       }));
+      if (res?.models) this._modelsInfo = res.models;
+      if (res?.settings) this._settingsInfo = res.settings;
     } catch {
       this._sessions = [];
     } finally {
       this._sessionsLoading = false;
+    }
+  }
+
+  private async _switchAccount(email: string): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst || !email || this._switchingEmail) return;
+    this._switchingEmail = email;
+    this._err = "";
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({
+        type: "agy_headless/switch_account",
+        entry_id: inst.entry_id,
+        account: email,
+      });
+      if (res?.ok) {
+        this._msg = `Switched active account to ${email}`;
+        await this._load(true);
+      } else {
+        this._err = `Switch failed: ${res?.error || "unknown error"}`;
+      }
+    } catch (err) {
+      this._err = `Switch failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._switchingEmail = "";
+    }
+  }
+
+  private async _logoutAccount(email: string): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst || !email) return;
+    if (!globalThis.confirm?.(`Remove Google account ${email} from ${inst.name}?`)) return;
+    this._switchingEmail = email;
+    this._err = "";
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({
+        type: "agy_headless/logout_account",
+        entry_id: inst.entry_id,
+        account: email,
+      });
+      if (res?.ok) {
+        this._msg = `Removed account ${email}`;
+        await this._load(true);
+      } else {
+        this._err = `Remove failed: ${res?.error || "unknown error"}`;
+      }
+    } catch (err) {
+      this._err = `Remove failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._switchingEmail = "";
+    }
+  }
+
+  private async _forceUpdateAgy(): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    this._busy = true;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({
+        type: "agy_headless/update_settings",
+        entry_id: inst.entry_id,
+        action: "force_update",
+      });
+      if (res?.ok) this._msg = "Antigravity CLI update triggered.";
+      else this._err = res?.error || "CLI update failed.";
+    } catch (err) {
+      this._err = err instanceof Error ? err.message : String(err);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private async _updateRuntimeSetting(updates: Record<string, unknown>): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({
+        type: "agy_headless/update_settings",
+        entry_id: inst.entry_id,
+        updates,
+      });
+      if (res?.ok) this._msg = "Runtime setting saved.";
+      else this._err = res?.error || "Failed to update setting.";
+    } catch (err) {
+      this._err = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -522,7 +632,52 @@ export class AgyHeadlessPanel extends LitElement {
                 ? "Pro Trial ($35/wk · $5/5h)"
                 : inst.plan_tier === "pro"
                   ? "Pro ($100/wk · $15/5h)"
-                  : inst.subscription || "Auto-failover pool"}
+                  : inst.plan_tier === "plus"
+                    ? "Plus ($50/wk · $8/5h)"
+                    : inst.plan_tier === "ultra"
+                      ? "Ultra ($250/wk · $25/5h)"
+                      : inst.subscription || "Auto-failover pool"}
+            </div>
+          </div>
+        </div>
+
+        <div class="ha-glass-card">
+          <div class="row-between" style="margin-bottom:10px">
+            <div>
+              <div class="ha-hero-eyebrow">Runtime & Model Controls</div>
+              <div class="ha-hero-sub">Model, execution mode, CLI update & quick actions (Ctrl+K)</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._loadSessions()}>Sync Models</button>
+              <button class="ha-ui-btn primary" ?disabled=${this._busy} @click=${() => void this._forceUpdateAgy()}>Force Update agy</button>
+            </div>
+          </div>
+          <div class="ha-kpi-grid" style="margin-bottom:0">
+            <div>
+              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Current Model</div>
+              <div style="font-size:0.88rem;font-weight:600">${String(this._modelsInfo.currentModel || "agy default")}</div>
+            </div>
+            <div>
+              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Mode</div>
+              <select
+                class="ha-ui-btn"
+                style="padding:5px 10px;width:100%"
+                .value=${String(this._modelsInfo.currentMode || "auto")}
+                @change=${(e: Event) => void this._updateRuntimeSetting({ mode: (e.target as HTMLSelectElement).value })}
+              >
+                <option value="auto">auto</option>
+                <option value="plan">plan</option>
+                <option value="accept-edits">accept-edits</option>
+                <option value="default">default</option>
+              </select>
+            </div>
+            <div>
+              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Context Window</div>
+              <div style="font-size:0.88rem;font-weight:600">${this._modelsInfo.contextWindow ? String(this._modelsInfo.contextWindow) : "—"}</div>
+            </div>
+            <div>
+              <div class="ha-hero-eyebrow" style="margin-bottom:4px">CLI Version</div>
+              <div style="font-size:0.88rem;font-weight:600">${inst.version ? `v${inst.version}` : "—"}</div>
             </div>
           </div>
         </div>
@@ -587,6 +742,10 @@ export class AgyHeadlessPanel extends LitElement {
     const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`;
     const actions = html`
       ${inst ? renderConnectionPulse(inst.healthy, inst.healthy ? "Online" : "Offline") : nothing}
+      <button class="ha-icon-btn" title="Quick Search (Ctrl+K)" aria-label="Command Palette" @click=${() => { this._cmdOpen = true; this._cmdQuery = ""; }}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      ${renderThemeSwitcher(this)}
       <button class="ha-icon-btn" ?disabled=${this._busy} title="Refresh" aria-label="Refresh" @click=${() => this._load()}>
         <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
@@ -609,8 +768,6 @@ export class AgyHeadlessPanel extends LitElement {
           : this._tab === "chat"
             ? renderChatTab({
                 instance: inst,
-                mode: this._chatMode,
-                onModeChange: (m) => (this._chatMode = m),
                 sessions: this._sessions,
                 activeSessionId: this._activeSessionId,
                 sessionSearch: this._sessionSearch,
@@ -647,12 +804,15 @@ export class AgyHeadlessPanel extends LitElement {
                     sort: this._poolSort,
                     query: this._poolQuery,
                     busy: this._busy,
+                    switchingEmail: this._switchingEmail,
                     onFilterChange: (f) => (this._poolFilter = f),
                     onSortChange: (s) => (this._poolSort = s),
                     onQueryChange: (q) => (this._poolQuery = q),
                     onRefresh: () => void this._refreshQuota(inst?.entry_id),
                     onOpenOverview: () => (this._tab = "overview"),
                     onAddAccount: () => void this._openOAuthModal(),
+                    onSwitchAccount: (em) => void this._switchAccount(em),
+                    onLogoutAccount: (em) => void this._logoutAccount(em),
                   })
                 : this._tab === "scrum"
                   ? html`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>`
@@ -755,6 +915,23 @@ export class AgyHeadlessPanel extends LitElement {
             `,
           })
         : nothing}
+      ${renderCommandPalette({
+        open: this._cmdOpen,
+        query: this._cmdQuery,
+        onQuery: (q) => (this._cmdQuery = q),
+        onClose: () => (this._cmdOpen = false),
+        items: [
+          { id: "tab-overview", title: "Overview", group: "Navigate", run: () => (this._tab = "overview") },
+          { id: "tab-chat", title: "Unified Chat", group: "Navigate", run: () => { this._tab = "chat"; void this._loadSessions(); } },
+          { id: "tab-accounts", title: "Accounts & Quota Pool", group: "Navigate", run: () => (this._tab = "accounts") },
+          { id: "tab-quotanap", title: "QuotaNap & Usage Monitor", group: "Navigate", run: () => { this._tab = "quotanap"; void this._loadQuotaNap("status"); void this._loadUsage(); } },
+          { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (this._tab = "scrum") },
+          { id: "act-refresh", title: "Refresh Account Pool", group: "Action", run: () => void this._refreshQuota(inst?.entry_id) },
+          { id: "act-oauth", title: "Add Google Account (OAuth)", group: "Action", run: () => void this._openOAuthModal() },
+          { id: "act-poll", title: "Poll QuotaNap Now", group: "Action", run: () => void this._loadQuotaNap("poll") },
+          { id: "act-update", title: "Force Update agy CLI", group: "Action", run: () => void this._forceUpdateAgy() },
+        ] satisfies CommandPaletteItem[],
+      })}
       ${renderToast(this._err || this._msg, this._err ? "err" : "ok", undefined, undefined, () => {
         this._err = "";
         this._msg = "";

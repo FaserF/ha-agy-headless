@@ -18,6 +18,9 @@ export interface AccountsTabOptions {
   onRefresh: () => void;
   onOpenOverview?: () => void;
   onAddAccount?: () => void;
+  switchingEmail?: string;
+  onSwitchAccount?: (email: string) => void;
+  onLogoutAccount?: (email: string) => void;
 }
 
 const TIER_ORDER: Record<string, number> = {
@@ -220,6 +223,36 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                 <span>Gemini: ${hasPct ? `${pct.toFixed(0)}%` : "—"}${acc.gemini_weekly_pct !== null && acc.gemini_weekly_pct !== undefined ? ` (7d: ${Number(acc.gemini_weekly_pct).toFixed(0)}%)` : ""}${acc.claude_pct !== null && acc.claude_pct !== undefined ? ` · Claude: ${Number(acc.claude_pct).toFixed(0)}%` : ""}</span>
                 ${acc.tos_source_account ? html`<span>Via: ${acc.tos_source_account}</span>` : resetText ? html`<span>${resetText}</span>` : nothing}
               </div>
+              ${opts.onSwitchAccount || opts.onLogoutAccount
+                ? html`
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border)">
+                      ${opts.onSwitchAccount
+                        ? html`
+                            <button
+                              class="ha-ui-btn ${acc.active ? "" : "primary"}"
+                              style="min-height:36px;padding:6px 12px;font-size:0.78rem"
+                              ?disabled=${Boolean(acc.active || tosBanned || opts.switchingEmail === acc.email)}
+                              @click=${() => opts.onSwitchAccount?.(acc.email)}
+                            >
+                              ${opts.switchingEmail === acc.email ? "Switching…" : acc.active ? "Active" : "Switch"}
+                            </button>
+                          `
+                        : nothing}
+                      ${opts.onLogoutAccount
+                        ? html`
+                            <button
+                              class="ha-ui-btn"
+                              style="min-height:36px;padding:6px 12px;font-size:0.78rem;color:var(--neg)"
+                              ?disabled=${opts.switchingEmail === acc.email}
+                              @click=${() => opts.onLogoutAccount?.(acc.email)}
+                            >
+                              Remove
+                            </button>
+                          `
+                        : nothing}
+                    </div>
+                  `
+                : nothing}
             </div>
           `;
         })}
