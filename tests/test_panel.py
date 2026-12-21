@@ -12,17 +12,33 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headless"
 
 
-def _load_panel_module(registered: dict[str, dict[str, Any]]) -> Any:
-    ha = sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
-    ha_comp = sys.modules.setdefault(
-        "homeassistant.components", types.ModuleType("homeassistant.components")
-    )
+def _load_panel_module(
+    registered: dict[str, dict[str, Any]],
+) -> tuple[Any, dict[str, Any]]:
+    stub_keys = [
+        "homeassistant",
+        "homeassistant.components",
+        "homeassistant.components.http",
+        "homeassistant.components.frontend",
+        "homeassistant.components.panel_custom",
+        "homeassistant.core",
+        "custom_components.agy_headless",
+        "custom_components.agy_headless.const",
+        "custom_components.agy_headless.frontend",
+        "custom_components.agy_headless.frontend.panel",
+    ]
+    saved = {k: sys.modules.get(k) for k in stub_keys}
+
+    ha = types.ModuleType("homeassistant")
+    ha_comp = types.ModuleType("homeassistant.components")
     http_mod = types.ModuleType("homeassistant.components.http")
     http_mod.StaticPathConfig = lambda url, path, cache_headers=True: (  # type: ignore[attr-defined]
         url,
         path,
         cache_headers,
     )
+    sys.modules["homeassistant"] = ha
+    sys.modules["homeassistant.components"] = ha_comp
     sys.modules["homeassistant.components.http"] = http_mod
     ha_comp.http = http_mod  # type: ignore[attr-defined]
 
@@ -81,10 +97,9 @@ def _load_panel_module(registered: dict[str, dict[str, Any]]) -> Any:
     sys.modules["homeassistant.core"] = core_mod
 
     pkg_name = "custom_components.agy_headless"
-    if pkg_name not in sys.modules:
-        pkg = types.ModuleType(pkg_name)
-        pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
-        sys.modules[pkg_name] = pkg
+    pkg = types.ModuleType(pkg_name)
+    pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
+    sys.modules[pkg_name] = pkg
 
     const_spec = importlib.util.spec_from_file_location(
         f"{pkg_name}.const", ROOT / "const.py"
@@ -106,7 +121,15 @@ def _load_panel_module(registered: dict[str, dict[str, Any]]) -> Any:
     mod = importlib.util.module_from_spec(spec)
     sys.modules[f"{fe_pkg_name}.panel"] = mod
     spec.loader.exec_module(mod)
-    return mod
+    return mod, saved
+
+
+def _restore_modules(saved: dict[str, Any]) -> None:
+    for key, mod in saved.items():
+        if mod is None:
+            sys.modules.pop(key, None)
+        else:
+            sys.modules[key] = mod
 
 
 class _FakeHttp:
@@ -128,33 +151,36 @@ class _FakeHass:
 
 def test_panel_ref_counted_across_multiple_entries() -> None:
     registered: dict[str, dict[str, Any]] = {}
-    panel_mod = _load_panel_module(registered)
-    hass = _FakeHass()
+    panel_mod, saved = _load_panel_module(registered)
+    try:
+        hass = _FakeHass()
 
-    async def _run() -> None:
-        unsub1 = await panel_mod.async_setup_panel(hass, entry_id="entry-ha")
-        unsub2 = await panel_mod.async_setup_panel(hass, entry_id="entry-oracle")
-        unsub3 = await panel_mod.async_setup_panel(hass, entry_id="entry-dell")
+        async def _run() -> None:
+            unsub1 = await panel_mod.async_setup_panel(hass, entry_id="entry-ha")
+            unsub2 = await panel_mod.async_setup_panel(hass, entry_id="entry-oracle")
+            unsub3 = await panel_mod.async_setup_panel(hass, entry_id="entry-dell")
 
-        assert hass.http.calls == 1
-        assert "agy-headless" in registered
-        assert registered["agy-headless"]["show_in_sidebar"] is True
-        assert registered["agy-headless"]["sidebar_title"] == "Antigravity"
+            assert hass.http.calls == 1
+            assert "agy-headless" in registered
+            assert registered["agy-headless"]["show_in_sidebar"] is True
+            assert registered["agy-headless"]["sidebar_title"] == "Antigravity"
 
-        # Unloading 1 or 2 entries must keep the sidebar panel registered.
-        unsub1()
-        assert "agy-headless" in registered
-        unsub2()
-        assert "agy-headless" in registered
+            # Unloading 1 or 2 entries must keep the sidebar panel registered.
+            unsub1()
+            assert "agy-headless" in registered
+            unsub2()
+            assert "agy-headless" in registered
 
-        # Unloading the last entry removes the panel.
-        unsub3()
-        assert "agy-headless" not in registered
+            # Unloading the last entry removes the panel.
+            unsub3()
+            assert "agy-headless" not in registered
 
-        # Re-loading restores the panel cleanly.
-        unsub4 = await panel_mod.async_setup_panel(hass, entry_id="entry-ha")
-        assert "agy-headless" in registered
-        unsub4()
-        assert "agy-headless" not in registered
+            # Re-loading restores the panel cleanly.
+            unsub4 = await panel_mod.async_setup_panel(hass, entry_id="entry-ha")
+            assert "agy-headless" in registered
+            unsub4()
+            assert "agy-headless" not in registered
 
-    asyncio.run(_run())
+        asyncio.run(_run())
+    finally:
+        _restore_modules(saved)
