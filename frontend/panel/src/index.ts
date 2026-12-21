@@ -881,12 +881,22 @@ export class AgyHeadlessPanel extends LitElement {
       )}
       ${this._oauthOpen
         ? renderGlassModal({
+            open: true,
             title: "Sign in with Google",
             onClose: () => (this._oauthOpen = false),
             body: html`
               <div style="display:flex;flex-direction:column;gap:12px">
                 ${this._oauthStatus ? html`<div style="font-size:0.86rem;color:var(--muted)">${this._oauthStatus}</div>` : nothing}
-                ${this._oauthError ? html`<div style="font-size:0.84rem;color:var(--neg)">${this._oauthError}</div>` : nothing}
+                ${this._oauthError
+                  ? html`
+                      <div style="font-size:0.84rem;color:var(--neg)">${this._oauthError}</div>
+                      <div>
+                        <button class="ha-ui-btn" ?disabled=${this._oauthBusy} @click=${() => void this._openOAuthModal()}>
+                          Retry
+                        </button>
+                      </div>
+                    `
+                  : nothing}
                 ${this._oauthUrl
                   ? html`<a class="ha-ui-btn primary" href=${this._oauthUrl} target="_blank" rel="noopener noreferrer">Open Google Sign-In ↗</a>`
                   : nothing}
