@@ -2502,6 +2502,8 @@ Wn = U, Wn.styles = T`
 var Gn = T`
   :host {
     position: relative;
+    isolation: isolate;
+    overflow-x: clip;
     display: block;
     min-height: 100dvh;
     background: var(--ha-panel-background, var(--primary-background-color, var(--faserf-bg)));
@@ -2523,7 +2525,7 @@ var Gn = T`
 
   :host::before {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 0;
@@ -2981,13 +2983,14 @@ var Gn = T`
       padding-right: 18px;
     }
     .ha-dock {
+      position: absolute;
       top: 0;
       bottom: 0;
       left: 0;
       right: auto;
       width: var(--ha-rail-width);
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: stretch;
       padding: calc(14px + env(safe-area-inset-top, 0px)) 10px calc(16px + env(safe-area-inset-bottom, 0px));
       background: var(--ha-ui-glass-elevated, var(--surface));
@@ -3000,6 +3003,8 @@ var Gn = T`
       opacity: 1 !important;
     }
     .ha-nav-strip {
+      position: sticky;
+      top: 14px;
       max-width: none;
       flex-direction: column;
       justify-content: flex-start;
@@ -6248,16 +6253,13 @@ var ci = class {
     --ha-ui-spring-fast: var(--faserf-duration-fast, 160ms) var(--ha-ui-spring);
     --ha-ui-spring-slow: var(--faserf-duration-slow, 360ms) var(--ha-ui-spring);
 
-    --ha-ui-glass-bg: var(--faserf-glass-bg, color-mix(in oklch, var(--ha-card-background, var(--card-background-color, Canvas)) 64%, transparent));
-    --ha-ui-glass-elevated: var(--faserf-glass-elevated, color-mix(in oklch, var(--ha-card-background, var(--card-background-color, Canvas)) 78%, transparent));
-    --ha-ui-glass-border: var(--faserf-glass-border, color-mix(in oklch, var(--primary-text-color, CanvasText) 15%, transparent));
-    --ha-ui-glass-highlight: inset 0 1px 0 color-mix(in oklch, #fff 16%, transparent), inset 0 -1px 0 color-mix(in oklch, #000 10%, transparent);
-    --ha-ui-glass-blur: var(--faserf-glass-blur, blur(28px) saturate(185%));
-    --ha-ui-ambient-mesh:
-      radial-gradient(62% 48% at 14% 6%, color-mix(in srgb, var(--primary-color, oklch(0.62 0.16 245)) 12%, transparent) 0%, transparent 72%),
-      radial-gradient(56% 44% at 88% 88%, color-mix(in srgb, var(--primary-color, oklch(0.62 0.16 245)) 8%, transparent) 0%, transparent 70%);
-    --ha-ui-shadow-soft: var(--faserf-shadow-2, 0 8px 26px oklch(0 0 0 / 0.16));
-    --ha-ui-shadow-float: var(--faserf-shadow-3, 0 16px 40px oklch(0 0 0 / 0.28));
+    --ha-ui-glass-bg: var(--faserf-glass-bg, color-mix(in oklch, var(--ha-card-background, var(--card-background-color, Canvas)) 78%, transparent));
+    --ha-ui-glass-elevated: var(--faserf-glass-elevated, color-mix(in oklch, var(--ha-card-background, var(--card-background-color, Canvas)) 90%, transparent));
+    --ha-ui-glass-border: var(--faserf-glass-border, var(--ha-card-border-color, color-mix(in oklch, var(--primary-text-color, CanvasText) 12%, transparent)));
+    --ha-ui-glass-highlight: inset 0 1px 0 var(--faserf-glass-highlight, color-mix(in oklch, var(--primary-text-color, CanvasText) 8%, transparent));
+    --ha-ui-glass-blur: var(--faserf-glass-blur, blur(26px) saturate(170%));
+    --ha-ui-shadow-soft: var(--faserf-shadow-2, 0 6px 20px oklch(0 0 0 / 0.14));
+    --ha-ui-shadow-float: var(--faserf-shadow-3, 0 14px 36px oklch(0 0 0 / 0.24));
     --ha-ui-focus-ring: 0 0 0 2px var(--faserf-focus-ring, Highlight);
     --ha-list-padding: 8px 0;
     --ha-list-gap: 4px;
