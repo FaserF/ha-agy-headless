@@ -365,7 +365,9 @@ class AgyHeadlessUpdateEntity(
         latest = self.latest_version
         installed = self.installed_version
         if latest and version_is_newer(latest, installed):
-            return f"Antigravity Headless {latest} available (pull {AGY_HEADLESS_IMAGE})"
+            return (
+                f"Antigravity Headless {latest} available (pull {AGY_HEADLESS_IMAGE})"
+            )
         return None
 
     async def _async_refresh_latest_version(self, *, force: bool = False) -> None:

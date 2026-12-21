@@ -685,9 +685,7 @@ class AgyHeadlessClient:
                     text = await resp.text()
         except aiohttp.ClientError, TimeoutError:
             return None
-        match = re.search(
-            r'^version:\s*["\']?([^"\'\s]+)["\']?', text, re.MULTILINE
-        )
+        match = re.search(r'^version:\s*["\']?([^"\'\s]+)["\']?', text, re.MULTILINE)
         return match.group(1).strip() if match else None
 
     async def async_update_cli(self) -> dict[str, Any]:

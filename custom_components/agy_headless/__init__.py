@@ -182,12 +182,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await quota_coord.async_load_cache()
 
-    async def _bounded_first_refresh(coord: object, label: str) -> None:
+    async def _bounded_first_refresh(coord: Any, label: str) -> None:
         logger = logging.getLogger(__name__)
         try:
             await asyncio.wait_for(
                 coord.async_config_entry_first_refresh(), timeout=3.0
-            )  # type: ignore[attr-defined]
+            )
         except TimeoutError:
             logger.info(
                 "AGY %s initial refresh exceeded 3.0s budget; continuing in background",
@@ -195,7 +195,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
             entry.async_create_background_task(
                 hass,
-                coord.async_refresh(),  # type: ignore[attr-defined]
+                coord.async_refresh(),
                 f"{DOMAIN}_{label}_deferred_{entry.entry_id}",
             )
         except Exception as err:  # noqa: BLE001
