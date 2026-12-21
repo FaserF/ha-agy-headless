@@ -54,7 +54,9 @@ async def async_setup_entry(
         )
 
 
-class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], ConversationEntity):
+class AgyConversationEntity(
+    CoordinatorEntity[AgyHealthCoordinator], ConversationEntity
+):
     """Native Home Assistant Conversation entity backed by Antigravity Headless."""
 
     _attr_has_entity_name = True
@@ -82,19 +84,33 @@ class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], Conversatio
 
     @property
     def project_name(self) -> str:
-        return str(self._cfg.get(CONF_HA_CHAT_PROJECT_NAME) or DEFAULT_HA_CHAT_PROJECT_NAME)
+        return str(
+            self._cfg.get(CONF_HA_CHAT_PROJECT_NAME) or DEFAULT_HA_CHAT_PROJECT_NAME
+        )
 
     @property
     def max_keep(self) -> int:
-        return max(1, int(self._cfg.get(CONF_HA_CHAT_MAX_KEEP, DEFAULT_HA_CHAT_MAX_KEEP)))
+        return max(
+            1, int(self._cfg.get(CONF_HA_CHAT_MAX_KEEP, DEFAULT_HA_CHAT_MAX_KEEP))
+        )
 
     @property
     def rotate_after_messages(self) -> int:
-        return max(2, int(self._cfg.get(CONF_HA_CHAT_ROTATE_AFTER_MESSAGES, DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES)))
+        return max(
+            2,
+            int(
+                self._cfg.get(
+                    CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
+                    DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES,
+                )
+            ),
+        )
 
     @property
     def auto_cleanup(self) -> bool:
-        return bool(self._cfg.get(CONF_HA_CHAT_AUTO_CLEANUP, DEFAULT_HA_CHAT_AUTO_CLEANUP))
+        return bool(
+            self._cfg.get(CONF_HA_CHAT_AUTO_CLEANUP, DEFAULT_HA_CHAT_AUTO_CLEANUP)
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -112,11 +128,19 @@ class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], Conversatio
         """Start a fresh chat in 'Home Assistant Chats' and prune older chats strictly in that project."""
         client = self._runtime.client
         try:
-            url = f"{client._base_url}/api/sessions/ha-chat/rotate" if hasattr(client, "_base_url") else ""
+            url = (
+                f"{client._base_url}/api/sessions/ha-chat/rotate"
+                if hasattr(client, "_base_url")
+                else ""
+            )
             if url:
                 async with client._session.post(
                     url,
-                    json={"project": self.project_name, "keep": self.max_keep, "reason": reason},
+                    json={
+                        "project": self.project_name,
+                        "keep": self.max_keep,
+                        "reason": reason,
+                    },
                     headers=client._headers() if hasattr(client, "_headers") else {},
                     timeout=15,
                 ) as resp:
@@ -142,7 +166,9 @@ class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], Conversatio
 
         prompt_raw = str(self._cfg.get(CONF_SYSTEM_PROMPT) or DEFAULT_SYSTEM_PROMPT)
         try:
-            sys_prompt = template.Template(prompt_raw, self.hass).async_render(parse_result=False)
+            sys_prompt = template.Template(prompt_raw, self.hass).async_render(
+                parse_result=False
+            )
         except Exception:  # noqa: BLE001
             sys_prompt = DEFAULT_SYSTEM_PROMPT
 
@@ -162,7 +188,10 @@ class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], Conversatio
             base = getattr(client, "_base_url", "")
             headers = client._headers() if hasattr(client, "_headers") else {}
             if base:
-                payload: dict[str, Any] = {"prompt": full_prompt, "cwd": "/homeassistant"}
+                payload: dict[str, Any] = {
+                    "prompt": full_prompt,
+                    "cwd": "/homeassistant",
+                }
                 if model:
                     payload["model"] = model
                 async with client._session.post(
@@ -173,7 +202,12 @@ class AgyConversationEntity(CoordinatorEntity[AgyHealthCoordinator], Conversatio
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
-                        reply = str(data.get("output") or data.get("text") or data.get("response") or "").strip()
+                        reply = str(
+                            data.get("output")
+                            or data.get("text")
+                            or data.get("response")
+                            or ""
+                        ).strip()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Antigravity conversation request failed: %s", err)
 

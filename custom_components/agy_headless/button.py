@@ -18,7 +18,9 @@ if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up buttons from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
@@ -85,16 +87,24 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
         accounts = [str(a) for a in (data.get("accounts") or []) if a]
         if len(accounts) <= 1:
             await self._runtime.quota_coordinator.async_force_refresh()
-            raise HomeAssistantError("At least two Google accounts are required to switch accounts.")
+            raise HomeAssistantError(
+                "At least two Google accounts are required to switch accounts."
+            )
         cur = str(data.get("active_account") or "").strip()
         candidate = self._runtime.quota_coordinator._account_pool.best_switch_candidate(
             exclude_emails={cur} if cur else set(),
             allowed_emails=set(accounts),
         )
         if not candidate:
-            candidate = accounts[(accounts.index(cur) + 1) % len(accounts)] if cur in accounts else accounts[0]
+            candidate = (
+                accounts[(accounts.index(cur) + 1) % len(accounts)]
+                if cur in accounts
+                else accounts[0]
+            )
         await self._runtime.client.async_switch_account(candidate)
-        self._runtime.quota_coordinator.emit_account_switched(cur, candidate, "manual_button", data)
+        self._runtime.quota_coordinator.emit_account_switched(
+            cur, candidate, "manual_button", data
+        )
         await self._runtime.quota_coordinator.async_force_refresh()
 
 
@@ -112,6 +122,8 @@ class AgyResumeTaskButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Resume interrupted task on the target node."""
-        conv_id = (self._runtime.health_coordinator.data or {}).get("unfinished_task_id")
+        conv_id = (self._runtime.health_coordinator.data or {}).get(
+            "unfinished_task_id"
+        )
         await self._runtime.client.async_resume_task(conversation_id=conv_id)
         await self._runtime.health_coordinator.async_refresh()

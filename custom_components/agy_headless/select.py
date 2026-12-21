@@ -17,7 +17,9 @@ if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up account selector from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([AgyAccountSelectEntity(runtime, entry.entry_id)])
@@ -41,7 +43,11 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
         """Return configured non-banned accounts."""
         data = self.coordinator.data or {}
         raw_accounts = data.get("accounts")
-        opts = [str(a) for a in raw_accounts if a] if isinstance(raw_accounts, list) else []
+        opts = (
+            [str(a) for a in raw_accounts if a]
+            if isinstance(raw_accounts, list)
+            else []
+        )
         active = data.get("active_account")
         if active and str(active) not in opts:
             opts.insert(0, str(active))
@@ -66,5 +72,7 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
         cur_data["tos_status"] = "ok"
         cur_data["tos_healthy"] = True
         self.coordinator.update_cached_active_account(switched_to, cur_data)
-        self.coordinator.emit_account_switched(prev_acc, switched_to, "manual_select", cur_data)
+        self.coordinator.emit_account_switched(
+            prev_acc, switched_to, "manual_select", cur_data
+        )
         self.coordinator.async_set_updated_data(cur_data)

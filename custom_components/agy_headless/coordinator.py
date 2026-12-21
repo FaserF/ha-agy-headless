@@ -69,7 +69,11 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _emit_proactive_events(self, data: dict[str, Any]) -> None:
         """Emit deduplicated HA bus events for proactive routines, collapsed summaries, and diagnoses."""
         diag = data.get("last_diagnosis")
-        if isinstance(diag, dict) and diag.get("diag_id") and diag.get("diag_id") != self._last_diagnosis_id:
+        if (
+            isinstance(diag, dict)
+            and diag.get("diag_id")
+            and diag.get("diag_id") != self._last_diagnosis_id
+        ):
             if self._last_diagnosis_id is not None:
                 self.hass.bus.async_fire(f"{DOMAIN}_failure_diagnosed", dict(diag))
             self._last_diagnosis_id = str(diag["diag_id"])
@@ -79,9 +83,15 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.hass.bus.async_fire(f"{DOMAIN}_task_summary", {"summary": summary})
             self._last_task_summary = summary
         rtn_ts = data.get("last_routine_triggered_at")
-        if isinstance(rtn_ts, str) and rtn_ts and rtn_ts != self._last_routine_triggered_at:
+        if (
+            isinstance(rtn_ts, str)
+            and rtn_ts
+            and rtn_ts != self._last_routine_triggered_at
+        ):
             if self._last_routine_triggered_at is not None:
-                self.hass.bus.async_fire(f"{DOMAIN}_routine_triggered", {"triggered_at": rtn_ts})
+                self.hass.bus.async_fire(
+                    f"{DOMAIN}_routine_triggered", {"triggered_at": rtn_ts}
+                )
             self._last_routine_triggered_at = rtn_ts
 
 
@@ -114,7 +124,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._node_name = node_name or entry_id
         self._allow_free_accounts = allow_free_accounts
         self._last_manual_refresh: float = 0.0
-        self._store: Store[dict[str, Any]] = Store(hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}")
+        self._store: Store[dict[str, Any]] = Store(
+            hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}"
+        )
         self._cache = QuotaCache()
         self._account_pool = account_pool or AccountPoolCache()
         self._save_pool_cb = save_pool_cb
@@ -134,7 +146,8 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER,
             name=f"{DOMAIN}_quota",
             update_interval=timedelta(
-                seconds=self.quota_interval + (random.randint(0, self.jitter_seconds) if self.jitter_seconds else 0)
+                seconds=self.quota_interval
+                + (random.randint(0, self.jitter_seconds) if self.jitter_seconds else 0)
             ),
         )
 
@@ -170,7 +183,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = time.time()
         remaining = int(self.refresh_cooldown - (now - self._last_manual_refresh))
         if self._last_manual_refresh and remaining > 0:
-            raise CooldownActiveError(f"Manual refresh cooldown active ({remaining}s remaining)")
+            raise CooldownActiveError(
+                f"Manual refresh cooldown active ({remaining}s remaining)"
+            )
         self._last_manual_refresh = now
         if bypass_cache:
             self._cache = QuotaCache()
@@ -183,22 +198,36 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._bypass_next_cache = True
         await self.async_refresh()
 
-    def update_cached_active_account(self, account: str, payload: dict[str, Any]) -> None:
+    def update_cached_active_account(
+        self, account: str, payload: dict[str, Any]
+    ) -> None:
         """Update in-memory quota cache after an explicit account switch."""
         self._last_active_account = account
         self._cache.set_success("quota", payload)
 
-    async def async_notify_local_exhaustion(self, health_data: dict[str, Any] | None) -> None:
+    async def async_notify_local_exhaustion(
+        self, health_data: dict[str, Any] | None
+    ) -> None:
         """Immediately propagate local log-detected quota exhaustion without external API calls."""
         if not self.enabled or not isinstance(health_data, dict):
             return
-        if not (health_data.get("quota_exhausted") or health_data.get("tos_status") == "rate_limited"):
+        if not (
+            health_data.get("quota_exhausted")
+            or health_data.get("tos_status") == "rate_limited"
+        ):
             return
         cur_data = dict(self.data or {})
-        if cur_data.get("quota_exhausted") and cur_data.get("tos_status") == "rate_limited":
+        if (
+            cur_data.get("quota_exhausted")
+            and cur_data.get("tos_status") == "rate_limited"
+        ):
             return
         active = str(cur_data.get("active_account") or "").strip()
-        source = str(health_data.get("quota_exhausted_source") or health_data.get("tos_status") or "local_logs")
+        source = str(
+            health_data.get("quota_exhausted_source")
+            or health_data.get("tos_status")
+            or "local_logs"
+        )
         health_key = (active, source)
         if (
             self._last_health_exhausted_key == health_key
@@ -231,7 +260,11 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_exhausted = exhausted
         unfinished_cnt = int(data.get("unfinished_tasks_count") or 0)
         unfinished_id = str(data.get("unfinished_task_id") or "").strip() or None
-        if unfinished_cnt > 0 and unfinished_id and unfinished_id != self._last_unfinished_id:
+        if (
+            unfinished_cnt > 0
+            and unfinished_id
+            and unfinished_id != self._last_unfinished_id
+        ):
             self.hass.bus.async_fire(f"{DOMAIN}_unfinished_task", base_payload)
         self._last_unfinished_id = unfinished_id if unfinished_cnt > 0 else None
         resumed_at = str(data.get("last_resumed_at") or "").strip() or None
@@ -240,7 +273,12 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_resumed_at = resumed_at
         issue_id = f"reauth_{self._entry_id}"
         tos_status = str(data.get("tos_status") or "ok").lower()
-        if tos_status in {"auth_expired", "missing_token", "unauthenticated", "verification_required"}:
+        if tos_status in {
+            "auth_expired",
+            "missing_token",
+            "unauthenticated",
+            "verification_required",
+        }:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -285,10 +323,12 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "from_email": from_email,
                 "to_email": to_email,
                 "reason": reason,
-                "subscription": target_info.get("subscription") or snap.get("subscription"),
+                "subscription": target_info.get("subscription")
+                or snap.get("subscription"),
                 "gemini_rem": rem_pct,
                 "claude_rem": target_info.get("claude_rem"),
-                "gemini_reset": target_info.get("gemini_reset") or snap.get("gemini_reset"),
+                "gemini_reset": target_info.get("gemini_reset")
+                or snap.get("gemini_reset"),
                 "healthy_accounts": snap.get("healthy_accounts"),
                 "total_accounts": snap.get("total_accounts"),
                 "remote_control_url": chooser_url,
@@ -301,21 +341,36 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         g_raw = data.get("gemini_rem")
         g_pct = (
-            (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw)) if isinstance(g_raw, (int, float)) else None
+            (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw))
+            if isinstance(g_raw, (int, float))
+            else None
         )
         low_quota = g_pct is not None and g_pct <= 5.0
-        if not (data.get("quota_exhausted") or low_quota or not data.get("tos_healthy", True)):
+        if not (
+            data.get("quota_exhausted")
+            or low_quota
+            or not data.get("tos_healthy", True)
+        ):
             return
         now = time.time()
-        if self._last_auto_switch_ts and (now - self._last_auto_switch_ts) < DEFAULT_AUTO_SWITCH_COOLDOWN:
-            _LOGGER.debug("Skipping auto-switch for %s: cooldown active", self._entry_id)
+        if (
+            self._last_auto_switch_ts
+            and (now - self._last_auto_switch_ts) < DEFAULT_AUTO_SWITCH_COOLDOWN
+        ):
+            _LOGGER.debug(
+                "Skipping auto-switch for %s: cooldown active", self._entry_id
+            )
             return
         cur = str(data.get("active_account") or "").strip()
         self._last_switched_from = {
-            em: ts for em, ts in self._last_switched_from.items() if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
+            em: ts
+            for em, ts in self._last_switched_from.items()
+            if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
         }
         recent_excluded = set(self._last_switched_from.keys())
-        allowed_emails = {str(a).strip() for a in (data.get("accounts") or []) if a} or None
+        allowed_emails = {
+            str(a).strip() for a in (data.get("accounts") or []) if a
+        } or None
         peer_busy_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
             if eid == self._entry_id:
@@ -323,7 +378,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             qc = getattr(rt, "quota_coordinator", None)
             qdata = (qc.data if qc else None) or {}
             p_acc = str(qdata.get("active_account") or "").strip()
-            if p_acc and (qdata.get("running") or int(qdata.get("agents_running") or 0) > 0):
+            if p_acc and (
+                qdata.get("running") or int(qdata.get("agents_running") or 0) > 0
+            ):
                 peer_busy_emails.add(p_acc)
 
         cur_family = self._account_pool.family_siblings(cur) if cur else set()
@@ -360,12 +417,16 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             accounts = [
                 str(a).strip()
                 for a in (data.get("accounts") or [])
-                if a and str(a).strip().lower() != cur.lower() and str(a).strip().lower() not in recent_excluded
+                if a
+                and str(a).strip().lower() != cur.lower()
+                and str(a).strip().lower() not in recent_excluded
             ]
             pool_data = self._account_pool.export()
             for acc in accounts:
                 acc_info = local_quotas.get(acc) or pool_data.get(acc) or {}
-                if bool(acc_info.get("tos_healthy", True)) and not bool(acc_info.get("quota_exhausted", False)):
+                if bool(acc_info.get("tos_healthy", True)) and not bool(
+                    acc_info.get("quota_exhausted", False)
+                ):
                     candidate = acc
                     break
         if not candidate or (cur and candidate.lower() == cur.lower()):
@@ -381,20 +442,30 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if self._save_pool_cb:
                 await self._save_pool_cb()
         try:
-            res = await self.client.async_switch_account(candidate, auto_resume=self.auto_resume_enabled)
+            res = await self.client.async_switch_account(
+                candidate, auto_resume=self.auto_resume_enabled
+            )
         except AgyHeadlessError as err:
-            _LOGGER.warning("Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err)
+            _LOGGER.warning(
+                "Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err
+            )
             return
-        actual_to = str((res or {}).get("active_account") or candidate).strip() or candidate
+        actual_to = (
+            str((res or {}).get("active_account") or candidate).strip() or candidate
+        )
         self._last_auto_switch_ts = now
         if cur:
             self._last_switched_from[cur.lower()] = now
         if cur and actual_to.lower() == cur.lower():
             _LOGGER.warning(
-                "Auto-switch for %s did not change active account (%s); skipping event", self._entry_id, cur
+                "Auto-switch for %s did not change active account (%s); skipping event",
+                self._entry_id,
+                cur,
             )
             return
-        reason = "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+        reason = (
+            "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+        )
         data["active_account"] = actual_to
         data["quota_exhausted"] = False
         data["tos_status"] = "ok"
@@ -409,7 +480,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Backfill missing account/quota/subscription fields from pool or prior snapshot."""
         prev = self.data if isinstance(self.data, dict) else {}
         if not data.get("active_account"):
-            data["active_account"] = prev.get("active_account") or self._last_active_account
+            data["active_account"] = (
+                prev.get("active_account") or self._last_active_account
+            )
         active = str(data.get("active_account") or "").strip()
         pool_info = (self._account_pool.export().get(active) or {}) if active else {}
         for key in (
@@ -422,14 +495,20 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "claude_weekly_reset",
         ):
             if data.get(key) is None:
-                val = pool_info.get(key) if pool_info.get(key) is not None else prev.get(key)
+                val = (
+                    pool_info.get(key)
+                    if pool_info.get(key) is not None
+                    else prev.get(key)
+                )
                 if val is not None:
                     data[key] = val
         if not data.get("accounts") and prev.get("accounts"):
             data["accounts"] = prev["accounts"]
             data["accounts_count"] = prev.get("accounts_count") or len(data["accounts"])
         if not data.get("last_probe"):
-            data["last_probe"] = prev.get("last_probe") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            data["last_probe"] = prev.get("last_probe") or time.strftime(
+                "%Y-%m-%dT%H:%M:%SZ", time.gmtime()
+            )
 
     async def _async_update_data(self) -> dict[str, Any]:
         if not self.enabled:
@@ -494,7 +573,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 active_pool = self._account_pool.export().get(active_em) or {}
                 if active_pool.get("tos_healthy") is False:
                     data["tos_healthy"] = False
-                    data["tos_status"] = active_pool.get("tos_status") or "family_tos_ban"
+                    data["tos_status"] = (
+                        active_pool.get("tos_status") or "family_tos_ban"
+                    )
                     if active_pool.get("tos_source_account"):
                         data["tos_source_account"] = active_pool["tos_source_account"]
                     data["backoff_state"] = "paused"
@@ -533,7 +614,14 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._async_save_cache()
             return payload
         except AgyHeadlessError as err:
-            err_payload = {"tos_status": "error", "tos_healthy": True, "backoff_state": "backoff", "reason": str(err)}
-            self._cache.set_negative("quota", err_payload, min(self.negative_cache_seconds, 900))
+            err_payload = {
+                "tos_status": "error",
+                "tos_healthy": True,
+                "backoff_state": "backoff",
+                "reason": str(err),
+            }
+            self._cache.set_negative(
+                "quota", err_payload, min(self.negative_cache_seconds, 900)
+            )
             await self._async_save_cache()
             raise UpdateFailed(str(err)) from err

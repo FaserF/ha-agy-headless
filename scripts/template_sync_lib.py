@@ -548,9 +548,15 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
     if changes.configs:
         lines.extend(["### ⚙️ Configuration & Community Templates", ""])
         for item in changes.configs:
-            ver_info = f" (`{item.old_ver}` → `{item.new_ver}`)" if item.old_ver != "—" or item.new_ver != "—" else ""
+            ver_info = (
+                f" (`{item.old_ver}` → `{item.new_ver}`)"
+                if item.old_ver != "—" or item.new_ver != "—"
+                else ""
+            )
             note_info = f" — {item.note}" if item.note else ""
-            lines.append(f"- **{item.action.capitalize()}** `{item.name}`{ver_info}{note_info}")
+            lines.append(
+                f"- **{item.action.capitalize()}** `{item.name}`{ver_info}{note_info}"
+            )
         lines.append("")
 
     lines.append(
@@ -582,16 +588,24 @@ def ensure_renovate_v1_rule(clone_path: Path, changes: SyncChangeSet) -> None:
             continue
         try:
             cfg = json.loads(rpath.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             continue
-        if not isinstance(cfg, dict) or not isinstance(cfg.setdefault("packageRules", []), list):
+        if not isinstance(cfg, dict) or not isinstance(
+            cfg.setdefault("packageRules", []), list
+        ):
             continue
         if any(
-            "repo-template" in str(r.get("matchPackageNames", "")) for r in cfg["packageRules"] if isinstance(r, dict)
+            "repo-template" in str(r.get("matchPackageNames", ""))
+            for r in cfg["packageRules"]
+            if isinstance(r, dict)
         ):
             continue
         cfg["packageRules"].extend(v1_rules)
         rpath.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
         changes.configs.append(
-            ChangeEntry(name=rel, action="updated", note="Pin FaserF/repo-template to major v1 in Renovate")
+            ChangeEntry(
+                name=rel,
+                action="updated",
+                note="Pin FaserF/repo-template to major v1 in Renovate",
+            )
         )

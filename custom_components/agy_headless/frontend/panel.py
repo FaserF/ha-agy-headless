@@ -31,7 +31,9 @@ def _panel_cache_key() -> str | None:
     return hashlib.sha256(entry.read_bytes()).hexdigest()[:16]
 
 
-async def async_setup_panel(hass: HomeAssistant, *, show_in_sidebar: bool = True) -> CALLBACK_TYPE:
+async def async_setup_panel(
+    hass: HomeAssistant, *, show_in_sidebar: bool = True
+) -> CALLBACK_TYPE:
     """Register static path and embedded Lit 3 custom panel (HA 2026.12+ native)."""
     if not hass.data.get(f"{DOMAIN}_static_registered") and hasattr(hass, "http"):
         await hass.http.async_register_static_paths(
@@ -64,9 +66,11 @@ async def async_setup_panel(hass: HomeAssistant, *, show_in_sidebar: bool = True
     }
     try:
         sig = inspect.signature(panel_custom.async_register_panel)
-        if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+        if not any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        ):
             kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         pass
 
     if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):

@@ -6,7 +6,12 @@ import json
 import logging
 from typing import Any
 
-from homeassistant.components.ai_task import AITaskEntity, AITaskEntityFeature, GenDataTask, GenDataTaskResult
+from homeassistant.components.ai_task import (
+    AITaskEntity,
+    AITaskEntityFeature,
+    GenDataTask,
+    GenDataTaskResult,
+)
 from homeassistant.components.conversation import ChatLog
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -34,7 +39,9 @@ class AgyAITaskEntity(CoordinatorEntity[AgyHealthCoordinator], AITaskEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Task Engine"
-    _attr_supported_features = AITaskEntityFeature.GENERATE_DATA | AITaskEntityFeature.SUPPORT_ATTACHMENTS
+    _attr_supported_features = (
+        AITaskEntityFeature.GENERATE_DATA | AITaskEntityFeature.SUPPORT_ATTACHMENTS
+    )
 
     def __init__(self, entry: ConfigEntry, runtime: Any) -> None:
         super().__init__(runtime.health_coordinator)
@@ -43,7 +50,9 @@ class AgyAITaskEntity(CoordinatorEntity[AgyHealthCoordinator], AITaskEntity):
         self._attr_unique_id = f"{entry.entry_id}_ai_task"
         self._attr_device_info = runtime.device_info
 
-    async def _async_generate_data(self, task: GenDataTask, chat_log: ChatLog) -> GenDataTaskResult:
+    async def _async_generate_data(
+        self, task: GenDataTask, chat_log: ChatLog
+    ) -> GenDataTaskResult:
         """Execute a structured or unstructured AI task via Antigravity."""
         prompt = task.instructions or ""
         if task.structure:

@@ -11,7 +11,11 @@ sys.path.insert(0, str(ROOT))
 
 
 def test_manifest_and_hacs_valid() -> None:
-    manifest = json.loads((ROOT / "custom_components" / "agy_headless" / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        (ROOT / "custom_components" / "agy_headless" / "manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
     hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "agy_headless"
     assert manifest["config_flow"] is True
@@ -27,8 +31,18 @@ def test_translations_parity() -> None:
     en = json.loads((base / "translations" / "en.json").read_text(encoding="utf-8"))
     de = json.loads((base / "translations" / "de.json").read_text(encoding="utf-8"))
 
-    assert set(strings["config"]["step"]["user"]["data"]) == set(en["config"]["step"]["user"]["data"])
-    assert set(strings["config"]["step"]["user"]["data"]) == set(de["config"]["step"]["user"]["data"])
-    assert set(strings["options"]["step"]["init"]["menu_options"]) == set(de["options"]["step"]["init"]["menu_options"])
-    assert set(strings["options"]["step"]["settings"]["data"]) == set(de["options"]["step"]["settings"]["data"])
-    assert set(strings["options"]["step"]["accounts"]["data"]) == set(de["options"]["step"]["accounts"]["data"])
+    assert set(strings["config"]["step"]["user"]["data"]) == set(
+        en["config"]["step"]["user"]["data"]
+    )
+    assert set(strings["config"]["step"]["user"]["data"]) == set(
+        de["config"]["step"]["user"]["data"]
+    )
+    assert set(strings["options"]["step"]["init"]["menu_options"]) == set(
+        de["options"]["step"]["init"]["menu_options"]
+    )
+    assert set(strings["options"]["step"]["settings"]["data"]) == set(
+        de["options"]["step"]["settings"]["data"]
+    )
+    assert set(strings["options"]["step"]["accounts"]["data"]) == set(
+        de["options"]["step"]["accounts"]["data"]
+    )

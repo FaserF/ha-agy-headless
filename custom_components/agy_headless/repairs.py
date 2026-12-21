@@ -38,7 +38,9 @@ class AgyReauthRepairFlow(RepairsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=cast(Any, vol.Schema({vol.Optional("oauth_json", default=""): str})),
+            data_schema=cast(
+                Any, vol.Schema({vol.Optional("oauth_json", default=""): str})
+            ),
             description_placeholders={
                 "terminal_hint": "Open the Antigravity Web Terminal (Ingress or :7681) and run `agy`, or paste OAuth JSON below."
             },

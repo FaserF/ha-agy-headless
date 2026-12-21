@@ -35,13 +35,17 @@ _ADDON_MANAGED_NOTE = (
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up update entity for each Antigravity Headless instance."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([AgyCliUpdateEntity(runtime, entry.entry_id)])
 
 
-class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
+class AgyCliUpdateEntity(
+    FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoordinator], UpdateEntity
+):
     """Tracks Antigravity CLI version, checks official manifest, and triggers updates."""
 
     _attr_has_entity_name = True
@@ -49,7 +53,9 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
     _attr_title = "Antigravity CLI"
     _attr_icon = "mdi:update"
     _attr_supported_features = (
-        UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES | UpdateEntityFeature.PROGRESS
+        UpdateEntityFeature.INSTALL
+        | UpdateEntityFeature.RELEASE_NOTES
+        | UpdateEntityFeature.PROGRESS
     )
 
     def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
@@ -71,13 +77,19 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
                 self._latest_version = cache.latest_version
             if cache.release_notes:
                 self._release_notes = cache.release_notes
-        if getattr(self, "hass", None) is not None and hasattr(self.hass, "async_create_background_task"):
+        if getattr(self, "hass", None) is not None and hasattr(
+            self.hass, "async_create_background_task"
+        ):
             self.hass.async_create_background_task(
                 self._async_refresh_release_metadata_and_write(),
                 name=f"{DOMAIN}_refresh_release_metadata",
             )
-        elif getattr(self, "hass", None) is not None and hasattr(self.hass, "async_create_task"):
-            self.hass.async_create_task(self._async_refresh_release_metadata_and_write())
+        elif getattr(self, "hass", None) is not None and hasattr(
+            self.hass, "async_create_task"
+        ):
+            self.hass.async_create_task(
+                self._async_refresh_release_metadata_and_write()
+            )
 
     async def _async_refresh_release_metadata_and_write(self) -> None:
         """Refresh release metadata in the background and push updated entity state."""
@@ -104,7 +116,11 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
     def latest_version(self) -> str | None:
         """Return latest Antigravity CLI version from shared cached manifest/GitHub."""
         cache = self._runtime.github_cache
-        return (cache.latest_version if cache else None) or self._latest_version or self.installed_version
+        return (
+            (cache.latest_version if cache else None)
+            or self._latest_version
+            or self.installed_version
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -123,7 +139,9 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
     def release_summary(self) -> str | None:
         """Return a short release summary for the update card (preferring shared cache)."""
         cache = self._runtime.github_cache
-        notes = (cache.release_notes if cache and cache.release_notes else None) or self._release_notes
+        notes = (
+            cache.release_notes if cache and cache.release_notes else None
+        ) or self._release_notes
         if summary := extract_release_summary(notes):
             return summary
         latest = self.latest_version
@@ -136,27 +154,42 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         lock = self._runtime.github_lock
         async with lock if lock is not None else nullcontext():
             cache = self._runtime.github_cache
-            if cache is not None and not cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS):
+            if cache is not None and not cache.should_fetch(
+                GITHUB_RELEASE_CACHE_SECONDS
+            ):
                 if cache.latest_version:
                     self._latest_version = cache.latest_version
                 if cache.release_notes:
                     self._release_notes = cache.release_notes
                 return
 
-            arch = str((self.coordinator.data or {}).get("arch") or "amd64").strip().lower()
+            arch = (
+                str((self.coordinator.data or {}).get("arch") or "amd64")
+                .strip()
+                .lower()
+            )
             if arch not in ("amd64", "arm64"):
                 arch = "amd64"
             manifest_url = AGY_CLI_MANIFEST_URL_TEMPLATE.format(arch=arch)
-            manifest = await self._runtime.client.async_get_latest_cli_version(manifest_url)
+            manifest = await self._runtime.client.async_get_latest_cli_version(
+                manifest_url
+            )
             if not manifest and manifest_url != AGY_CLI_MANIFEST_URL:
-                manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
+                manifest = await self._runtime.client.async_get_latest_cli_version(
+                    AGY_CLI_MANIFEST_URL
+                )
             ver = manifest.get("version")
             latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
             if latest_ver:
                 self._latest_version = latest_ver
 
             etag = cache.etag if (cache and cache.release_notes) else None
-            notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
+            (
+                notes,
+                gh_tag,
+                new_etag,
+                reset_ts,
+            ) = await self._runtime.client.async_get_github_release_notes(
                 AGY_CLI_GITHUB_RELEASES_API, etag=etag
             )
             if not self._latest_version and gh_tag:
@@ -189,7 +222,11 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
     async def async_release_notes(self) -> str | None:
         """Return Markdown release notes from 24h-cached GitHub Releases API + App notice."""
         await self._async_refresh_release_metadata()
-        prefix = _ADDON_MANAGED_NOTE if self._runtime.instance_type == INSTANCE_TYPE_ADDON else ""
+        prefix = (
+            _ADDON_MANAGED_NOTE
+            if self._runtime.instance_type == INSTANCE_TYPE_ADDON
+            else ""
+        )
         cache = self._runtime.github_cache
         if cache and cache.release_notes:
             return f"{prefix}{cache.release_notes}"
@@ -199,7 +236,9 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
         lat = self.latest_version or "unknown"
         return f"{prefix}### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."
 
-    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
+    async def async_install(
+        self, version: str | None, backup: bool, **kwargs: Any
+    ) -> None:
         """Install/update Antigravity CLI on the target node with live HA progress & verification."""
         old_ver = self.installed_version
         target_ver = version or self.latest_version
@@ -208,7 +247,9 @@ class AgyCliUpdateEntity(FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoo
             self.async_write_ha_state()
         try:
             resp = await self._runtime.client.async_update_cli()
-            reported_ver = str((resp or {}).get("cli_version") or (resp or {}).get("version") or "").strip()
+            reported_ver = str(
+                (resp or {}).get("cli_version") or (resp or {}).get("version") or ""
+            ).strip()
             await self._runtime.health_coordinator.async_refresh()
             new_ver = self.installed_version
             if target_ver and new_ver == old_ver and new_ver != target_ver:

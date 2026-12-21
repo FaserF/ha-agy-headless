@@ -17,10 +17,17 @@ if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up auto-switch & auto-resume entities from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([AgyAutoSwitchEntity(hass, entry, runtime), AgyAutoResumeEntity(hass, entry, runtime)])
+    async_add_entities(
+        [
+            AgyAutoSwitchEntity(hass, entry, runtime),
+            AgyAutoResumeEntity(hass, entry, runtime),
+        ]
+    )
 
 
 class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
@@ -30,7 +37,9 @@ class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
     _attr_name = "Auto Switch"
     _attr_icon = "mdi:account-sync"
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData
+    ) -> None:
         super().__init__(runtime.quota_coordinator)
         self._hass = hass
         self._entry = entry
@@ -67,7 +76,9 @@ class AgyAutoResumeEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
     _attr_name = "Auto Resume"
     _attr_icon = "mdi:play-circle-outline"
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData
+    ) -> None:
         super().__init__(runtime.quota_coordinator)
         self._hass = hass
         self._entry = entry

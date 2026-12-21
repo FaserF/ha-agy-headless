@@ -121,7 +121,9 @@ class _DummyClient:
         self.switch_calls: list[str | None] = []
         self._switch_result = switch_result
 
-    async def async_switch_account(self, account: str | None = None, auto_resume: bool | None = None) -> dict[str, Any]:
+    async def async_switch_account(
+        self, account: str | None = None, auto_resume: bool | None = None
+    ) -> dict[str, Any]:
         self.switch_calls.append(account)
         if self._switch_result is not None:
             return dict(self._switch_result)
@@ -138,11 +140,18 @@ def test_mark_account_status_and_known_quota_preference() -> None:
                 "eligible": True,
                 "quota_exhausted": False,
             },
-            "known@example.com": {"gemini_rem": 50.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "known@example.com": {
+                "gemini_rem": 50.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
         }
     )
     assert pool.best_switch_candidate() == "known@example.com"
-    pool.mark_account_status("known@example.com", quota_exhausted=True, tos_status="rate_limited", now=1000.0)
+    pool.mark_account_status(
+        "known@example.com", quota_exhausted=True, tos_status="rate_limited", now=1000.0
+    )
     assert pool.export()["known@example.com"]["quota_exhausted"] is True
     assert pool.best_switch_candidate() == "unknown@example.com"
 
@@ -153,9 +162,24 @@ def test_auto_switch_marks_old_exhausted_and_respects_cooldown() -> None:
     hass = types.SimpleNamespace(bus=bus, data={})
     pool = cache_mod.AccountPoolCache(
         {
-            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
-            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
-            "c@example.com": {"gemini_rem": 60.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "a@example.com": {
+                "gemini_rem": 100.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "b@example.com": {
+                "gemini_rem": 80.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "c@example.com": {
+                "gemini_rem": 60.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
         }
     )
     client = _DummyClient()
@@ -192,8 +216,18 @@ def test_notify_local_exhaustion_deduplicates_sticky_health_poll() -> None:
     hass = types.SimpleNamespace(bus=bus, data={})
     pool = cache_mod.AccountPoolCache(
         {
-            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
-            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "a@example.com": {
+                "gemini_rem": 100.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "b@example.com": {
+                "gemini_rem": 80.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
         }
     )
     client = _DummyClient()
@@ -213,7 +247,11 @@ def test_notify_local_exhaustion_deduplicates_sticky_health_poll() -> None:
         "tos_healthy": True,
     }
 
-    health = {"quota_exhausted": True, "tos_status": "rate_limited", "quota_exhausted_source": "local_logs"}
+    health = {
+        "quota_exhausted": True,
+        "tos_status": "rate_limited",
+        "quota_exhausted_source": "local_logs",
+    }
     asyncio.run(coord.async_notify_local_exhaustion(health))
     assert client.switch_calls == ["b@example.com"]
 
@@ -228,8 +266,18 @@ def test_auto_switch_suppresses_event_when_backend_does_not_change_account() -> 
     hass = types.SimpleNamespace(bus=bus, data={})
     pool = cache_mod.AccountPoolCache(
         {
-            "a@example.com": {"gemini_rem": 100.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
-            "b@example.com": {"gemini_rem": 80.0, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "a@example.com": {
+                "gemini_rem": 100.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "b@example.com": {
+                "gemini_rem": 80.0,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
         }
     )
     client = _DummyClient(switch_result={"active_account": "a@example.com"})

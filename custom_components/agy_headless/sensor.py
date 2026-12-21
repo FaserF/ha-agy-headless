@@ -56,7 +56,11 @@ def _active_quota_field(data: dict[str, Any], key: str) -> Any:
         return val
     active = data.get("active_account")
     quotas = data.get("account_quotas")
-    if isinstance(active, str) and isinstance(quotas, dict) and isinstance(quotas.get(active), dict):
+    if (
+        isinstance(active, str)
+        and isinstance(quotas, dict)
+        and isinstance(quotas.get(active), dict)
+    ):
         return quotas[active].get(key)
     return None
 
@@ -78,7 +82,9 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         source="quota",
-        value_fn=lambda d: val if (val := _active_quota_field(d, "gemini_rem")) is not None else 0.0,
+        value_fn=lambda d: (
+            val if (val := _active_quota_field(d, "gemini_rem")) is not None else 0.0
+        ),
     ),
     AgySensorDescription(
         key="claude_quota",
@@ -88,7 +94,9 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:gauge",
         source="quota",
-        value_fn=lambda d: val if (val := _active_quota_field(d, "claude_rem")) is not None else 0.0,
+        value_fn=lambda d: (
+            val if (val := _active_quota_field(d, "claude_rem")) is not None else 0.0
+        ),
     ),
     AgySensorDescription(
         key="gemini_reset",
@@ -98,7 +106,9 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         icon="mdi:clock-outline",
         source="quota",
         value_fn=lambda d: (
-            _to_dt(_active_quota_field(d, "gemini_reset")) or _to_dt(d.get("last_probe")) or datetime.now(UTC)
+            _to_dt(_active_quota_field(d, "gemini_reset"))
+            or _to_dt(d.get("last_probe"))
+            or datetime.now(UTC)
         ),
     ),
     AgySensorDescription(
@@ -140,7 +150,11 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:account-clock",
         source="quota",
-        value_fn=lambda d: _to_dt(d.get("next_account_ready")) or _to_dt(d.get("last_probe")) or datetime.now(UTC),
+        value_fn=lambda d: (
+            _to_dt(d.get("next_account_ready"))
+            or _to_dt(d.get("last_probe"))
+            or datetime.now(UTC)
+        ),
     ),
     AgySensorDescription(
         key="backoff_state",
@@ -183,7 +197,9 @@ SENSORS: tuple[AgySensorDescription, ...] = (
         name="Last Failure Diagnosis",
         icon="mdi:stethoscope",
         source="health",
-        value_fn=lambda d: str((d.get("last_diagnosis") or {}).get("category") or "none"),
+        value_fn=lambda d: str(
+            (d.get("last_diagnosis") or {}).get("category") or "none"
+        ),
     ),
 )
 
@@ -196,7 +212,11 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:memory",
         source="quota",
-        value_fn=lambda d: d.get("context_usage_pct") if d.get("context_usage_pct") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("context_usage_pct")
+            if d.get("context_usage_pct") is not None
+            else 0.0
+        ),
     ),
     AgySensorDescription(
         key="prompt_cache_hit",
@@ -206,7 +226,11 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:cached",
         source="quota",
-        value_fn=lambda d: d.get("prompt_cache_hit_pct") if d.get("prompt_cache_hit_pct") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("prompt_cache_hit_pct")
+            if d.get("prompt_cache_hit_pct") is not None
+            else 0.0
+        ),
     ),
     AgySensorDescription(
         key="efficiency_score",
@@ -215,7 +239,9 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:speedometer",
         source="quota",
-        value_fn=lambda d: d.get("efficiency_score") if d.get("efficiency_score") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("efficiency_score") if d.get("efficiency_score") is not None else 0.0
+        ),
     ),
     AgySensorDescription(
         key="burn_rate_eta",
@@ -233,7 +259,9 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.TOTAL,
         icon="mdi:currency-usd",
         source="quota",
-        value_fn=lambda d: d.get("cost_today_usd") if d.get("cost_today_usd") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("cost_today_usd") if d.get("cost_today_usd") is not None else 0.0
+        ),
     ),
     AgySensorDescription(
         key="tokens_per_second",
@@ -243,7 +271,11 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:flash",
         source="quota",
-        value_fn=lambda d: d.get("tokens_per_second") if d.get("tokens_per_second") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("tokens_per_second")
+            if d.get("tokens_per_second") is not None
+            else 0.0
+        ),
     ),
     AgySensorDescription(
         key="ttft_ms",
@@ -263,7 +295,11 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:cached",
         source="quota",
-        value_fn=lambda d: d.get("cache_hit_rate_pct") if d.get("cache_hit_rate_pct") is not None else 0.0,
+        value_fn=lambda d: (
+            d.get("cache_hit_rate_pct")
+            if d.get("cache_hit_rate_pct") is not None
+            else 0.0
+        ),
     ),
     AgySensorDescription(
         key="today_tokens",
@@ -278,15 +314,21 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     descriptions = list(SENSORS)
-    if runtime.instance_type == "addon" or (runtime.quota_coordinator.data or {}).get("context_plugin_available"):
+    if runtime.instance_type == "addon" or (runtime.quota_coordinator.data or {}).get(
+        "context_plugin_available"
+    ):
         descriptions.extend(CONTEXT_SENSORS)
     entities = [
         AgyHeadlessSensor(
-            runtime.quota_coordinator if desc.source == "quota" else runtime.health_coordinator,
+            runtime.quota_coordinator
+            if desc.source == "quota"
+            else runtime.health_coordinator,
             entry.entry_id,
             runtime.device_info,
             desc,
@@ -296,7 +338,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     async_add_entities(entities)
 
 
-class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordinator], SensorEntity):
+class AgyHeadlessSensor(
+    CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordinator], SensorEntity
+):
     """Representation of an Antigravity Headless sensor."""
 
     entity_description: AgySensorDescription
@@ -333,10 +377,16 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 "subscription": _active_quota_field(data, "subscription"),
                 "plan_tier": _active_quota_field(data, "plan_tier"),
                 "weekly_budget_usd": (
-                    val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
+                    val
+                    if (val := _active_quota_field(data, "weekly_budget_usd"))
+                    is not None
+                    else 0.0
                 ),
                 "five_hour_budget_usd": (
-                    val if (val := _active_quota_field(data, "five_hour_budget_usd")) is not None else 0.0
+                    val
+                    if (val := _active_quota_field(data, "five_hour_budget_usd"))
+                    is not None
+                    else 0.0
                 ),
                 "accounts": data.get("accounts") or [],
                 "accounts_count": int(data.get("accounts_count") or 0),
@@ -346,7 +396,11 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 k: v
                 for k, v in raw.items()
                 if v is not None
-                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+                and not (
+                    isinstance(v, str)
+                    and v.strip().lower()
+                    in ("unknown", "unavailable", "none", "null", "n/a")
+                )
             }
         if self.entity_description.key == "agents_running":
             return {
@@ -365,7 +419,11 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
             }
         if self.entity_description.key == "next_account_ready":
             return {
-                "next_available_account": (data.get("next_available_account") or data.get("active_account") or "None")
+                "next_available_account": (
+                    data.get("next_available_account")
+                    or data.get("active_account")
+                    or "None"
+                )
             }
         if self.entity_description.key == "last_diagnosis":
             diag = data.get("last_diagnosis") or {}
@@ -378,7 +436,11 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 k: v
                 for k, v in raw.items()
                 if v is not None
-                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+                and not (
+                    isinstance(v, str)
+                    and v.strip().lower()
+                    in ("unknown", "unavailable", "none", "null", "n/a")
+                )
             }
         if self.entity_description.key == "context_usage":
             return {
@@ -410,29 +472,47 @@ class AgyHeadlessSensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordin
                 k: v
                 for k, v in raw.items()
                 if v is not None
-                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+                and not (
+                    isinstance(v, str)
+                    and v.strip().lower()
+                    in ("unknown", "unavailable", "none", "null", "n/a")
+                )
             }
         if self.entity_description.key == "burn_rate_eta":
             raw = {
                 "plan_tier": _active_quota_field(data, "plan_tier"),
                 "weekly_budget_usd": (
-                    val if (val := _active_quota_field(data, "weekly_budget_usd")) is not None else 0.0
+                    val
+                    if (val := _active_quota_field(data, "weekly_budget_usd"))
+                    is not None
+                    else 0.0
                 ),
                 "five_hour_budget_usd": (
-                    val if (val := _active_quota_field(data, "five_hour_budget_usd")) is not None else 0.0
+                    val
+                    if (val := _active_quota_field(data, "five_hour_budget_usd"))
+                    is not None
+                    else 0.0
                 ),
             }
             return {
                 k: v
                 for k, v in raw.items()
                 if v is not None
-                and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+                and not (
+                    isinstance(v, str)
+                    and v.strip().lower()
+                    in ("unknown", "unavailable", "none", "null", "n/a")
+                )
             }
         if self.entity_description.key == "cost_today_usd":
             return {
-                "cost_30d_usd": data.get("cost_30d_usd") if data.get("cost_30d_usd") is not None else 0.0,
+                "cost_30d_usd": data.get("cost_30d_usd")
+                if data.get("cost_30d_usd") is not None
+                else 0.0,
                 "cost_session_quota_pct": (
-                    data.get("cost_session_quota_pct") if data.get("cost_session_quota_pct") is not None else 0.0
+                    data.get("cost_session_quota_pct")
+                    if data.get("cost_session_quota_pct") is not None
+                    else 0.0
                 ),
                 "accounts_usage": data.get("accounts_usage") or {},
                 "usage_7d": data.get("usage_7d") or {},

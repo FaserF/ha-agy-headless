@@ -57,7 +57,9 @@ def _merge_account_sources(*sources: dict[str, Any] | None) -> dict[str, Any]:
     return merged
 
 
-@websocket_api.websocket_command(cast(Any, {vol.Required("type"): "agy_headless/snapshot"}))
+@websocket_api.websocket_command(
+    cast(Any, {vol.Required("type"): "agy_headless/snapshot"})
+)
 @callback
 def ws_snapshot(
     hass: HomeAssistant,
@@ -71,7 +73,9 @@ def ws_snapshot(
     raw_pool = pool_obj.export() if pool_obj and hasattr(pool_obj, "export") else {}
     pool_map: dict[str, dict[str, Any]] = raw_pool if isinstance(raw_pool, dict) else {}
 
-    def _build_account_items(quota_data: dict[str, Any], active_em: str | None) -> list[dict[str, Any]]:
+    def _build_account_items(
+        quota_data: dict[str, Any], active_em: str | None
+    ) -> list[dict[str, Any]]:
         raw_lq = quota_data.get("account_quotas")
         local_q: dict[str, Any] = raw_lq if isinstance(raw_lq, dict) else {}
         raw_sq = quota_data.get("accounts_summary")
@@ -88,26 +92,42 @@ def ws_snapshot(
         items: list[dict[str, Any]] = []
         now_ts = time.time()
         for em in ordered_emails:
-            info = _merge_account_sources(pool_map.get(em), summary_q.get(em), local_q.get(em))
+            info = _merge_account_sources(
+                pool_map.get(em), summary_q.get(em), local_q.get(em)
+            )
             tos_ok = bool(info.get("tos_healthy", True))
             g_rem = info.get("gemini_rem")
             gw_rem = info.get("gemini_weekly_rem")
             if isinstance(g_rem, (int, float)):
-                pct: float | None = round(float(g_rem) * 100.0, 1) if float(g_rem) <= 1.0 else round(float(g_rem), 1)
+                pct: float | None = (
+                    round(float(g_rem) * 100.0, 1)
+                    if float(g_rem) <= 1.0
+                    else round(float(g_rem), 1)
+                )
             else:
                 pct = None
             if isinstance(gw_rem, (int, float)):
-                gw_pct = round(float(gw_rem) * 100.0, 1) if float(gw_rem) <= 1.0 else round(float(gw_rem), 1)
+                gw_pct = (
+                    round(float(gw_rem) * 100.0, 1)
+                    if float(gw_rem) <= 1.0
+                    else round(float(gw_rem), 1)
+                )
                 pct = gw_pct if pct is None else min(pct, gw_pct)
             else:
                 gw_pct = None
             c_rem = info.get("claude_rem")
             c_pct = (
-                (round(float(c_rem) * 100.0, 1) if float(c_rem) <= 1.0 else round(float(c_rem), 1))
+                (
+                    round(float(c_rem) * 100.0, 1)
+                    if float(c_rem) <= 1.0
+                    else round(float(c_rem), 1)
+                )
                 if isinstance(c_rem, (int, float))
                 else None
             )
-            exhausted = bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 0.01)
+            exhausted = bool(info.get("quota_exhausted", False)) or (
+                pct is not None and pct <= 0.01
+            )
             if not tos_ok:
                 pct = 0.0
                 gw_pct = 0.0 if gw_pct is not None else None
@@ -132,21 +152,34 @@ def ws_snapshot(
                 "free": "Free",
             }
             plan_tier = str(info.get("plan_tier") or "unknown").lower()
-            tier_label = info.get("subscription") or tier_labels.get(plan_tier) or "Unknown"
-            wk_reset = None if not tos_ok else _future_iso(info.get("gemini_weekly_reset"), now_ts)
-            cooldown_until = None if not tos_ok else _future_iso(info.get("gemini_reset"), now_ts)
+            tier_label = (
+                info.get("subscription") or tier_labels.get(plan_tier) or "Unknown"
+            )
+            wk_reset = (
+                None
+                if not tos_ok
+                else _future_iso(info.get("gemini_weekly_reset"), now_ts)
+            )
+            cooldown_until = (
+                None if not tos_ok else _future_iso(info.get("gemini_reset"), now_ts)
+            )
             avail_at = (
                 _future_iso(
-                    info.get("available_at") or info.get("gemini_weekly_reset") or info.get("gemini_reset"),
+                    info.get("available_at")
+                    or info.get("gemini_weekly_reset")
+                    or info.get("gemini_reset"),
                     now_ts,
                 )
                 if (exhausted and tos_ok)
                 else None
             )
             rank_tier = (
-                4 if eff_status == "tos_violation"
-                else 3 if eff_status == "unknown"
-                else 2 if eff_status == "quota_exhausted"
+                4
+                if eff_status == "tos_violation"
+                else 3
+                if eff_status == "unknown"
+                else 2
+                if eff_status == "quota_exhausted"
                 else (0 if not wk_reset else 1)
             )
             items.append(
@@ -178,7 +211,11 @@ def ws_snapshot(
         items.sort(
             key=lambda x: (
                 int(x.get("rank_tier", 3)),
-                str(x.get("gemini_weekly_reset") or x.get("available_at") or "9999-12-31T23:59:59Z"),
+                str(
+                    x.get("gemini_weekly_reset")
+                    or x.get("available_at")
+                    or "9999-12-31T23:59:59Z"
+                ),
                 str(x.get("email") or "").lower(),
             )
         )
@@ -193,7 +230,9 @@ def ws_snapshot(
         inst_type = getattr(rt, "instance_type", "addon")
         addon_slug = getattr(getattr(rt, "client", None), "addon_slug", None)
         ingress_url = health.get("ingress_url") or (
-            f"/hassio/ingress/{addon_slug}" if inst_type == "addon" and addon_slug else None
+            f"/hassio/ingress/{addon_slug}"
+            if inst_type == "addon" and addon_slug
+            else None
         )
         account_items = _build_account_items(quota, active_em)
         active_account_quota = next((a for a in account_items if a.get("active")), None)
@@ -273,7 +312,14 @@ async def ws_scrum_state(
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
         connection.send_result(
-            msg["id"], {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"}
+            msg["id"],
+            {
+                "ok": False,
+                "offline": True,
+                "tasks": [],
+                "repos": [],
+                "error": "no_instance",
+            },
         )
         return
     try:
@@ -311,7 +357,9 @@ async def ws_scrum_action(
         connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
         return
     try:
-        res = await rt.client.async_scrum_request(msg["method"], msg["path"], payload=msg.get("payload"))
+        res = await rt.client.async_scrum_request(
+            msg["method"], msg["path"], payload=msg.get("payload")
+        )
         connection.send_result(msg["id"], res)
     except Exception as err:
         connection.send_error(msg["id"], "scrum_error", str(err))
@@ -322,7 +370,9 @@ async def ws_scrum_action(
         Any,
         {
             vol.Required("type"): "agy_headless/quotanap_action",
-            vol.Required("action"): vol.In(["status", "checkpoint", "poll", "resume", "handoff"]),
+            vol.Required("action"): vol.In(
+                ["status", "checkpoint", "poll", "resume", "handoff"]
+            ),
             vol.Optional("entry_id"): str,
             vol.Optional("payload"): dict,
         },
@@ -337,13 +387,19 @@ async def ws_quotanap_action(
     """Proxy QuotaNap status/checkpoint/poll/resume/handoff calls to the instance."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_result(msg["id"], {"ok": False, "offline": True, "error": "no_instance"})
+        connection.send_result(
+            msg["id"], {"ok": False, "offline": True, "error": "no_instance"}
+        )
         return
     action = msg["action"]
     method = "GET" if action in ("status", "handoff") else "POST"
     try:
-        res = await rt.client.async_scrum_request(method, f"api/quotanap/{action}", payload=msg.get("payload"))
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"data": res})})
+        res = await rt.client.async_scrum_request(
+            method, f"api/quotanap/{action}", payload=msg.get("payload")
+        )
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"data": res})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -366,7 +422,9 @@ async def ws_sessions(
     """Return sessions/threads, available models, and current settings from the instance."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_result(msg["id"], {"ok": False, "sessions": [], "models": [], "settings": {}})
+        connection.send_result(
+            msg["id"], {"ok": False, "sessions": [], "models": [], "settings": {}}
+        )
         return
     try:
         threads = await rt.client.async_scrum_request("GET", "api/threads")
@@ -425,8 +483,13 @@ async def ws_send_prompt(
     if msg.get("cwd"):
         payload["cwd"] = str(msg["cwd"])
     try:
-        res = await rt.client.async_scrum_request("POST", "api/sdk/run", payload=payload)
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"output": str(res)})})
+        res = await rt.client.async_scrum_request(
+            "POST", "api/sdk/run", payload=payload
+        )
+        connection.send_result(
+            msg["id"],
+            {"ok": True, **(res if isinstance(res, dict) else {"output": str(res)})},
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -457,11 +520,17 @@ async def ws_oauth_login(
     try:
         if action == "code":
             res = await rt.client.async_scrum_request(
-                "POST", "api/accounts/login/code", payload={"code": str(msg.get("code") or "")}
+                "POST",
+                "api/accounts/login/code",
+                payload={"code": str(msg.get("code") or "")},
             )
         else:
-            res = await rt.client.async_scrum_request("POST", "api/accounts/login", payload={"action": action})
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+            res = await rt.client.async_scrum_request(
+                "POST", "api/accounts/login", payload={"action": action}
+            )
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -484,7 +553,9 @@ async def ws_usage(
     """Fetch local-first Usage & Speed Monitor telemetry from the selected instance."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_result(msg["id"], {"ok": False, "summary": {"available": False}, "sessions": []})
+        connection.send_result(
+            msg["id"], {"ok": False, "summary": {"available": False}, "sessions": []}
+        )
         return
     try:
         summary = await rt.client.async_scrum_request("GET", "api/usage/summary")
@@ -499,7 +570,8 @@ async def ws_usage(
         {
             "ok": True,
             "summary": summary if isinstance(summary, dict) else {"available": False},
-            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else []) or [],
+            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else [])
+            or [],
         },
     )
 
@@ -533,7 +605,9 @@ async def ws_update_settings(
             res = await rt.client.async_scrum_request(
                 "POST", "api/settings", payload={"updates": msg.get("updates") or {}}
             )
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -561,9 +635,17 @@ async def ws_switch_account(
         return
     email = str(msg["account"]).strip()
     try:
-        res = await rt.client.async_scrum_request("POST", "api/accounts/switch", payload={"account": email})
+        res = await rt.client.async_scrum_request(
+            "POST", "api/accounts/switch", payload={"account": email}
+        )
         await rt.quota_coordinator.async_force_refresh()
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"active_account": email})})
+        connection.send_result(
+            msg["id"],
+            {
+                "ok": True,
+                **(res if isinstance(res, dict) else {"active_account": email}),
+            },
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -591,9 +673,13 @@ async def ws_logout_account(
         return
     email = str(msg["account"]).strip()
     try:
-        res = await rt.client.async_scrum_request("POST", "api/accounts/logout", payload={"account": email})
+        res = await rt.client.async_scrum_request(
+            "POST", "api/accounts/logout", payload={"account": email}
+        )
         await rt.quota_coordinator.async_force_refresh()
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 

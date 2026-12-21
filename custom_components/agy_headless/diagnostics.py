@@ -17,11 +17,15 @@ TO_REDACT = {CONF_API_TOKEN, "access_token", "refresh_token", "token"}
 ISSUE_KEYS_TO_REDACT = {"node"}
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> dict[str, Any]:
     """Return diagnostics for a config entry with secrets redacted."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     return {
-        "entry": async_redact_data({"data": dict(entry.data), "options": dict(entry.options)}, TO_REDACT),
+        "entry": async_redact_data(
+            {"data": dict(entry.data), "options": dict(entry.options)}, TO_REDACT
+        ),
         "health": runtime.health_coordinator.data,
         "quota": async_redact_data(runtime.quota_coordinator.data or {}, TO_REDACT),
     }

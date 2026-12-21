@@ -3,16 +3,24 @@
 from __future__ import annotations
 
 DOMAIN = "agy_headless"
-PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update", "conversation", "ai_task", "image"]
+PLATFORMS = [
+    "sensor",
+    "binary_sensor",
+    "button",
+    "switch",
+    "select",
+    "update",
+    "conversation",
+    "ai_task",
+    "image",
+]
 
-AGY_CLI_MANIFEST_URL = (
-    "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
-)
-AGY_CLI_MANIFEST_URL_TEMPLATE = (
-    "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_{arch}.json"
-)
+AGY_CLI_MANIFEST_URL = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
+AGY_CLI_MANIFEST_URL_TEMPLATE = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_{arch}.json"
 AGY_CLI_RELEASE_URL = "https://antigravity.google/docs/changelog/?tab=cli"
-AGY_CLI_GITHUB_RELEASES_API = "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest"
+AGY_CLI_GITHUB_RELEASES_API = (
+    "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest"
+)
 
 INSTANCE_TYPE_ADDON = "addon"
 INSTANCE_TYPE_REMOTE = "remote"
@@ -60,15 +68,23 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 
 # Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
-DEFAULT_HEALTH_SCAN_INTERVAL = 60  # 60s local health & log-watcher poll (0 external API calls)
+DEFAULT_HEALTH_SCAN_INTERVAL = (
+    60  # 60s local health & log-watcher poll (0 external API calls)
+)
 MIN_HEALTH_SCAN_INTERVAL = 30  # 30s floor
-DEFAULT_QUOTA_SCAN_INTERVAL = 60  # 60s local /status poll (container caches external probe)
+DEFAULT_QUOTA_SCAN_INTERVAL = (
+    60  # 60s local /status poll (container caches external probe)
+)
 MIN_QUOTA_SCAN_INTERVAL = 30  # 30s floor
 DEFAULT_REFRESH_COOLDOWN = 30  # 30s manual refresh cooldown
 MIN_REFRESH_COOLDOWN = 15  # 15s floor
 DEFAULT_NEGATIVE_CACHE_SECONDS = 1800  # 30 min backoff on 429/errors
-DEFAULT_AUTO_SWITCH_COOLDOWN = 900  # 15 min per-node cooldown between automatic switches
-DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS = 1800  # 30 min before reconsidering a recently failed account
+DEFAULT_AUTO_SWITCH_COOLDOWN = (
+    900  # 15 min per-node cooldown between automatic switches
+)
+DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS = (
+    1800  # 30 min before reconsidering a recently failed account
+)
 DEFAULT_JITTER_SECONDS = 30
 MAX_JITTER_SECONDS = 300
 DEFAULT_FREE_TIER_SCAN_INTERVAL = 604800  # 7 days

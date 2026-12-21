@@ -41,7 +41,9 @@ class QuotaCache:
         """Return a JSON-serializable snapshot of cached entries."""
         return dict(self._data)
 
-    def get_valid(self, key: str, ttl_seconds: int, now: float | None = None) -> dict[str, Any] | None:
+    def get_valid(
+        self, key: str, ttl_seconds: int, now: float | None = None
+    ) -> dict[str, Any] | None:
         """Return cached payload if within positive TTL or active negative backoff."""
         entry = self._data.get(key)
         if not isinstance(entry, dict):
@@ -57,7 +59,9 @@ class QuotaCache:
             return entry.get("payload")
         return None
 
-    def set_success(self, key: str, payload: dict[str, Any], now: float | None = None) -> None:
+    def set_success(
+        self, key: str, payload: dict[str, Any], now: float | None = None
+    ) -> None:
         """Store a successful probe result."""
         cur = time.time() if now is None else now
         self._data[key] = {"ts": cur, "negative": False, "payload": dict(payload)}
@@ -89,19 +93,24 @@ class AccountPoolCache:
         """Return JSON-serializable account pool snapshot."""
         return dict(self._accounts)
 
-    def prune_stale(self, max_age_seconds: float = 30 * 86400.0, now: float | None = None) -> int:
+    def prune_stale(
+        self, max_age_seconds: float = 30 * 86400.0, now: float | None = None
+    ) -> int:
         """Remove stale account records not checked within max_age_seconds."""
         cur = time.time() if now is None else now
         stale = [
             em
             for em, inf in self._accounts.items()
-            if float(inf.get("last_checked") or 0) > 0 and (cur - float(inf.get("last_checked") or 0)) > max_age_seconds
+            if float(inf.get("last_checked") or 0) > 0
+            and (cur - float(inf.get("last_checked") or 0)) > max_age_seconds
         ]
         for em in stale:
             self._accounts.pop(em, None)
         return len(stale)
 
-    def merge_accounts(self, account_quotas: dict[str, dict[str, Any]], now: float | None = None) -> None:
+    def merge_accounts(
+        self, account_quotas: dict[str, dict[str, Any]], now: float | None = None
+    ) -> None:
         """Merge account-level quota/ToS records from any node update without clobbering fresher or known data."""
         cur = time.time() if now is None else now
         for email, info in account_quotas.items():
@@ -112,10 +121,15 @@ class AccountPoolCache:
             info_ts = float(info.get("last_checked") or 0)
             is_stale = prev_ts > 0 and info_ts > 0 and info_ts < prev_ts
             has_incoming_quota = (
-                info.get("gemini_rem") is not None or info.get("gemini_weekly_rem") is not None
+                info.get("gemini_rem") is not None
+                or info.get("gemini_weekly_rem") is not None
             )
-            incoming_status_signal = info.get("tos_healthy") is False or bool(info.get("quota_exhausted"))
-            preserve_prev_quota = is_stale or (not has_incoming_quota and not incoming_status_signal)
+            incoming_status_signal = info.get("tos_healthy") is False or bool(
+                info.get("quota_exhausted")
+            )
+            preserve_prev_quota = is_stale or (
+                not has_incoming_quota and not incoming_status_signal
+            )
 
             merged = dict(prev)
             for k, v in info.items():
@@ -134,7 +148,10 @@ class AccountPoolCache:
             if (
                 merged.get("quota_exhausted")
                 or merged.get("tos_healthy") is False
-                or (merged.get("gemini_rem") is None and merged.get("gemini_weekly_rem") is None)
+                or (
+                    merged.get("gemini_rem") is None
+                    and merged.get("gemini_weekly_rem") is None
+                )
             ):
                 merged["eligible"] = False
 
@@ -163,7 +180,10 @@ class AccountPoolCache:
         if not key:
             return
         cur = time.time() if now is None else now
-        is_tos_ban = tos_healthy is False and str(tos_status or "violation").lower() not in _NON_TOS_STATUSES
+        is_tos_ban = (
+            tos_healthy is False
+            and str(tos_status or "violation").lower() not in _NON_TOS_STATUSES
+        )
         targets = [key]
         if propagate_family and (quota_exhausted or is_tos_ban):
             targets.extend(sorted(self.family_siblings(key)))
@@ -210,12 +230,19 @@ class AccountPoolCache:
                 if not isinstance(inf, dict):
                     continue
                 st = str(inf.get("tos_status") or "ok").strip().lower()
-                if inf.get("tos_healthy") is False and st not in _NON_TOS_STATUSES and banned_source is None:
+                if (
+                    inf.get("tos_healthy") is False
+                    and st not in _NON_TOS_STATUSES
+                    and banned_source is None
+                ):
                     banned_source = (em, st)
                 if inf.get("quota_exhausted"):
                     any_exhausted = True
                 ts = float(inf.get("last_checked") or 0)
-                has_q = inf.get("gemini_rem") is not None or inf.get("claude_rem") is not None
+                has_q = (
+                    inf.get("gemini_rem") is not None
+                    or inf.get("claude_rem") is not None
+                )
                 if has_q and ts >= freshest_ts:
                     freshest_ts = ts
                     freshest_info = inf
@@ -228,12 +255,17 @@ class AccountPoolCache:
                 if freshest_info is not None:
                     cur_ts = float(inf.get("last_checked") or 0)
                     for qk in quota_fields:
-                        if (inf.get(qk) is None or cur_ts < freshest_ts) and freshest_info.get(qk) is not None:
+                        if (
+                            inf.get(qk) is None or cur_ts < freshest_ts
+                        ) and freshest_info.get(qk) is not None:
                             inf[qk] = freshest_info[qk]
                 if any_exhausted:
                     inf["quota_exhausted"] = True
                     inf["eligible"] = False
-                    if inf.get("gemini_rem") is None or float(inf.get("gemini_rem") or 0) > 0.05:
+                    if (
+                        inf.get("gemini_rem") is None
+                        or float(inf.get("gemini_rem") or 0) > 0.05
+                    ):
                         inf["gemini_rem"] = 0.0
                     if str(inf.get("tos_status") or "ok").lower() == "ok":
                         inf["tos_status"] = "family_quota_exhausted"
@@ -243,7 +275,10 @@ class AccountPoolCache:
                     inf["eligible"] = False
                     if em != src_em:
                         inf["tos_source_account"] = src_em
-                        if str(inf.get("tos_status") or "ok").lower() in ("ok", "family_quota_exhausted"):
+                        if str(inf.get("tos_status") or "ok").lower() in (
+                            "ok",
+                            "family_quota_exhausted",
+                        ):
                             inf["tos_status"] = "family_tos_ban"
                     else:
                         inf["tos_status"] = src_st
@@ -258,7 +293,9 @@ class AccountPoolCache:
             if isinstance(fg, str) and fg.strip() and not fg.startswith("family_"):
                 explicit_groups.setdefault(fg.strip(), []).append(email)
                 continue
-            rst = _parse_iso_ts(info.get("gemini_weekly_reset")) or _parse_iso_ts(info.get("claude_weekly_reset"))
+            rst = _parse_iso_ts(info.get("gemini_weekly_reset")) or _parse_iso_ts(
+                info.get("claude_weekly_reset")
+            )
             if rst is None:
                 continue
             matched = False
@@ -269,7 +306,9 @@ class AccountPoolCache:
                     break
             if not matched:
                 buckets.append((rst, [email]))
-        groups: dict[str, list[str]] = {gid: m for gid, m in explicit_groups.items() if len(m) > 1}
+        groups: dict[str, list[str]] = {
+            gid: m for gid, m in explicit_groups.items() if len(m) > 1
+        }
         idx = 1
         for _, members in buckets:
             if len(members) > 1:
@@ -290,7 +329,9 @@ class AccountPoolCache:
                 return {m for m in members if m.lower() != target}
         return set()
 
-    def get_fresh_account(self, email: str, ttl_seconds: int, now: float | None = None) -> dict[str, Any] | None:
+    def get_fresh_account(
+        self, email: str, ttl_seconds: int, now: float | None = None
+    ) -> dict[str, Any] | None:
         """Return shared account snapshot if checked recently by any node."""
         entry = self._accounts.get(email)
         if not isinstance(entry, dict):
@@ -318,7 +359,9 @@ class AccountPoolCache:
                 continue
             if email.lower() in excluded:
                 continue
-            if not bool(info.get("tos_healthy", True)) or not bool(info.get("eligible", True)):
+            if not bool(info.get("tos_healthy", True)) or not bool(
+                info.get("eligible", True)
+            ):
                 continue
             if bool(info.get("quota_exhausted", False)):
                 continue
@@ -332,17 +375,33 @@ class AccountPoolCache:
             rem_pct = rem * 100.0 if rem <= 1.0 else rem
             if g_rem is not None and rem_pct <= 5.0:
                 continue
-            pt_val = str(info.get("plan_tier") or info.get("subscription") or "").lower()
-            tier_rank = 3 if "ultra" in pt_val else 1 if "trial" in pt_val else 2 if "pro" in pt_val else 0
+            pt_val = str(
+                info.get("plan_tier") or info.get("subscription") or ""
+            ).lower()
+            tier_rank = (
+                3
+                if "ultra" in pt_val
+                else 1
+                if "trial" in pt_val
+                else 2
+                if "pro" in pt_val
+                else 0
+            )
             unassigned_rank = 0 if email.lower() in assigned else 1
             known_quota_rank = 1 if g_rem is not None else 0
-            candidates.append((unassigned_rank, known_quota_rank, round(rem_pct, 1), tier_rank, email))
+            candidates.append(
+                (unassigned_rank, known_quota_rank, round(rem_pct, 1), tier_rank, email)
+            )
         if not candidates:
             return None
-        candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True)
+        candidates.sort(
+            key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True
+        )
         return candidates[0][4]
 
-    def next_ready_account(self, now: float | None = None) -> tuple[str | None, str | None]:
+    def next_ready_account(
+        self, now: float | None = None
+    ) -> tuple[str | None, str | None]:
         """Return (earliest_future_reset_iso, email) among non-banned accounts waiting for reset."""
         cur = time.time() if now is None else now
         earliest: tuple[float, str, str] | None = None
@@ -467,7 +526,9 @@ class GitHubReleaseCache:
         self._data["last_checked"] = cur
         self._data["rate_limit_until"] = 0
 
-    def record_rate_limit(self, reset_ts: float | None = None, now: float | None = None) -> None:
+    def record_rate_limit(
+        self, reset_ts: float | None = None, now: float | None = None
+    ) -> None:
         """Record GitHub rate-limit backoff (at least 1 hour, or until X-RateLimit-Reset)."""
         cur = time.time() if now is None else now
         until = max(cur + 3600, float(reset_ts or 0))

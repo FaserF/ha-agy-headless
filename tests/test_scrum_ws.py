@@ -19,7 +19,10 @@ async def test_client_ingress_api_url() -> None:
             INSTANCE_TYPE_REMOTE,
             status_url="http://192.168.1.50:7681/status",
         )
-        assert client._ingress_api_url("api/scrum/tasks") == "http://192.168.1.50:7681/api/scrum/tasks"
+        assert (
+            client._ingress_api_url("api/scrum/tasks")
+            == "http://192.168.1.50:7681/api/scrum/tasks"
+        )
 
 
 @pytest.mark.asyncio

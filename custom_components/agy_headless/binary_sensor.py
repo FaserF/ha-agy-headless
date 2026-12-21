@@ -60,12 +60,16 @@ BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
     """Set up binary sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     entities = [
         AgyHeadlessBinarySensor(
-            runtime.quota_coordinator if desc.source == "quota" else runtime.health_coordinator,
+            runtime.quota_coordinator
+            if desc.source == "quota"
+            else runtime.health_coordinator,
             entry.entry_id,
             runtime.device_info,
             desc,
@@ -75,7 +79,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     async_add_entities(entities)
 
 
-class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordinator], BinarySensorEntity):
+class AgyHeadlessBinarySensor(
+    CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordinator], BinarySensorEntity
+):
     """Representation of an Antigravity Headless binary sensor."""
 
     entity_description: AgyBinaryDescription
@@ -113,7 +119,9 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
             "count": int(data.get("unfinished_tasks_count") or 0),
             "conversation_id": data.get("unfinished_task_id"),
             "age_minutes": (
-                data.get("unfinished_task_age_minutes") if data.get("unfinished_task_age_minutes") is not None else 0
+                data.get("unfinished_task_age_minutes")
+                if data.get("unfinished_task_age_minutes") is not None
+                else 0
             ),
             "reason": data.get("unfinished_task_reason"),
             "last_resumed_task_id": data.get("last_resumed_task_id"),
@@ -123,5 +131,9 @@ class AgyHeadlessBinarySensor(CoordinatorEntity[AgyHealthCoordinator | AgyQuotaC
             k: v
             for k, v in raw.items()
             if v is not None
-            and not (isinstance(v, str) and v.strip().lower() in ("unknown", "unavailable", "none", "null", "n/a"))
+            and not (
+                isinstance(v, str)
+                and v.strip().lower()
+                in ("unknown", "unavailable", "none", "null", "n/a")
+            )
         }

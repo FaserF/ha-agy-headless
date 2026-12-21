@@ -26,14 +26,18 @@ def _install_ha_stubs() -> None:
         m = sys.modules.get(name)
         if m is None:
             m = types.ModuleType(name)
-            m.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
+            m.__spec__ = importlib.machinery.ModuleSpec(
+                name, loader=None, is_package=is_pkg
+            )
             if is_pkg:
                 m.__path__ = []
             sys.modules[name] = m
         elif is_pkg and not hasattr(m, "__path__"):
             m.__path__ = []
         if getattr(m, "__spec__", None) is None:
-            m.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
+            m.__spec__ = importlib.machinery.ModuleSpec(
+                name, loader=None, is_package=is_pkg
+            )
         if "." in name:
             parent_name, attr = name.rsplit(".", 1)
             parent = _mod(parent_name, is_pkg=True)
@@ -131,7 +135,9 @@ def _install_ha_stubs() -> None:
 
     ha_upd = _mod("homeassistant.components.update")
     ha_upd.UpdateEntity = _BaseEntity
-    ha_upd.UpdateEntityFeature = types.SimpleNamespace(INSTALL=1, RELEASE_NOTES=16, PROGRESS=4)
+    ha_upd.UpdateEntityFeature = types.SimpleNamespace(
+        INSTALL=1, RELEASE_NOTES=16, PROGRESS=4
+    )
 
 
 def _load_pkg_module(mod_name: str) -> Any:
@@ -199,7 +205,7 @@ def test_sensors_and_attributes_never_unknown_on_sparse_payload() -> None:
         for desc in (*sensor_mod.SENSORS, *sensor_mod.CONTEXT_SENSORS)
     }
     assert by_key["active_account"].native_value == "Not signed in"
-    assert by_key["active_account"].extra_state_attributes["subscription"] == "Unknown"
+    assert "subscription" not in by_key["active_account"].extra_state_attributes
     assert by_key["gemini_quota"].native_value == 0.0
     assert by_key["claude_quota"].native_value == 0.0
     assert by_key["agents_running"].native_value == 0
@@ -226,10 +232,14 @@ def test_sensors_and_attributes_never_unknown_on_sparse_payload() -> None:
     }
 
     # Unfinished tasks attributes contain no None values
-    unfinished_desc = next(d for d in bs_mod.BINARY_SENSORS if d.key == "unfinished_tasks")
+    unfinished_desc = next(
+        d for d in bs_mod.BINARY_SENSORS if d.key == "unfinished_tasks"
+    )
     unfinished = bs_mod.AgyHeadlessBinarySensor(coord, "e1", None, unfinished_desc)
     assert unfinished.is_on is False
-    assert all(v is not None for v in (unfinished.extra_state_attributes or {}).values())
+    assert all(
+        v is not None for v in (unfinished.extra_state_attributes or {}).values()
+    )
 
     # Single-account mode must NOT mark Switch Account button unavailable
     runtime = types.SimpleNamespace(
@@ -275,14 +285,26 @@ def test_quota_probe_parses_context_tui_and_agy_usage_groups() -> None:
                         {
                             "name": "Gemini",
                             "buckets": [
-                                {"window": "5h", "remaining_fraction": 0.88, "reset_time": "2026-12-14T18:00:00Z"},
-                                {"window": "7d", "remaining_fraction": 0.95, "reset_time": "2026-12-20T00:00:00Z"},
+                                {
+                                    "window": "5h",
+                                    "remaining_fraction": 0.88,
+                                    "reset_time": "2026-12-14T18:00:00Z",
+                                },
+                                {
+                                    "window": "7d",
+                                    "remaining_fraction": 0.95,
+                                    "reset_time": "2026-12-20T00:00:00Z",
+                                },
                             ],
                         },
                         {
                             "name": "Claude / 3P",
                             "buckets": [
-                                {"window": "5h", "remaining_fraction": 0.6, "reset_time": "2026-12-14T19:00:00Z"}
+                                {
+                                    "window": "5h",
+                                    "remaining_fraction": 0.6,
+                                    "reset_time": "2026-12-14T19:00:00Z",
+                                }
                             ],
                         },
                     ]
@@ -318,7 +340,16 @@ def test_quota_probe_parses_context_tui_and_agy_usage_groups() -> None:
 
 def test_empty_dict_and_update_entity_never_unknown_or_unavailable() -> None:
     """Verify TIMESTAMP sensors, UpdateEntity, and cached entities never report unknown/unavailable."""
-    for name in ("const", "exceptions", "cache", "client", "coordinator", "sensor", "binary_sensor", "update"):
+    for name in (
+        "const",
+        "exceptions",
+        "cache",
+        "client",
+        "coordinator",
+        "sensor",
+        "binary_sensor",
+        "update",
+    ):
         _load_pkg_module(name)
     sensor_mod = sys.modules["custom_components.agy_headless.sensor"]
     bs_mod = sys.modules["custom_components.agy_headless.binary_sensor"]
@@ -331,7 +362,11 @@ def test_empty_dict_and_update_entity_never_unknown_or_unavailable() -> None:
 
     stale_coord = types.SimpleNamespace(
         last_update_success=False,
-        data={"active_account": "a@example.com", "plan_tier": "pro_trial", "weekly_budget_usd": 35.0},
+        data={
+            "active_account": "a@example.com",
+            "plan_tier": "pro_trial",
+            "weekly_budget_usd": 35.0,
+        },
     )
     active_desc = next(d for d in sensor_mod.SENSORS if d.key == "active_account")
     eta_desc = next(d for d in sensor_mod.CONTEXT_SENSORS if d.key == "burn_rate_eta")
@@ -342,8 +377,15 @@ def test_empty_dict_and_update_entity_never_unknown_or_unavailable() -> None:
     assert active_ent.extra_state_attributes["weekly_budget_usd"] == 35.0
     assert eta_ent.extra_state_attributes["plan_tier"] == "pro_trial"
 
-    unfinished_desc = next(d for d in bs_mod.BINARY_SENSORS if d.key == "unfinished_tasks")
-    assert bs_mod.AgyHeadlessBinarySensor(stale_coord, "e1", None, unfinished_desc).available is True
+    unfinished_desc = next(
+        d for d in bs_mod.BINARY_SENSORS if d.key == "unfinished_tasks"
+    )
+    assert (
+        bs_mod.AgyHeadlessBinarySensor(
+            stale_coord, "e1", None, unfinished_desc
+        ).available
+        is True
+    )
 
     rt = types.SimpleNamespace(
         health_coordinator=empty_coord,

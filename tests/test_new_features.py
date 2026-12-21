@@ -23,7 +23,9 @@ def test_github_release_cache_24h_and_rate_limit() -> None:
     cache = cache_mod.GitHubReleaseCache()
     assert cache.should_fetch(86400, now=100_000.0) is True
 
-    cache.record_success(latest_version="1.6.0", release_notes="Notes", etag='"abc"', now=100_000.0)
+    cache.record_success(
+        latest_version="1.6.0", release_notes="Notes", etag='"abc"', now=100_000.0
+    )
     assert cache.should_fetch(86400, now=100_100.0) is False
     assert cache.should_fetch(86400, now=100_000.0 + 86400.0) is True
     assert cache.latest_version == "1.6.0"
@@ -43,7 +45,10 @@ def test_github_release_cache_24h_and_rate_limit() -> None:
 
 def test_updated_constants() -> None:
     const = _load_mod("const_test", "const.py")
-    assert const.AGY_CLI_RELEASE_URL == "https://antigravity.google/docs/changelog/?tab=cli"
+    assert (
+        const.AGY_CLI_RELEASE_URL
+        == "https://antigravity.google/docs/changelog/?tab=cli"
+    )
     assert const.DEFAULT_ADDON_NAME == "Antigravity Home Assistant App"
     assert const.GITHUB_RELEASE_CACHE_SECONDS == 86400
 
@@ -53,11 +58,17 @@ def test_account_pool_auto_switch_unknown_vs_free_subscription() -> None:
     pool = cache_mod.AccountPoolCache(
         {
             "active@example.com": {"tos_healthy": True, "quota_exhausted": True},
-            "free@example.com": {"tos_healthy": True, "quota_exhausted": False, "subscription": "free"},
+            "free@example.com": {
+                "tos_healthy": True,
+                "quota_exhausted": False,
+                "subscription": "free",
+            },
             "backup@example.com": {"tos_healthy": True, "quota_exhausted": False},
         }
     )
-    cand = pool.best_switch_candidate(exclude_emails={"active@example.com"}, paid_only=True)
+    cand = pool.best_switch_candidate(
+        exclude_emails={"active@example.com"}, paid_only=True
+    )
     assert cand == "backup@example.com"
 
 

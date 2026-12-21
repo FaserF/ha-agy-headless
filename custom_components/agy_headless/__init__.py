@@ -92,12 +92,18 @@ def _resolve_device_model(instance_type: str, runtime: str | None) -> str:
     return "Antigravity CLI (Remote)"
 
 
-async def _async_get_account_pool(hass: HomeAssistant) -> tuple[AccountPoolCache, Store[dict[str, Any]]]:
+async def _async_get_account_pool(
+    hass: HomeAssistant,
+) -> tuple[AccountPoolCache, Store[dict[str, Any]]]:
     domain_data = hass.data.setdefault(DOMAIN, {})
     if "_account_pool" not in domain_data:
-        store: Store[dict[str, Any]] = Store(hass, POOL_STORAGE_VERSION, POOL_STORAGE_KEY)
+        store: Store[dict[str, Any]] = Store(
+            hass, POOL_STORAGE_VERSION, POOL_STORAGE_KEY
+        )
         loaded = await store.async_load()
-        domain_data["_account_pool"] = AccountPoolCache(loaded if isinstance(loaded, dict) else None)
+        domain_data["_account_pool"] = AccountPoolCache(
+            loaded if isinstance(loaded, dict) else None
+        )
         domain_data["_account_pool_store"] = store
     return domain_data["_account_pool"], domain_data["_account_pool_store"]
 
@@ -107,9 +113,13 @@ async def _async_get_github_cache(
 ) -> tuple[GitHubReleaseCache, Store[dict[str, Any]], asyncio.Lock]:
     domain_data = hass.data.setdefault(DOMAIN, {})
     if "_github_release_cache" not in domain_data:
-        store: Store[dict[str, Any]] = Store(hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY)
+        store: Store[dict[str, Any]] = Store(
+            hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY
+        )
         loaded = await store.async_load()
-        domain_data["_github_release_cache"] = GitHubReleaseCache(loaded if isinstance(loaded, dict) else None)
+        domain_data["_github_release_cache"] = GitHubReleaseCache(
+            loaded if isinstance(loaded, dict) else None
+        )
         domain_data["_github_release_store"] = store
     if "_github_release_lock" not in domain_data:
         domain_data["_github_release_lock"] = asyncio.Lock()
@@ -124,7 +134,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Antigravity Headless from a config entry."""
     cfg = {**entry.data, **entry.options}
     instance_type = str(cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON))
-    if instance_type == INSTANCE_TYPE_ADDON and entry.title in {"Antigravity Headless", "antigravity-headless"}:
+    if instance_type == INSTANCE_TYPE_ADDON and entry.title in {
+        "Antigravity Headless",
+        "antigravity-headless",
+    }:
         hass.config_entries.async_update_entry(entry, title=DEFAULT_ADDON_NAME)
 
     pool, pool_store = await _async_get_account_pool(hass)
@@ -157,7 +170,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         node_name=cfg.get(CONF_NAME, entry.title),
         scan_interval=cfg.get(CONF_QUOTA_SCAN_INTERVAL, DEFAULT_QUOTA_SCAN_INTERVAL),
         refresh_cooldown=cfg.get(CONF_REFRESH_COOLDOWN, DEFAULT_REFRESH_COOLDOWN),
-        negative_cache_seconds=cfg.get(CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS),
+        negative_cache_seconds=cfg.get(
+            CONF_NEGATIVE_CACHE_SECONDS, DEFAULT_NEGATIVE_CACHE_SECONDS
+        ),
         jitter_seconds=cfg.get(CONF_JITTER_SECONDS, DEFAULT_JITTER_SECONDS),
         enabled=cfg.get(CONF_ENABLE_QUOTA_PROBE, True),
         account_pool=pool,
@@ -170,7 +185,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _bounded_first_refresh(coord: object, label: str) -> None:
         logger = logging.getLogger(__name__)
         try:
-            await asyncio.wait_for(coord.async_config_entry_first_refresh(), timeout=3.0)  # type: ignore[attr-defined]
+            await asyncio.wait_for(
+                coord.async_config_entry_first_refresh(), timeout=3.0
+            )  # type: ignore[attr-defined]
         except TimeoutError:
             logger.info(
                 "AGY %s initial refresh exceeded 3.0s budget; continuing in background",
@@ -197,8 +214,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     health_data = health_coord.data or {}
     visit_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
     mac = health_data.get("mac_address") or (quota_coord.data or {}).get("mac_address")
-    connections = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
-    device_name = DEFAULT_ADDON_NAME if instance_type == INSTANCE_TYPE_ADDON else cfg.get(CONF_NAME, entry.title)
+    connections = (
+        {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(str(mac)))} if mac else set()
+    )
+    device_name = (
+        DEFAULT_ADDON_NAME
+        if instance_type == INSTANCE_TYPE_ADDON
+        else cfg.get(CONF_NAME, entry.title)
+    )
     device_info = DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         connections=connections,
@@ -213,7 +236,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         new_url = _build_visit_url((quota_coord.data or {}).get("active_account"))
         dev_reg = dr.async_get(hass)
         if hasattr(dev_reg, "async_get_device_by_identifier"):
-            dev = dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+            dev = dev_reg.async_get_device_by_identifier(
+                (DOMAIN, entry.entry_id), entry.entry_id
+            )
         else:
             dev = dev_reg.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
         if dev and dev.configuration_url != new_url:

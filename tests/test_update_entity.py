@@ -18,6 +18,14 @@ PKG_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "agy_he
 def _ensure_ha_stubs() -> None:
     """Install minimal Home Assistant module stubs when HA is not installed locally."""
     if "homeassistant" in sys.modules:
+        coord_mod = sys.modules.get("homeassistant.helpers.update_coordinator")
+        coord_cls = getattr(coord_mod, "CoordinatorEntity", None)
+        if coord_cls is not None and not hasattr(coord_cls, "async_added_to_hass"):
+
+            async def _noop_added(self: object) -> None:
+                return None
+
+            coord_cls.async_added_to_hass = _noop_added
         return
 
     def _pkg(name: str) -> types.ModuleType:
@@ -96,7 +104,9 @@ def _ensure_ha_stubs() -> None:
     coord_mod.DataUpdateCoordinator = DataUpdateCoordinator  # type: ignore[attr-defined]
     coord_mod.UpdateFailed = UpdateFailed  # type: ignore[attr-defined]
 
-    sys.modules["homeassistant.helpers.issue_registry"] = _pkg("homeassistant.helpers.issue_registry")
+    sys.modules["homeassistant.helpers.issue_registry"] = _pkg(
+        "homeassistant.helpers.issue_registry"
+    )
     sys.modules["homeassistant.helpers.storage"] = _pkg("homeassistant.helpers.storage")
     sys.modules["homeassistant.helpers.storage"].Store = MagicMock  # type: ignore[attr-defined]
 
@@ -135,7 +145,11 @@ async def test_addon_health_never_falls_back_to_addon_version() -> None:
         addon_slug="antigravity-headless",
     )
     client._hassio_addon_info = AsyncMock(
-        return_value={"hostname": "local-antigravity-headless", "state": "started", "version": "1.1.0"}
+        return_value={
+            "hostname": "local-antigravity-headless",
+            "state": "started",
+            "version": "1.1.0",
+        }
     )
     client._get_json = AsyncMock(return_value={"running": True, "reachable": True})
 
@@ -165,7 +179,9 @@ async def test_shared_github_check_runs_once_across_three_nodes() -> None:
         await asyncio.sleep(0.01)
         return {"version": "1.5.31"}
 
-    async def _fake_gh(_url: str, etag: str | None = None) -> tuple[str, str, str, None]:
+    async def _fake_gh(
+        _url: str, etag: str | None = None
+    ) -> tuple[str, str, str, None]:
         nonlocal gh_calls
         gh_calls += 1
         await asyncio.sleep(0.01)
@@ -173,7 +189,11 @@ async def test_shared_github_check_runs_once_across_three_nodes() -> None:
 
     entities = []
     for idx, inst_type in enumerate(
-        (const_mod.INSTANCE_TYPE_ADDON, const_mod.INSTANCE_TYPE_REMOTE, const_mod.INSTANCE_TYPE_REMOTE)
+        (
+            const_mod.INSTANCE_TYPE_ADDON,
+            const_mod.INSTANCE_TYPE_REMOTE,
+            const_mod.INSTANCE_TYPE_REMOTE,
+        )
     ):
         client = MagicMock()
         client.async_get_latest_cli_version = AsyncMock(side_effect=_fake_manifest)
@@ -211,7 +231,9 @@ async def test_update_cli_raises_when_ok_false() -> None:
         instance_type=const_mod.INSTANCE_TYPE_REMOTE,
         status_url="http://worker.example.com:8091/status",
     )
-    client._post_action = AsyncMock(return_value={"ok": False, "error": "installer_failed"})
+    client._post_action = AsyncMock(
+        return_value={"ok": False, "error": "installer_failed"}
+    )
 
     with pytest.raises(exc_mod.CannotConnectError, match="installer_failed"):
         await client.async_update_cli()
@@ -243,7 +265,10 @@ async def test_update_entity_install_progress_and_mismatch_error() -> None:
     )
     ent = update_mod.AgyCliUpdateEntity(runtime, "dell")
 
-    with patch("asyncio.sleep", AsyncMock()), pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"):
+    with (
+        patch("asyncio.sleep", AsyncMock()),
+        pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"),
+    ):
         await ent.async_install(None, False)
     assert ent._attr_in_progress is False
 
@@ -257,7 +282,9 @@ async def test_update_entity_install_succeeds_with_reported_version() -> None:
 
     shared_cache = cache_mod.GitHubReleaseCache({"latest_version": "1.6.0"})
     client = MagicMock()
-    client.async_update_cli = AsyncMock(return_value={"ok": True, "cli_version": "1.6.0"})
+    client.async_update_cli = AsyncMock(
+        return_value={"ok": True, "cli_version": "1.6.0"}
+    )
     coord = MagicMock()
     coord.data = {"version": "1.5.32"}
     coord.async_refresh = AsyncMock(return_value=None)
@@ -312,7 +339,10 @@ async def test_update_entity_release_summary_uses_shared_cache() -> None:
     update_mod = _load_pkg_module("update", "update.py")
 
     shared_cache = cache_mod.GitHubReleaseCache(
-        {"latest_version": "1.6.1", "release_notes": "Shared release note summary.\n\nDetails..."}
+        {
+            "latest_version": "1.6.1",
+            "release_notes": "Shared release note summary.\n\nDetails...",
+        }
     )
     coord = MagicMock()
     coord.data = {"version": "1.5.32"}

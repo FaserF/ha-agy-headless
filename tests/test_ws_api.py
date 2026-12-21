@@ -14,9 +14,11 @@ ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headl
 def _load_ws_api() -> Any:
     # Provide lightweight stubs for homeassistant/voluptuous if not installed in this venv.
     ha = sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
-    ha_comp = sys.modules.setdefault("homeassistant.components", types.ModuleType("homeassistant.components"))
+    ha_comp = sys.modules.setdefault(
+        "homeassistant.components", types.ModuleType("homeassistant.components")
+    )
     ws_mod = types.ModuleType("homeassistant.components.websocket_api")
-    ws_mod.websocket_command = lambda _schema: (lambda fn: fn)  # type: ignore[attr-defined]
+    ws_mod.websocket_command = lambda _schema: lambda fn: fn  # type: ignore[attr-defined]
     ws_mod.async_response = lambda fn: fn  # type: ignore[attr-defined]
     ws_mod.ActiveConnection = object  # type: ignore[attr-defined]
     sys.modules["homeassistant.components.websocket_api"] = ws_mod
@@ -41,13 +43,17 @@ def _load_ws_api() -> Any:
         pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
         sys.modules[pkg_name] = pkg
 
-    const_spec = importlib.util.spec_from_file_location(f"{pkg_name}.const", ROOT / "const.py")
+    const_spec = importlib.util.spec_from_file_location(
+        f"{pkg_name}.const", ROOT / "const.py"
+    )
     assert const_spec and const_spec.loader
     const_mod = importlib.util.module_from_spec(const_spec)
     sys.modules[f"{pkg_name}.const"] = const_mod
     const_spec.loader.exec_module(const_mod)
 
-    spec = importlib.util.spec_from_file_location(f"{pkg_name}.ws_api", ROOT / "ws_api.py")
+    spec = importlib.util.spec_from_file_location(
+        f"{pkg_name}.ws_api", ROOT / "ws_api.py"
+    )
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules[f"{pkg_name}.ws_api"] = mod
@@ -58,11 +64,19 @@ def _load_ws_api() -> Any:
 def test_ws_snapshot_freshest_merge_and_no_past_available_at() -> None:
     ws_api = _load_ws_api()
     assert ws_api._future_iso("2020-01-01T00:00:00Z", 1_700_000_000.0) is None
-    assert ws_api._future_iso("2099-01-01T00:00:00Z", 1_700_000_000.0) == "2099-01-01T00:00:00Z"
+    assert (
+        ws_api._future_iso("2099-01-01T00:00:00Z", 1_700_000_000.0)
+        == "2099-01-01T00:00:00Z"
+    )
 
     merged = ws_api._merge_account_sources(
         {"gemini_rem": 0.0, "quota_exhausted": True, "last_checked": 2000},
-        {"gemini_rem": 93.5, "quota_exhausted": False, "last_checked": 1000, "subscription": "Pro"},
+        {
+            "gemini_rem": 93.5,
+            "quota_exhausted": False,
+            "last_checked": 1000,
+            "subscription": "Pro",
+        },
     )
     assert merged["gemini_rem"] == 0.0
     assert merged["quota_exhausted"] is True
@@ -102,7 +116,9 @@ def test_ws_snapshot_freshest_merge_and_no_past_available_at() -> None:
         def __init__(self) -> None:
             self.instance_type = "remote"
             self.device_info = types.SimpleNamespace(name="Dell Worker")
-            self.health_coordinator = _Coord({"version": "1.5.32", "active_account": "juz@example.com"})
+            self.health_coordinator = _Coord(
+                {"version": "1.5.32", "active_account": "juz@example.com"}
+            )
             self.quota_coordinator = _Coord(
                 {
                     "active_account": "juz@example.com",

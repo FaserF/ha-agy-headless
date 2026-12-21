@@ -41,22 +41,35 @@ def test_services_yaml_matches_constants() -> None:
 
     svc_yaml = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
     assert set(svc_yaml.keys()) == {
+        "add_scrum_subtask",
+        "analyze_camera",
+        "checkpoint_context",
+        "cleanup_ha_chats",
+        "create_scrum_task",
+        "dispatch_thread",
+        "execute_ai_task",
+        "generate_home_briefing",
+        "generate_image",
+        "handoff_to_paseo",
+        "new_ha_chat",
         "refresh_quota",
         "restart_instance",
-        "handoff_to_paseo",
         "resume_task",
-        "dispatch_thread",
+        "rotate_account",
         "schedule_routine",
-        "checkpoint_context",
-        "add_scrum_subtask",
-        "create_scrum_task",
+        "suggest_automations",
     }
 
 
 def test_client_normalize_quota_payload() -> None:
     client_mod = _load_client()
     norm = client_mod._normalize_quota_payload(
-        {"email": "user@example.com", "gemini_rem": 0.02, "claude_rem": 0.85, "reason_code": "tos_violation"},
+        {
+            "email": "user@example.com",
+            "gemini_rem": 0.02,
+            "claude_rem": 0.85,
+            "reason_code": "tos_violation",
+        },
         fallback_provider="omniroute",
     )
     assert norm["active_account"] == "user@example.com"

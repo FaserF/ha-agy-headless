@@ -108,7 +108,10 @@ def test_event_collapser_and_proactive_bus_events() -> None:
         collapser = proactive_engine.EventCollapser(debounce_seconds=5.0)
         assert collapser.push("t1", "step 1", now=10.0) == "step 1"
         assert collapser.push("t1", "step 2", now=11.0) is None
-        assert collapser.push("t1", "step 3", force=True, now=12.0) == "step 1 | step 2 | step 3"
+        assert (
+            collapser.push("t1", "step 3", force=True, now=12.0)
+            == "step 1 | step 2 | step 3"
+        )
 
     # Verify AgyHealthCoordinator emits deduplicated proactive events
     pkg = types.ModuleType("custom_components")
@@ -175,9 +178,20 @@ def test_event_collapser_and_proactive_bus_events() -> None:
                 sys.modules[k] = orig
 
     events: list[tuple[str, dict[str, Any]]] = []
-    hass = types.SimpleNamespace(bus=types.SimpleNamespace(async_fire=lambda et, d: events.append((et, d))))
+    hass = types.SimpleNamespace(
+        bus=types.SimpleNamespace(async_fire=lambda et, d: events.append((et, d)))
+    )
     hc = coord_mod.AgyHealthCoordinator(hass, client=object())
-    hc._emit_proactive_events({"last_diagnosis": {"diag_id": "d1", "category": "timeout"}})
+    hc._emit_proactive_events(
+        {"last_diagnosis": {"diag_id": "d1", "category": "timeout"}}
+    )
     assert events == []  # baseline snapshot does not fire
-    hc._emit_proactive_events({"last_diagnosis": {"diag_id": "d2", "category": "quota_exhausted"}})
-    assert events == [("agy_headless_failure_diagnosed", {"diag_id": "d2", "category": "quota_exhausted"})]
+    hc._emit_proactive_events(
+        {"last_diagnosis": {"diag_id": "d2", "category": "quota_exhausted"}}
+    )
+    assert events == [
+        (
+            "agy_headless_failure_diagnosed",
+            {"diag_id": "d2", "category": "quota_exhausted"},
+        )
+    ]

@@ -12,16 +12,9 @@
     "size": "node scripts/check-size.mjs"
   },
   "dependencies": {
-    "@faserf/ha-ui": "^6.0.0",
-    "lit": "3.3.3"
+    "@faserf/ha-ui": "^6.0.0"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^6.0.0",
-    "@types/node": "26.6.12",
-    "happy-dom": "21.0.4",
-    "typescript": "7.0.2",
-    "vite": "8.4.3",
-    "vite-plugin-compression2": "2.5.4",
-    "vitest": "5.1.2"
+    "@faserf/toolchain": "^6.0.0"
   }
 }

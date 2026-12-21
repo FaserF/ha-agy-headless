@@ -21,16 +21,22 @@ def test_quota_cache_positive_ttl() -> None:
     cache = cache_mod.QuotaCache()
     cache.set_success("quota", {"gemini_rem": 88.0}, now=1000.0)
 
-    assert cache.get_valid("quota", ttl_seconds=10800, now=5000.0) == {"gemini_rem": 88.0}
+    assert cache.get_valid("quota", ttl_seconds=10800, now=5000.0) == {
+        "gemini_rem": 88.0
+    }
     assert cache.get_valid("quota", ttl_seconds=10800, now=12000.0) is None
 
 
 def test_quota_cache_negative_backoff() -> None:
     cache_mod = _load_module("cache")
     cache = cache_mod.QuotaCache()
-    cache.set_negative("quota", {"tos_status": "rate_limited"}, backoff_seconds=1800, now=1000.0)
+    cache.set_negative(
+        "quota", {"tos_status": "rate_limited"}, backoff_seconds=1800, now=1000.0
+    )
 
-    assert cache.get_valid("quota", ttl_seconds=10800, now=2000.0) == {"tos_status": "rate_limited"}
+    assert cache.get_valid("quota", ttl_seconds=10800, now=2000.0) == {
+        "tos_status": "rate_limited"
+    }
     assert cache.get_valid("quota", ttl_seconds=10800, now=2900.0) is None
 
 
@@ -70,10 +76,22 @@ def test_account_pool_cache_dedup_and_tos_filter() -> None:
         },
         now=1000.0,
     )
-    assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=2000.0) is not None
-    assert pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=12000.0) is None
-    assert pool.best_switch_candidate(exclude_emails={"empty@example.com"}) == "healthy@example.com"
-    assert pool.next_ready_account(now=1000.0) == ("2026-12-13T20:00:00+00:00", "empty@example.com")
+    assert (
+        pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=2000.0)
+        is not None
+    )
+    assert (
+        pool.get_fresh_account("healthy@example.com", ttl_seconds=10800, now=12000.0)
+        is None
+    )
+    assert (
+        pool.best_switch_candidate(exclude_emails={"empty@example.com"})
+        == "healthy@example.com"
+    )
+    assert pool.next_ready_account(now=1000.0) == (
+        "2026-12-13T20:00:00+00:00",
+        "empty@example.com",
+    )
     # Past reset timestamps must not be returned as next_ready_account
     assert pool.next_ready_account(now=2_000_000_000.0) == (None, None)
     summary = pool.summary()
@@ -85,8 +103,18 @@ def test_account_pool_fractional_quota_selection() -> None:
     cache_mod = _load_module("cache")
     pool = cache_mod.AccountPoolCache(
         {
-            "low@example.com": {"gemini_rem": 0.04, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
-            "ready@example.com": {"gemini_rem": 0.85, "tos_healthy": True, "eligible": True, "quota_exhausted": False},
+            "low@example.com": {
+                "gemini_rem": 0.04,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
+            "ready@example.com": {
+                "gemini_rem": 0.85,
+                "tos_healthy": True,
+                "eligible": True,
+                "quota_exhausted": False,
+            },
         }
     )
     assert pool.best_switch_candidate() == "ready@example.com"
@@ -149,4 +177,3 @@ def test_account_pool_rejects_stale_overwrite_and_empty_probe() -> None:
     summary = pool.summary()["accounts_summary"]["juz@example.com"]
     assert summary["last_checked"] == 2000.0
     assert summary["eligible"] is False
-

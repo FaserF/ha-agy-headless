@@ -27,7 +27,9 @@ def _collect_required_permissions(reusable_path: Path) -> dict[str, int]:
     data = yaml.safe_load(reusable_path.read_text(encoding="utf-8"))
     required: dict[str, int] = {}
     for perms_block in [data.get("permissions", {})] + [
-        job.get("permissions", {}) for job in (data.get("jobs") or {}).values() if isinstance(job, dict)
+        job.get("permissions", {})
+        for job in (data.get("jobs") or {}).values()
+        if isinstance(job, dict)
     ]:
         if isinstance(perms_block, dict):
             for scope, level in perms_block.items():
@@ -35,7 +37,9 @@ def _collect_required_permissions(reusable_path: Path) -> dict[str, int]:
     return required
 
 
-def _caller_permissions(caller_data: dict[str, Any], job_data: dict[str, Any]) -> dict[str, int]:
+def _caller_permissions(
+    caller_data: dict[str, Any], job_data: dict[str, Any]
+) -> dict[str, int]:
     granted: dict[str, int] = {}
     for perms_block in (
         caller_data.get("permissions", {}),

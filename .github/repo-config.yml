@@ -46,6 +46,8 @@ pages:
 frontend:
   enabled: true
   mode: ha-panel
+keep_local_workflows:
+- agy-docker-e2e.yml
 deprecated: false
 sponsors:
   enabled: true
