@@ -500,7 +500,10 @@ class AgyHeadlessClient:
                         )
                     return data if isinstance(data, dict) else {"ok": True}
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError(f"{action} request failed") from err
+            detail = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+            raise CannotConnectError(
+                f"{action} request failed ({detail})"
+            ) from err
 
     async def async_restart(self) -> None:
         """Restart the HA add-on via official hassio SupervisorClient or remote POST /restart."""

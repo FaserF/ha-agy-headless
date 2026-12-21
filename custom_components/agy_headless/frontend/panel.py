@@ -32,9 +32,17 @@ def _panel_cache_key() -> str | None:
 
 
 async def async_setup_panel(
-    hass: HomeAssistant, *, show_in_sidebar: bool = True
+    hass: HomeAssistant,
+    *,
+    entry_id: str | None = None,
+    show_in_sidebar: bool = True,
 ) -> CALLBACK_TYPE:
-    """Register static path and embedded Lit 3 custom panel (HA 2026.12+ native)."""
+    """Register static path and embedded Lit 3 custom panel (HA 2026.12+ native).
+
+    Reference-counted across config entries so reloading or unloading a single
+    instance never removes the sidebar tab while other instances remain loaded.
+    """
+    domain_data = hass.data.setdefault(DOMAIN, {})
     if not hass.data.get(f"{DOMAIN}_static_registered") and hasattr(hass, "http"):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(STATIC_PATH), cache_headers=True)]
@@ -52,34 +60,52 @@ async def async_setup_panel(
 
     from homeassistant.components import frontend, panel_custom
 
-    module_url = f"{STATIC_URL}/panel/{PANEL_ENTRY}?v={cache_key}"
-    kwargs: dict[str, Any] = {
-        "webcomponent_name": PANEL_ELEMENT,
-        "frontend_url_path": PANEL_URL_PATH,
-        "sidebar_title": PANEL_TITLE if show_in_sidebar else None,
-        "sidebar_icon": PANEL_ICON if show_in_sidebar else None,
-        "module_url": module_url,
-        "embed_iframe": False,
-        "require_admin": False,
-        "config_panel_domain": DOMAIN,
-        "handle_safe_area": True,
-    }
-    try:
-        sig = inspect.signature(panel_custom.async_register_panel)
-        if not any(
-            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-        ):
-            kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
-    except TypeError, ValueError:
-        pass
+    panel_entries: set[str] = domain_data.setdefault("_panel_entries", set())
+    token = entry_id if entry_id is not None else f"__anon_{len(panel_entries)}"
+    panel_entries.add(token)
 
-    if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):
-        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    panels = hass.data.get("frontend_panels", {})
+    registered_key = domain_data.get("_panel_cache_key")
+    already_registered = (
+        PANEL_URL_PATH in panels and registered_key == cache_key
+    )
 
-    await panel_custom.async_register_panel(hass, **kwargs)
+    if not already_registered:
+        module_url = f"{STATIC_URL}/panel/{PANEL_ENTRY}?v={cache_key}"
+        kwargs: dict[str, Any] = {
+            "webcomponent_name": PANEL_ELEMENT,
+            "frontend_url_path": PANEL_URL_PATH,
+            "sidebar_title": PANEL_TITLE if show_in_sidebar else None,
+            "sidebar_icon": PANEL_ICON if show_in_sidebar else None,
+            "module_url": module_url,
+            "embed_iframe": False,
+            "require_admin": False,
+            "config_panel_domain": DOMAIN,
+            "handle_safe_area": True,
+            "show_in_sidebar": show_in_sidebar,
+        }
+        try:
+            sig = inspect.signature(panel_custom.async_register_panel)
+            if not any(
+                p.kind == inspect.Parameter.VAR_KEYWORD
+                for p in sig.parameters.values()
+            ):
+                kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
+        except (TypeError, ValueError):
+            pass
+
+        if PANEL_URL_PATH in panels:
+            frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+
+        await panel_custom.async_register_panel(hass, **kwargs)
+        domain_data["_panel_cache_key"] = cache_key
 
     @callback
     def _async_remove() -> None:
-        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+        entries: set[str] = hass.data.get(DOMAIN, {}).get("_panel_entries", set())
+        entries.discard(token)
+        if not entries:
+            hass.data.get(DOMAIN, {}).pop("_panel_cache_key", None)
+            frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
 
     return _async_remove
