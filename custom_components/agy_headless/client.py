@@ -674,6 +674,22 @@ class AgyHeadlessClient:
         except aiohttp.ClientError, TimeoutError:
             return None, None, etag, None
 
+    async def async_get_latest_headless_version(self, config_url: str) -> str | None:
+        """Fetch latest Antigravity Headless version from upstream config.yaml."""
+        headers = {"User-Agent": "ha-agy-headless"}
+        try:
+            async with asyncio.timeout(10):
+                async with self._session.get(config_url, headers=headers) as resp:
+                    if resp.status >= 400:
+                        return None
+                    text = await resp.text()
+        except aiohttp.ClientError, TimeoutError:
+            return None
+        match = re.search(
+            r'^version:\s*["\']?([^"\'\s]+)["\']?', text, re.MULTILINE
+        )
+        return match.group(1).strip() if match else None
+
     async def async_update_cli(self) -> dict[str, Any]:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
         data = await self._post_action("update-cli", timeout=135)

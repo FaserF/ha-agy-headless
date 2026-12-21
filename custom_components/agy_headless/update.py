@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
@@ -18,12 +19,19 @@ from .const import (
     AGY_CLI_MANIFEST_URL,
     AGY_CLI_MANIFEST_URL_TEMPLATE,
     AGY_CLI_RELEASE_URL,
+    AGY_HEADLESS_CHANGELOG_URL,
+    AGY_HEADLESS_CONFIG_YAML_URL,
+    AGY_HEADLESS_IMAGE,
     DOMAIN,
     GITHUB_RELEASE_CACHE_SECONDS,
     INSTANCE_TYPE_ADDON,
 )
 from .coordinator import AgyHealthCoordinator
-from .update_base import FaserFUpdateEntityMixin, extract_release_summary
+from .update_base import (
+    FaserFUpdateEntityMixin,
+    extract_release_summary,
+    version_is_newer,
+)
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -38,9 +46,12 @@ _ADDON_MANAGED_NOTE = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Set up update entity for each Antigravity Headless instance."""
+    """Set up update entities for each Antigravity Headless instance."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([AgyCliUpdateEntity(runtime, entry.entry_id)])
+    entities: list[UpdateEntity] = [AgyCliUpdateEntity(runtime, entry.entry_id)]
+    if runtime.instance_type != INSTANCE_TYPE_ADDON:
+        entities.append(AgyHeadlessUpdateEntity(runtime, entry.entry_id))
+    async_add_entities(entities)
 
 
 class AgyCliUpdateEntity(
@@ -276,3 +287,117 @@ class AgyCliUpdateEntity(
             self._attr_in_progress = False
             if getattr(self, "hass", None) is not None:
                 self.async_write_ha_state()
+
+
+class AgyHeadlessUpdateEntity(
+    FaserFUpdateEntityMixin, CoordinatorEntity[AgyHealthCoordinator], UpdateEntity
+):
+    """Tracks Antigravity Headless container version for non-addon (Docker/remote) nodes."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Antigravity Headless"
+    _attr_title = "Antigravity Headless (Docker)"
+    _attr_icon = "mdi:docker"
+    _attr_supported_features = UpdateEntityFeature.RELEASE_NOTES
+    _attr_release_url = AGY_HEADLESS_CHANGELOG_URL
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        super().__init__(runtime.health_coordinator)
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_headless_update"
+        self._attr_device_info = runtime.device_info
+        self._latest_version: str | None = None
+        self._last_installed_version: str | None = None
+        self._last_checked_ts: float = 0.0
+
+    async def async_added_to_hass(self) -> None:
+        """Refresh latest upstream Headless container version in background."""
+        await super().async_added_to_hass()
+        if getattr(self, "hass", None) is not None and hasattr(
+            self.hass, "async_create_background_task"
+        ):
+            self.hass.async_create_background_task(
+                self._async_refresh_latest_and_write(),
+                name=f"{DOMAIN}_refresh_headless_version",
+            )
+        elif getattr(self, "hass", None) is not None and hasattr(
+            self.hass, "async_create_task"
+        ):
+            self.hass.async_create_task(self._async_refresh_latest_and_write())
+
+    async def _async_refresh_latest_and_write(self) -> None:
+        await self._async_refresh_latest_version()
+        if getattr(self, "hass", None) is not None:
+            self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        """Keep entity available whenever cached coordinator data exists."""
+        return bool(super().available or self.coordinator.data)
+
+    @property
+    def installed_version(self) -> str:
+        """Return currently running Antigravity Headless container APP_VERSION."""
+        data = self.coordinator.data or {}
+        ver = data.get("version")
+        if isinstance(ver, str) and ver.strip():
+            self._last_installed_version = ver.strip()
+            return self._last_installed_version
+        return self._last_installed_version or "0.0.0"
+
+    @property
+    def latest_version(self) -> str | None:
+        """Return latest Antigravity Headless version from upstream config.yaml."""
+        return self._latest_version or self.installed_version
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose container image metadata for external Docker/Komodo updates."""
+        return {
+            "managed_by_addon": False,
+            "image": AGY_HEADLESS_IMAGE,
+            "source_url": AGY_HEADLESS_CONFIG_YAML_URL,
+        }
+
+    @property
+    def release_summary(self) -> str | None:
+        """Return a short update summary when a newer container release exists."""
+        latest = self.latest_version
+        installed = self.installed_version
+        if latest and version_is_newer(latest, installed):
+            return f"Antigravity Headless {latest} available (pull {AGY_HEADLESS_IMAGE})"
+        return None
+
+    async def _async_refresh_latest_version(self, *, force: bool = False) -> None:
+        """Fetch latest container version with 24h TTL caching."""
+        now = time.monotonic()
+        if (
+            not force
+            and self._last_checked_ts > 0
+            and (now - self._last_checked_ts) < GITHUB_RELEASE_CACHE_SECONDS
+        ):
+            return
+        ver = await self._runtime.client.async_get_latest_headless_version(
+            AGY_HEADLESS_CONFIG_YAML_URL
+        )
+        self._last_checked_ts = now
+        if ver:
+            self._latest_version = ver
+
+    async def async_update(self) -> None:
+        """Refresh installed version and (when TTL elapsed) upstream latest version."""
+        await super().async_update()
+        await self._async_refresh_latest_version()
+
+    async def async_release_notes(self) -> str | None:
+        """Return Markdown update instructions and changelog link for Docker nodes."""
+        await self._async_refresh_latest_version()
+        inst = self.installed_version or "unknown"
+        lat = self.latest_version or "unknown"
+        return (
+            f"### Antigravity Headless `{inst}` → `{lat}`\n\n"
+            f"This node runs as a standalone Docker container (`{AGY_HEADLESS_IMAGE}`). "
+            "Update it via Komodo or Docker Compose:\n\n"
+            "```bash\ndocker compose pull && docker compose up -d\n```\n\n"
+            f"See [CHANGELOG.md]({AGY_HEADLESS_CHANGELOG_URL})."
+        )

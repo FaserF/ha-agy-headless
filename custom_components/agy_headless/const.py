@@ -21,6 +21,15 @@ AGY_CLI_RELEASE_URL = "https://antigravity.google/docs/changelog/?tab=cli"
 AGY_CLI_GITHUB_RELEASES_API = (
     "https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest"
 )
+AGY_HEADLESS_CONFIG_YAML_URL = (
+    "https://raw.githubusercontent.com/FaserF/hassio-addons/master/"
+    "antigravity-headless/config.yaml"
+)
+AGY_HEADLESS_CHANGELOG_URL = (
+    "https://github.com/FaserF/hassio-addons/blob/master/"
+    "antigravity-headless/CHANGELOG.md"
+)
+AGY_HEADLESS_IMAGE = "ghcr.io/faserf/antigravity-headless:latest"
 
 INSTANCE_TYPE_ADDON = "addon"
 INSTANCE_TYPE_REMOTE = "remote"
