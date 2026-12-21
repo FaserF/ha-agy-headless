@@ -102,21 +102,49 @@ class AccountPoolCache:
         return len(stale)
 
     def merge_accounts(self, account_quotas: dict[str, dict[str, Any]], now: float | None = None) -> None:
-        """Merge account-level quota/ToS records from any node update without clobbering known data with None."""
+        """Merge account-level quota/ToS records from any node update without clobbering fresher or known data."""
         cur = time.time() if now is None else now
         for email, info in account_quotas.items():
             if not email or not isinstance(info, dict):
                 continue
             prev = self._accounts.get(email, {})
+            prev_ts = float(prev.get("last_checked") or 0)
+            info_ts = float(info.get("last_checked") or 0)
+            is_stale = prev_ts > 0 and info_ts > 0 and info_ts < prev_ts
+            has_incoming_quota = (
+                info.get("gemini_rem") is not None or info.get("gemini_weekly_rem") is not None
+            )
+            incoming_status_signal = info.get("tos_healthy") is False or bool(info.get("quota_exhausted"))
+            preserve_prev_quota = is_stale or (not has_incoming_quota and not incoming_status_signal)
+
             merged = dict(prev)
             for k, v in info.items():
+                if k == "last_checked":
+                    continue
                 if v is None and merged.get(k) is not None:
                     continue
+                if preserve_prev_quota and merged.get(k) is not None:
+                    continue
                 merged[k] = v
+
             if info.get("gemini_rem") is None and prev.get("quota_exhausted"):
                 merged["quota_exhausted"] = True
+
+            # Keep eligible consistent with exhaustion, ToS health, and quota presence.
+            if (
+                merged.get("quota_exhausted")
+                or merged.get("tos_healthy") is False
+                or (merged.get("gemini_rem") is None and merged.get("gemini_weekly_rem") is None)
+            ):
+                merged["eligible"] = False
+
             merged["email"] = email
-            merged["last_checked"] = float(info.get("last_checked") or prev.get("last_checked") or cur)
+            if preserve_prev_quota and prev_ts > 0:
+                merged["last_checked"] = prev_ts
+            elif prev_ts or info_ts:
+                merged["last_checked"] = max(prev_ts, info_ts)
+            else:
+                merged["last_checked"] = cur
             self._accounts[email] = merged
         self._reconcile_families()
 
@@ -319,7 +347,7 @@ class AccountPoolCache:
         cur = time.time() if now is None else now
         earliest: tuple[float, str, str] | None = None
         for email, info in self._accounts.items():
-            if not bool(info.get("tos_healthy", True)) or not bool(info.get("eligible", True)):
+            if not bool(info.get("tos_healthy", True)):
                 continue
             if not bool(info.get("quota_exhausted", False)):
                 continue
@@ -358,8 +386,14 @@ class AccountPoolCache:
             "accounts_summary": {
                 em: {
                     "gemini_rem": inf.get("gemini_rem"),
+                    "gemini_weekly_rem": inf.get("gemini_weekly_rem"),
                     "claude_rem": inf.get("claude_rem"),
                     "gemini_reset": inf.get("gemini_reset"),
+                    "gemini_weekly_reset": inf.get("gemini_weekly_reset"),
+                    "last_checked": inf.get("last_checked"),
+                    "plan_tier": inf.get("plan_tier"),
+                    "subscription": inf.get("subscription"),
+                    "eligible": inf.get("eligible"),
                     "tos_healthy": inf.get("tos_healthy", True),
                     "tos_status": inf.get("tos_status", "ok"),
                     "tos_source_account": inf.get("tos_source_account"),

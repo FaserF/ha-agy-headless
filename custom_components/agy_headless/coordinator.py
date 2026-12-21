@@ -500,8 +500,11 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     data["backoff_state"] = "paused"
                 elif active_pool.get("quota_exhausted"):
                     data["quota_exhausted"] = True
+                    data["eligible"] = False
                     if active_pool.get("gemini_rem") is not None:
                         data["gemini_rem"] = active_pool["gemini_rem"]
+                    if str(data.get("tos_status") or "ok").lower() == "ok":
+                        data["tos_status"] = "rate_limited"
                     data["backoff_state"] = "fallback"
                 if active_pool.get("family_group") and not data.get("family_group"):
                     data["family_group"] = active_pool["family_group"]

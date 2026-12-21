@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import voluptuous as vol
@@ -9,6 +11,50 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
+
+
+def _parse_ts(val: Any) -> float | None:
+    """Parse ISO-8601 string or epoch seconds/ms into UTC epoch seconds."""
+    if val in (None, "", 0):
+        return None
+    if isinstance(val, (int, float)):
+        f = float(val)
+        return f / 1000.0 if f > 1e12 else f
+    try:
+        s = str(val).strip()
+        if not s:
+            return None
+        try:
+            f = float(s)
+            return f / 1000.0 if f > 1e12 else f
+        except ValueError:
+            pass
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        return dt.timestamp()
+    except ValueError:
+        return None
+
+
+def _future_iso(val: Any, now_ts: float) -> str | None:
+    """Return UTC ISO-8601 string only if timestamp is strictly in the future."""
+    ts = _parse_ts(val)
+    if ts is None or ts <= now_ts:
+        return None
+    return datetime.fromtimestamp(ts, UTC).isoformat().replace("+00:00", "Z")
+
+
+def _merge_account_sources(*sources: dict[str, Any] | None) -> dict[str, Any]:
+    """Merge account dicts ordered by last_checked ascending so freshest wins without clobbering with None."""
+    valid = [s for s in sources if isinstance(s, dict) and s]
+    valid.sort(key=lambda d: float(d.get("last_checked") or 0))
+    merged: dict[str, Any] = {}
+    for src in valid:
+        for k, v in src.items():
+            if v is None and merged.get(k) is not None:
+                continue
+            merged[k] = v
+    return merged
 
 
 @websocket_api.websocket_command(cast(Any, {vol.Required("type"): "agy_headless/snapshot"}))
@@ -40,8 +86,9 @@ def ws_snapshot(
                 seen.add(s)
                 ordered_emails.append(s)
         items: list[dict[str, Any]] = []
+        now_ts = time.time()
         for em in ordered_emails:
-            info = {**(pool_map.get(em) or {}), **(summary_q.get(em) or {}), **(local_q.get(em) or {})}
+            info = _merge_account_sources(pool_map.get(em), summary_q.get(em), local_q.get(em))
             tos_ok = bool(info.get("tos_healthy", True))
             g_rem = info.get("gemini_rem")
             gw_rem = info.get("gemini_weekly_rem")
@@ -52,17 +99,23 @@ def ws_snapshot(
             if isinstance(gw_rem, (int, float)):
                 gw_pct = round(float(gw_rem) * 100.0, 1) if float(gw_rem) <= 1.0 else round(float(gw_rem), 1)
                 pct = gw_pct if pct is None else min(pct, gw_pct)
+            else:
+                gw_pct = None
             c_rem = info.get("claude_rem")
             c_pct = (
                 (round(float(c_rem) * 100.0, 1) if float(c_rem) <= 1.0 else round(float(c_rem), 1))
                 if isinstance(c_rem, (int, float))
                 else None
             )
+            exhausted = bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 0.01)
             if not tos_ok:
                 pct = 0.0
+                gw_pct = 0.0 if gw_pct is not None else None
                 c_pct = 0.0
-            no_data = g_rem is None and gw_rem is None
-            exhausted = bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 0.01)
+            elif exhausted:
+                pct = 0.0
+                gw_pct = 0.0 if gw_pct is not None else None
+            no_data = g_rem is None and gw_rem is None and not exhausted
             if not tos_ok:
                 eff_status = "tos_violation"
             elif exhausted:
@@ -80,9 +133,17 @@ def ws_snapshot(
             }
             plan_tier = str(info.get("plan_tier") or "unknown").lower()
             tier_label = info.get("subscription") or tier_labels.get(plan_tier) or "Unknown"
-            wk_reset = info.get("gemini_weekly_reset")
-            avail_at = info.get("available_at") or (wk_reset if exhausted else info.get("gemini_reset"))
-            rank_tier = int(info.get("rank_tier")) if isinstance(info.get("rank_tier"), int) else (
+            wk_reset = None if not tos_ok else _future_iso(info.get("gemini_weekly_reset"), now_ts)
+            cooldown_until = None if not tos_ok else _future_iso(info.get("gemini_reset"), now_ts)
+            avail_at = (
+                _future_iso(
+                    info.get("available_at") or info.get("gemini_weekly_reset") or info.get("gemini_reset"),
+                    now_ts,
+                )
+                if (exhausted and tos_ok)
+                else None
+            )
+            rank_tier = (
                 4 if eff_status == "tos_violation"
                 else 3 if eff_status == "unknown"
                 else 2 if eff_status == "quota_exhausted"
@@ -93,10 +154,7 @@ def ws_snapshot(
                     "email": em,
                     "active": bool(active_em and em == active_em),
                     "quota_pct": pct,
-                    "gemini_weekly_pct": (
-                        round(float(gw_rem) * 100.0, 1) if isinstance(gw_rem, (int, float)) and float(gw_rem) <= 1.0
-                        else (round(float(gw_rem), 1) if isinstance(gw_rem, (int, float)) else None)
-                    ),
+                    "gemini_weekly_pct": gw_pct,
                     "claude_pct": c_pct,
                     "tier": tier_label,
                     "plan_tier": plan_tier,
@@ -112,7 +170,8 @@ def ws_snapshot(
                     "tos_status": info.get("tos_status") or "ok",
                     "tos_source_account": info.get("tos_source_account"),
                     "family_group": info.get("family_group"),
-                    "cooldown_until": info.get("gemini_reset"),
+                    "cooldown_until": cooldown_until,
+                    "last_checked": info.get("last_checked"),
                 }
             )
         # Default deterministic 7d-first priority sort
@@ -136,6 +195,27 @@ def ws_snapshot(
         ingress_url = health.get("ingress_url") or (
             f"/hassio/ingress/{addon_slug}" if inst_type == "addon" and addon_slug else None
         )
+        account_items = _build_account_items(quota, active_em)
+        active_account_quota = next((a for a in account_items if a.get("active")), None)
+        healthy_accounts = sum(1 for a in account_items if a.get("status") == "ok")
+        total_accounts = len(account_items)
+        eff_tos_healthy = (
+            bool(active_account_quota.get("tos_healthy", True))
+            if active_account_quota
+            else bool(quota.get("tos_healthy", True))
+        )
+        eff_exhausted = (
+            active_account_quota.get("status") == "quota_exhausted"
+            if active_account_quota
+            else bool(quota.get("quota_exhausted", False))
+        )
+        eff_tos_status = (
+            active_account_quota.get("tos_status") or "tos_violation"
+            if active_account_quota and not eff_tos_healthy
+            else "rate_limited"
+            if eff_exhausted
+            else quota.get("tos_status") or health.get("tos_status") or "ok"
+        )
         instances.append(
             {
                 "entry_id": entry_id,
@@ -145,18 +225,20 @@ def ws_snapshot(
                 "healthy": bool(rt.health_coordinator.last_update_success),
                 "version": health.get("version"),
                 "active_account": active_em,
+                "active_account_quota": active_account_quota,
+                "quota_exhausted": eff_exhausted,
                 "plan_tier": quota.get("plan_tier"),
                 "subscription": quota.get("subscription"),
                 "weekly_budget_usd": quota.get("weekly_budget_usd"),
                 "five_hour_budget_usd": quota.get("five_hour_budget_usd"),
-                "tos_status": quota.get("tos_status") or health.get("tos_status"),
-                "tos_healthy": bool(quota.get("tos_healthy", True)),
-                "healthy_accounts": quota.get("healthy_accounts"),
-                "total_accounts": quota.get("total_accounts"),
+                "tos_status": eff_tos_status,
+                "tos_healthy": eff_tos_healthy,
+                "healthy_accounts": healthy_accounts,
+                "total_accounts": total_accounts,
                 "family_groups": quota.get("family_groups") or {},
                 "last_task_summary": health.get("last_task_summary"),
                 "last_diagnosis": health.get("last_diagnosis"),
-                "accounts": _build_account_items(quota, active_em),
+                "accounts": account_items,
             }
         )
     connection.send_result(msg["id"], {"instances": instances})

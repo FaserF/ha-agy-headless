@@ -3,9 +3,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import "./scrum-tab";
 import repoMeta from "virtual:ha-repo-meta";
 import {
+  FASERF_THEMES,
   resolveInitialPanelRoute,
   reloadIntegrationConfigEntry,
   extractFlowValues,
+  getStoredFaserfTheme,
+  setStoredFaserfTheme,
   type AboutViewState,
   type CommandPaletteItem,
   type ConfigViewState,
@@ -41,6 +44,7 @@ import {
 } from "@faserf/ha-ui";
 import { type PoolFilter, type PoolSort, renderAccountsTab } from "./accounts-tab";
 import { renderChatTab } from "./chat-tab";
+import { renderOverviewTab } from "./overview-tab";
 import { renderQuotaNapTab, type UsageSummary } from "./quotanap-tab";
 import type { AgyInstance, AgySnapshot, HassLike, QuotaNapStatus } from "./types";
 
@@ -101,6 +105,68 @@ export class AgyHeadlessPanel extends LitElement {
         overflow-x: auto;
         padding-bottom: 10px;
         margin-bottom: 8px;
+      }
+      .pool-card.is-active {
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--ha-ui-glass-border));
+      }
+      .pool-card.is-banned {
+        opacity: 0.78;
+      }
+      .pool-card-head {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .pool-email {
+        font-size: 0.9rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pool-pills {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .pool-card-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--ha-ui-glass-border);
+      }
+      .ha-topbar-right {
+        flex-shrink: 0;
+        flex-wrap: nowrap;
+        gap: 2px;
+      }
+      .ha-theme-pills {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .desktop-theme-wrap {
+        display: none;
+      }
+      .mobile-theme-btn {
+        display: inline-flex;
+      }
+      @media (min-width: 720px) {
+        .desktop-theme-wrap {
+          display: inline-flex;
+        }
+        .mobile-theme-btn {
+          display: none;
+        }
+      }
+      @media (max-width: 519px) {
+        .pulse-wrap {
+          display: inline-flex;
+          align-items: center;
+          font-size: 0;
+        }
       }
     `,
   ];
@@ -591,107 +657,29 @@ export class AgyHeadlessPanel extends LitElement {
     `;
   }
 
-  private _renderOverview() {
-    const inst = this._activeInst;
-    if (!this._snap) return renderSkeletonCards(3, 96);
-    if (!inst) {
-      return renderEmptyState({
-        title: "No Antigravity Headless Instance",
-        subtitle: "Configure Antigravity Headless in Home Assistant Settings to view health & quotas.",
-      });
+  private _cycleTheme(): void {
+    const current = getStoredFaserfTheme();
+    const idx = FASERF_THEMES.findIndex((t) => t.id === current);
+    const next = FASERF_THEMES[(idx + 1) % FASERF_THEMES.length];
+    if (next) {
+      setStoredFaserfTheme(next.id, this);
+      this.requestUpdate();
     }
-    const tone = inst.healthy ? (inst.tos_status === "rate_limited" ? "warn" : "pos") : "neg";
-    return html`
-      <div class="ha-tab-enter">
-        ${renderHeroCard({
-          eyebrow: inst.name || "Antigravity Headless",
-          value: inst.healthy ? "Online" : "Offline",
-          subtitle: inst.active_account ? `Active account: ${inst.active_account}` : "No active account reported",
-          badge: renderStatusPill(inst.tos_status || (inst.healthy ? "Healthy" : "Unreachable"), tone),
-          actions: html`
-            <button class="ha-ui-btn" @click=${() => (this._tab = "chat")}>Open Chat</button>
-            <button class="ha-ui-btn primary" ?disabled=${this._busy} @click=${() => this._refreshQuota(inst.entry_id)}>
-              Refresh Quota
-            </button>
-          `,
-        })}
+  }
 
-        <div class="ha-kpi-grid">
-          <div class="ha-glass-card">
-            <div class="ha-hero-eyebrow">Runtime</div>
-            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">${inst.instance_type}</div>
-            <div class="ha-hero-sub">${inst.version ? `v${inst.version}` : "Version unknown"}</div>
-          </div>
-          <div class="ha-glass-card">
-            <div class="ha-hero-eyebrow">Account Pool</div>
-            <div style="font-size:1.15rem;font-weight:700;margin-top:4px">
-              ${inst.healthy_accounts ?? inst.accounts?.length ?? 0} / ${inst.total_accounts ?? inst.accounts?.length ?? 0} Healthy
-            </div>
-            <div class="ha-hero-sub">
-              ${inst.plan_tier === "pro_trial"
-                ? "Pro Trial ($35/wk · $5/5h)"
-                : inst.plan_tier === "pro"
-                  ? "Pro ($100/wk · $15/5h)"
-                  : inst.plan_tier === "plus"
-                    ? "Plus ($50/wk · $8/5h)"
-                    : inst.plan_tier === "ultra"
-                      ? "Ultra ($250/wk · $25/5h)"
-                      : inst.subscription || "Auto-failover pool"}
-            </div>
-          </div>
-        </div>
-
-        <div class="ha-glass-card">
-          <div class="row-between" style="margin-bottom:10px">
-            <div>
-              <div class="ha-hero-eyebrow">Runtime & Model Controls</div>
-              <div class="ha-hero-sub">Model, execution mode, CLI update & quick actions (Ctrl+K)</div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._loadSessions()}>Sync Models</button>
-              <button class="ha-ui-btn primary" ?disabled=${this._busy} @click=${() => void this._forceUpdateAgy()}>Force Update agy</button>
-            </div>
-          </div>
-          <div class="ha-kpi-grid" style="margin-bottom:0">
-            <div>
-              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Current Model</div>
-              <div style="font-size:0.88rem;font-weight:600">${String(this._modelsInfo.currentModel || "agy default")}</div>
-            </div>
-            <div>
-              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Mode</div>
-              <select
-                class="ha-ui-btn"
-                style="padding:5px 10px;width:100%"
-                .value=${String(this._modelsInfo.currentMode || "auto")}
-                @change=${(e: Event) => void this._updateRuntimeSetting({ mode: (e.target as HTMLSelectElement).value })}
-              >
-                <option value="auto">auto</option>
-                <option value="plan">plan</option>
-                <option value="accept-edits">accept-edits</option>
-                <option value="default">default</option>
-              </select>
-            </div>
-            <div>
-              <div class="ha-hero-eyebrow" style="margin-bottom:4px">Context Window</div>
-              <div style="font-size:0.88rem;font-weight:600">${this._modelsInfo.contextWindow ? String(this._modelsInfo.contextWindow) : "—"}</div>
-            </div>
-            <div>
-              <div class="ha-hero-eyebrow" style="margin-bottom:4px">CLI Version</div>
-              <div style="font-size:0.88rem;font-weight:600">${inst.version ? `v${inst.version}` : "—"}</div>
-            </div>
-          </div>
-        </div>
-
-        ${inst.last_task_summary
-          ? html`
-              <div class="ha-glass-card">
-                <div class="ha-hero-eyebrow">Latest Task Summary</div>
-                <p style="margin:8px 0 0;font-size:0.88rem;line-height:1.45">${inst.last_task_summary}</p>
-              </div>
-            `
-          : nothing}
-      </div>
-    `;
+  private _renderOverview() {
+    return renderOverviewTab({
+      loaded: Boolean(this._snap),
+      instance: this._activeInst,
+      busy: this._busy,
+      modelsInfo: this._modelsInfo,
+      onOpenChat: () => (this._tab = "chat"),
+      onOpenPool: () => (this._tab = "accounts"),
+      onRefreshQuota: (entryId) => void this._refreshQuota(entryId),
+      onSyncModels: () => void this._loadSessions(),
+      onForceUpdate: () => void this._forceUpdateAgy(),
+      onModeChange: (mode) => void this._updateRuntimeSetting({ mode }),
+    });
   }
 
   private _renderDiagnostics() {
@@ -732,20 +720,23 @@ export class AgyHeadlessPanel extends LitElement {
   render() {
     const inst = this._activeInst;
     const tabs: HaNavItem<"overview" | "chat" | "quotanap" | "accounts" | "scrum" | "diagnostics">[] = [
-      { id: "overview", label: "Overview", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
+      { id: "overview", label: "Overview", shortLabel: "Home", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
       { id: "chat", label: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
-      { id: "quotanap", label: "QuotaNap", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2zm1 5h-2v6l5 3 1-1.7-4-2.3V7z"/></svg>` },
+      { id: "quotanap", label: "QuotaNap", shortLabel: "Quota", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2zm1 5h-2v6l5 3 1-1.7-4-2.3V7z"/></svg>` },
       { id: "accounts", label: "Pool", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
       { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
       { id: "diagnostics", label: "Logs", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>` },
     ];
     const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`;
     const actions = html`
-      ${inst ? renderConnectionPulse(inst.healthy, inst.healthy ? "Online" : "Offline") : nothing}
+      ${inst ? html`<span class="pulse-wrap">${renderConnectionPulse(inst.healthy, inst.healthy ? "Online" : "Offline")}</span>` : nothing}
       <button class="ha-icon-btn" title="Quick Search (Ctrl+K)" aria-label="Command Palette" @click=${() => { this._cmdOpen = true; this._cmdQuery = ""; }}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       </button>
-      ${renderThemeSwitcher(this)}
+      <span class="desktop-theme-wrap">${renderThemeSwitcher(this)}</span>
+      <button class="ha-icon-btn mobile-theme-btn" title="Switch Theme" aria-label="Switch Theme" @click=${() => this._cycleTheme()}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
       <button class="ha-icon-btn" ?disabled=${this._busy} title="Refresh" aria-label="Refresh" @click=${() => this._load()}>
         <svg class=${this._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>

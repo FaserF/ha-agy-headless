@@ -90,3 +90,63 @@ def test_account_pool_fractional_quota_selection() -> None:
         }
     )
     assert pool.best_switch_candidate() == "ready@example.com"
+
+
+def test_account_pool_rejects_stale_overwrite_and_empty_probe() -> None:
+    cache_mod = _load_module("cache")
+    pool = cache_mod.AccountPoolCache()
+    pool.merge_accounts(
+        {
+            "juz@example.com": {
+                "gemini_rem": 0.0,
+                "gemini_weekly_rem": 0.0,
+                "quota_exhausted": True,
+                "tos_healthy": True,
+                "eligible": False,
+                "last_checked": 2000.0,
+            }
+        }
+    )
+    # Older snapshot claiming 93.5% remaining must NOT overwrite fresher exhausted record.
+    pool.merge_accounts(
+        {
+            "juz@example.com": {
+                "gemini_rem": 93.5,
+                "gemini_weekly_rem": 0.935,
+                "quota_exhausted": False,
+                "tos_healthy": True,
+                "eligible": True,
+                "subscription": "Antigravity",
+                "last_checked": 1000.0,
+            }
+        }
+    )
+    entry = pool.export()["juz@example.com"]
+    assert entry["gemini_rem"] == 0.0
+    assert entry["quota_exhausted"] is True
+    assert entry["eligible"] is False
+    assert entry["last_checked"] == 2000.0
+    # Missing metadata IS still backfilled.
+    assert entry["subscription"] == "Antigravity"
+
+    # Unknown/empty probe must NOT clear exhaustion or downgrade last_checked.
+    pool.merge_accounts(
+        {
+            "juz@example.com": {
+                "gemini_rem": None,
+                "gemini_weekly_rem": None,
+                "quota_exhausted": False,
+                "tos_healthy": True,
+                "last_checked": 3000.0,
+            }
+        }
+    )
+    entry2 = pool.export()["juz@example.com"]
+    assert entry2["gemini_rem"] == 0.0
+    assert entry2["quota_exhausted"] is True
+    assert entry2["eligible"] is False
+    assert entry2["last_checked"] == 2000.0
+    summary = pool.summary()["accounts_summary"]["juz@example.com"]
+    assert summary["last_checked"] == 2000.0
+    assert summary["eligible"] is False
+

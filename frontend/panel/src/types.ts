@@ -25,6 +25,7 @@ export interface AccountQuota {
   tos_source_account?: string | null;
   family_group?: string | null;
   cooldown_until?: string | null;
+  last_checked?: number | null;
 }
 
 export interface AgyInstance {
@@ -35,6 +36,8 @@ export interface AgyInstance {
   healthy: boolean;
   version?: string;
   active_account?: string;
+  active_account_quota?: AccountQuota | null;
+  quota_exhausted?: boolean;
   plan_tier?: string;
   subscription?: string;
   weekly_budget_usd?: number | null;
