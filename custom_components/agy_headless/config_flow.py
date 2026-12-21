@@ -16,6 +16,8 @@ from .client import AgyHeadlessClient
 from .config_flow_base import (
     BaseConfigFlow,
     BaseOptionsFlow,
+    build_password_selector,
+    build_url_selector,
     discover_companion_entries,
 )
 from .const import (
@@ -483,19 +485,19 @@ class AgyHeadlessOptionsFlow(BaseOptionsFlow):
                 ): bool,
                 vol.Optional(
                     CONF_MCPHUB_URL, default=current.get(CONF_MCPHUB_URL, "")
-                ): str,
+                ): build_url_selector(),
                 vol.Optional(
                     CONF_MCPHUB_API_KEY, default=current.get(CONF_MCPHUB_API_KEY, "")
-                ): str,
+                ): build_password_selector(),
                 vol.Optional(
                     CONF_PASEO_ENABLED, default=current.get(CONF_PASEO_ENABLED, False)
                 ): bool,
                 vol.Optional(
                     CONF_PASEO_URL, default=current.get(CONF_PASEO_URL, "")
-                ): str,
+                ): build_url_selector(),
                 vol.Optional(
                     CONF_PASEO_API_KEY, default=current.get(CONF_PASEO_API_KEY, "")
-                ): str,
+                ): build_password_selector(),
             }
         )
         return self.async_show_form(
