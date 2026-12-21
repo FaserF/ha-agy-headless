@@ -9,6 +9,7 @@ import {
   type AboutViewState,
   type ConfigViewState,
   type HaChatMessage,
+  type HaChatSessionItem,
   type HaNavItem,
   fetchOpenGitHubIssues,
   haAboutStyles,
@@ -23,17 +24,20 @@ import {
   renderConfigView,
   renderConnectionPulse,
   renderEmptyState,
+  renderGlassModal,
   renderHaNav,
   renderHaTopBar,
   renderHeroCard,
   renderSkeletonCards,
   renderStatusPill,
   renderToast,
+  ScrollChromeController,
+  SilentRefreshController,
   submitIntegrationOptionsFlow,
 } from "@faserf/ha-ui";
-import { type PoolFilter, renderAccountsTab } from "./accounts-tab";
+import { type PoolFilter, type PoolSort, renderAccountsTab } from "./accounts-tab";
 import { renderChatTab } from "./chat-tab";
-import { renderQuotaNapTab } from "./quotanap-tab";
+import { renderQuotaNapTab, type UsageSummary } from "./quotanap-tab";
 import type { AgyInstance, AgySnapshot, HassLike, QuotaNapStatus } from "./types";
 
 type TabId = "chat" | "overview" | "quotanap" | "accounts" | "scrum" | "diagnostics" | "system";
@@ -100,7 +104,20 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _tab: TabId = "overview";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
-  @state() private _chatMode: "embedded" | "native" = "embedded";
+  @state() private _chatMode: "embedded" | "native" = "native";
+  @state() private _sessions: HaChatSessionItem[] = [];
+  @state() private _activeSessionId = "";
+  @state() private _sessionSearch = "";
+  @state() private _sessionsLoading = false;
+  @state() private _usage: UsageSummary | null = null;
+  @state() private _oauthOpen = false;
+  @state() private _oauthStatus = "";
+  @state() private _oauthUrl = "";
+  @state() private _oauthCode = "";
+  @state() private _oauthError = "";
+  @state() private _oauthBusy = false;
+  private _scrollChrome?: ScrollChromeController;
+  private _silentRefresh?: SilentRefreshController;
   @state() private _about: AboutViewState = {
     subTab: "overview",
     readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview",
@@ -116,6 +133,7 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _msg = "";
   @state() private _err = "";
   @state() private _poolFilter: PoolFilter = "all";
+  @state() private _poolSort: PoolSort = "priority";
   @state() private _poolQuery = "";
 
   private get _activeInst(): AgyInstance | undefined {
@@ -206,6 +224,23 @@ export class AgyHeadlessPanel extends LitElement {
       this._sysTab = initial.sysTab;
       this._preferredEntryId = initial.entryId;
     }
+    this._scrollChrome = new ScrollChromeController(this);
+    this._scrollChrome.attach();
+    this._silentRefresh = new SilentRefreshController({
+      intervalMs: 60_000,
+      load: async (silent) => {
+        if (!this.hass) return;
+        await this._load(silent);
+      },
+      onStateChange: () => this.requestUpdate(),
+    });
+    this._silentRefresh.start();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._scrollChrome?.detach();
+    this._silentRefresh?.stop();
   }
 
   willUpdate(changed: Map<string, unknown>): void {
@@ -213,24 +248,133 @@ export class AgyHeadlessPanel extends LitElement {
       void this._loadConfig(this._preferredEntryId);
     }
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
-      void this._load();
+      void this._load(false);
     }
   }
 
-  private async _load(): Promise<void> {
+  private async _load(silent = false): Promise<void> {
     if (!this.hass) return;
-    this._busy = true;
+    if (!silent) this._busy = true;
     this._err = "";
     try {
       this._snap = await this.hass.callWS<AgySnapshot>({ type: "agy_headless/snapshot" });
       if (!this._selectedEntryId && this._snap.instances.length) {
         this._selectedEntryId = this._snap.instances[0].entry_id;
       }
-      if (this._tab === "quotanap") void this._loadQuotaNap("status");
+      if (this._tab === "quotanap") {
+        void this._loadQuotaNap("status");
+        void this._loadUsage();
+      }
+      if (this._tab === "chat" && !this._sessions.length) void this._loadSessions();
     } catch (err) {
-      this._err = `Failed to load snapshot: ${err instanceof Error ? err.message : String(err)}`;
+      if (!silent) this._err = `Failed to load snapshot: ${err instanceof Error ? err.message : String(err)}`;
     } finally {
-      this._busy = false;
+      if (!silent) this._busy = false;
+    }
+  }
+
+  private async _loadSessions(): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    this._sessionsLoading = true;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; sessions?: Array<Record<string, unknown>> }>({
+        type: "agy_headless/sessions",
+        entry_id: inst.entry_id,
+      });
+      const list = Array.isArray(res?.sessions) ? res.sessions : [];
+      this._sessions = list.map((s, idx) => ({
+        id: String(s.id || s.session_id || s.sessionId || `s-${idx}`),
+        title: String(s.title || s.name || `Chat ${idx + 1}`),
+        subtitle: String(s.summary || s.cwd || s.project || ""),
+        meta: s.updated_at ? String(s.updated_at).slice(11, 16) : undefined,
+        pinned: Boolean(s.pinned),
+      }));
+    } catch {
+      this._sessions = [];
+    } finally {
+      this._sessionsLoading = false;
+    }
+  }
+
+  private async _loadUsage(): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; summary?: UsageSummary }>({
+        type: "agy_headless/usage",
+        entry_id: inst.entry_id,
+      });
+      if (res?.summary) this._usage = res.summary;
+    } catch {
+      // keep previous usage snapshot
+    }
+  }
+
+  private _exportUsage(): void {
+    const blob = new Blob([JSON.stringify(this._usage ?? {}, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `antigravity-usage-${this._activeInst?.name || "node"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private async _openOAuthModal(): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    this._oauthOpen = true;
+    this._oauthError = "";
+    this._oauthUrl = "";
+    this._oauthCode = "";
+    this._oauthStatus = "Generating Google OAuth sign-in link…";
+    this._oauthBusy = true;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; url?: string; error?: string; status?: string }>({
+        type: "agy_headless/oauth_login",
+        action: "start",
+        entry_id: inst.entry_id,
+      });
+      if (res?.url) {
+        this._oauthUrl = res.url;
+        this._oauthStatus = "Open the link below, sign in, and paste the code or callback URL.";
+      } else {
+        this._oauthError = res?.error || "Could not generate Google OAuth URL.";
+        this._oauthStatus = "";
+      }
+    } catch (err) {
+      this._oauthError = err instanceof Error ? err.message : String(err);
+      this._oauthStatus = "";
+    } finally {
+      this._oauthBusy = false;
+    }
+  }
+
+  private async _submitOAuthCode(): Promise<void> {
+    const inst = this._activeInst;
+    const code = this._oauthCode.trim();
+    if (!this.hass || !inst || !code) return;
+    this._oauthBusy = true;
+    this._oauthError = "";
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string; status?: string }>({
+        type: "agy_headless/oauth_login",
+        action: "code",
+        code,
+        entry_id: inst.entry_id,
+      });
+      if (res?.ok) {
+        this._oauthOpen = false;
+        this._msg = "Google account linked successfully.";
+        await this._load(true);
+      } else {
+        this._oauthError = res?.error || "Verification failed.";
+      }
+    } catch (err) {
+      this._oauthError = err instanceof Error ? err.message : String(err);
+    } finally {
+      this._oauthBusy = false;
     }
   }
 
@@ -452,7 +596,7 @@ export class AgyHeadlessPanel extends LitElement {
     return html`
       ${renderHaTopBar({
         host: this,
-        title: "Antigravity Headless",
+        title: "Antigravity",
         icon,
         actions,
         showBack: this._tab !== "overview",
@@ -467,30 +611,48 @@ export class AgyHeadlessPanel extends LitElement {
                 instance: inst,
                 mode: this._chatMode,
                 onModeChange: (m) => (this._chatMode = m),
+                sessions: this._sessions,
+                activeSessionId: this._activeSessionId,
+                sessionSearch: this._sessionSearch,
+                loadingSessions: this._sessionsLoading,
+                onSearchChange: (q) => (this._sessionSearch = q),
+                onSelectSession: (id) => (this._activeSessionId = id),
+                onNewSession: () => {
+                  this._activeSessionId = "";
+                  this._messages = [];
+                },
                 messages: this._messages,
                 draft: this._chatDraft,
                 sending: this._chatSending,
                 onDraftChange: (v) => (this._chatDraft = v),
                 onSend: () => void this._sendPrompt(),
+                cliVersion: inst?.version,
               })
             : this._tab === "quotanap"
               ? renderQuotaNapTab({
                   instance: inst,
                   status: this._quotanap,
+                  usage: this._usage,
                   loading: this._quotanapLoading,
                   busy: this._busy || this._quotanapLoading,
                   onAction: (a) => void this._loadQuotaNap(a),
+                  onRefreshUsage: () => void this._loadUsage(),
+                  onExportUsage: () => this._exportUsage(),
                 })
               : this._tab === "accounts"
                 ? renderAccountsTab({
                     instance: inst,
                     loaded: Boolean(this._snap),
                     filter: this._poolFilter,
+                    sort: this._poolSort,
                     query: this._poolQuery,
                     busy: this._busy,
                     onFilterChange: (f) => (this._poolFilter = f),
+                    onSortChange: (s) => (this._poolSort = s),
                     onQueryChange: (q) => (this._poolQuery = q),
                     onRefresh: () => void this._refreshQuota(inst?.entry_id),
+                    onOpenOverview: () => (this._tab = "overview"),
+                    onAddAccount: () => void this._openOAuthModal(),
                   })
                 : this._tab === "scrum"
                   ? html`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>`
@@ -549,15 +711,50 @@ export class AgyHeadlessPanel extends LitElement {
         this._tab === "system" ? "overview" : this._tab,
         (id) => {
           this._tab = id;
-          if (id === "quotanap") void this._loadQuotaNap("status");
+          this._scrollChrome?.reveal();
+          if (id === "quotanap") {
+            void this._loadQuotaNap("status");
+            void this._loadUsage();
+          }
+          if (id === "chat") void this._loadSessions();
         },
-        "Antigravity Headless sections",
+        "Antigravity sections",
         {
           active: this._tab === "system",
           label: "Config & About",
-          onClick: () => this._openSystem(this._sysTab),
+          onClick: () => {
+            this._scrollChrome?.reveal();
+            this._openSystem(this._sysTab);
+          },
         },
       )}
+      ${this._oauthOpen
+        ? renderGlassModal({
+            title: "Sign in with Google",
+            onClose: () => (this._oauthOpen = false),
+            body: html`
+              <div style="display:flex;flex-direction:column;gap:12px">
+                ${this._oauthStatus ? html`<div style="font-size:0.86rem;color:var(--muted)">${this._oauthStatus}</div>` : nothing}
+                ${this._oauthError ? html`<div style="font-size:0.84rem;color:var(--neg)">${this._oauthError}</div>` : nothing}
+                ${this._oauthUrl
+                  ? html`<a class="ha-ui-btn primary" href=${this._oauthUrl} target="_blank" rel="noopener noreferrer">Open Google Sign-In ↗</a>`
+                  : nothing}
+                <input
+                  type="text"
+                  class="ha-ui-btn"
+                  style="width:100%;text-align:left;font-weight:400"
+                  placeholder="Paste authorization code or callback URL…"
+                  .value=${this._oauthCode}
+                  @input=${(e: Event) => (this._oauthCode = (e.target as HTMLInputElement).value)}
+                />
+                <div style="display:flex;justify-content:flex-end;gap:8px">
+                  <button class="ha-ui-btn" @click=${() => (this._oauthOpen = false)}>Cancel</button>
+                  <button class="ha-ui-btn primary" ?disabled=${this._oauthBusy || !this._oauthCode.trim()} @click=${() => void this._submitOAuthCode()}>Verify & Link</button>
+                </div>
+              </div>
+            `,
+          })
+        : nothing}
       ${renderToast(this._err || this._msg, this._err ? "err" : "ok", undefined, undefined, () => {
         this._err = "";
         this._msg = "";

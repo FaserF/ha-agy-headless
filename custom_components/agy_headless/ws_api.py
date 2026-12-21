@@ -61,17 +61,53 @@ def ws_snapshot(
             if not tos_ok:
                 pct = 0.0
                 c_pct = 0.0
+            no_data = g_rem is None and gw_rem is None
+            exhausted = bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 0.01)
+            if not tos_ok:
+                eff_status = "tos_violation"
+            elif exhausted:
+                eff_status = "quota_exhausted"
+            elif no_data:
+                eff_status = "unknown"
+            else:
+                eff_status = "ok"
+            tier_labels = {
+                "ultra": "Ultra",
+                "pro": "Pro",
+                "plus": "Plus",
+                "pro_trial": "Pro Trial",
+                "free": "Free",
+            }
+            plan_tier = str(info.get("plan_tier") or "unknown").lower()
+            tier_label = info.get("subscription") or tier_labels.get(plan_tier) or "Unknown"
+            wk_reset = info.get("gemini_weekly_reset")
+            avail_at = info.get("available_at") or (wk_reset if exhausted else info.get("gemini_reset"))
+            rank_tier = int(info.get("rank_tier")) if isinstance(info.get("rank_tier"), int) else (
+                4 if eff_status == "tos_violation"
+                else 3 if eff_status == "unknown"
+                else 2 if eff_status == "quota_exhausted"
+                else (0 if not wk_reset else 1)
+            )
             items.append(
                 {
                     "email": em,
                     "active": bool(active_em and em == active_em),
                     "quota_pct": pct,
+                    "gemini_weekly_pct": (
+                        round(float(gw_rem) * 100.0, 1) if isinstance(gw_rem, (int, float)) and float(gw_rem) <= 1.0
+                        else (round(float(gw_rem), 1) if isinstance(gw_rem, (int, float)) else None)
+                    ),
                     "claude_pct": c_pct,
-                    "tier": info.get("subscription") or "Ready",
-                    "plan_tier": info.get("plan_tier") or "unknown",
+                    "tier": tier_label,
+                    "plan_tier": plan_tier,
+                    "status": eff_status,
+                    "rank_tier": rank_tier,
+                    "weekly_started": bool(wk_reset),
+                    "gemini_weekly_reset": wk_reset,
+                    "available_at": avail_at,
                     "weekly_budget_usd": info.get("weekly_budget_usd"),
                     "five_hour_budget_usd": info.get("five_hour_budget_usd"),
-                    "rate_limited": bool(info.get("quota_exhausted", False)) or (pct is not None and pct <= 5.0),
+                    "rate_limited": exhausted or (pct is not None and pct <= 5.0),
                     "tos_healthy": tos_ok,
                     "tos_status": info.get("tos_status") or "ok",
                     "tos_source_account": info.get("tos_source_account"),
@@ -79,6 +115,14 @@ def ws_snapshot(
                     "cooldown_until": info.get("gemini_reset"),
                 }
             )
+        # Default deterministic 7d-first priority sort
+        items.sort(
+            key=lambda x: (
+                int(x.get("rank_tier", 3)),
+                str(x.get("gemini_weekly_reset") or x.get("available_at") or "9999-12-31T23:59:59Z"),
+                str(x.get("email") or "").lower(),
+            )
+        )
         return items
 
     for entry_id, rt in entries.items():
@@ -222,6 +266,196 @@ async def ws_quotanap_action(
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
 
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/sessions",
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_sessions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return sessions/threads, available models, and current settings from the instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "sessions": [], "models": [], "settings": {}})
+        return
+    try:
+        threads = await rt.client.async_scrum_request("GET", "api/threads")
+    except Exception:
+        threads = {}
+    try:
+        models = await rt.client.async_scrum_request("GET", "api/models")
+    except Exception:
+        models = {}
+    try:
+        settings = await rt.client.async_scrum_request("GET", "api/settings")
+    except Exception:
+        settings = {}
+    raw_sessions = (
+        threads.get("threads") or threads.get("sessions") or []
+        if isinstance(threads, dict)
+        else (threads if isinstance(threads, list) else [])
+    )
+    connection.send_result(
+        msg["id"],
+        {
+            "ok": True,
+            "sessions": raw_sessions,
+            "models": models if isinstance(models, dict) else {},
+            "settings": settings if isinstance(settings, dict) else {},
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/send_prompt",
+            vol.Required("prompt"): str,
+            vol.Optional("entry_id"): str,
+            vol.Optional("model"): str,
+            vol.Optional("cwd"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_send_prompt(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Dispatch a prompt from the native HA Chat UI to the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    payload: dict[str, Any] = {"prompt": str(msg["prompt"])}
+    if msg.get("model"):
+        payload["model"] = str(msg["model"])
+    if msg.get("cwd"):
+        payload["cwd"] = str(msg["cwd"])
+    try:
+        res = await rt.client.async_scrum_request("POST", "api/sdk/run", payload=payload)
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"output": str(res)})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/oauth_login",
+            vol.Required("action"): vol.In(["start", "status", "cancel", "code"]),
+            vol.Optional("entry_id"): str,
+            vol.Optional("code"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_oauth_login(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Drive Google OAuth sign-in natively from the HA panel (no iframe)."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    action = str(msg["action"])
+    try:
+        if action == "code":
+            res = await rt.client.async_scrum_request(
+                "POST", "api/accounts/login/code", payload={"code": str(msg.get("code") or "")}
+            )
+        else:
+            res = await rt.client.async_scrum_request("POST", "api/accounts/login", payload={"action": action})
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/usage",
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_usage(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Fetch local-first Usage & Speed Monitor telemetry from the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "summary": {"available": False}, "sessions": []})
+        return
+    try:
+        summary = await rt.client.async_scrum_request("GET", "api/usage/summary")
+    except Exception:
+        summary = {"available": False}
+    try:
+        sessions = await rt.client.async_scrum_request("GET", "api/usage/sessions")
+    except Exception:
+        sessions = {"sessions": []}
+    connection.send_result(
+        msg["id"],
+        {
+            "ok": True,
+            "summary": summary if isinstance(summary, dict) else {"available": False},
+            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else []) or [],
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/update_settings",
+            vol.Optional("entry_id"): str,
+            vol.Optional("updates"): dict,
+            vol.Optional("action"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_update_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Update Antigravity settings or trigger CLI update on the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    try:
+        if msg.get("action") == "force_update":
+            res = await rt.client.async_scrum_request("POST", "update-cli", payload={})
+        else:
+            res = await rt.client.async_scrum_request(
+                "POST", "api/settings", payload={"updates": msg.get("updates") or {}}
+            )
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
 def async_register_ws_api(hass: HomeAssistant) -> None:
     """Register agy_headless WebSocket commands once."""
     if hass.data.get(f"{DOMAIN}_ws_registered"):
@@ -230,4 +464,9 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_scrum_state)
     websocket_api.async_register_command(hass, ws_scrum_action)
     websocket_api.async_register_command(hass, ws_quotanap_action)
+    websocket_api.async_register_command(hass, ws_sessions)
+    websocket_api.async_register_command(hass, ws_send_prompt)
+    websocket_api.async_register_command(hass, ws_oauth_login)
+    websocket_api.async_register_command(hass, ws_usage)
+    websocket_api.async_register_command(hass, ws_update_settings)
     hass.data[f"{DOMAIN}_ws_registered"] = True

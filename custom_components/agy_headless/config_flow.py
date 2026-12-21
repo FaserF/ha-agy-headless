@@ -19,9 +19,14 @@ from .const import (
     CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
     CONF_AUTO_SYNC_INTEGRATIONS,
+    CONF_CHAT_MODEL,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
     CONF_FREE_TIER_SCAN_INTERVAL,
+    CONF_HA_CHAT_AUTO_CLEANUP,
+    CONF_HA_CHAT_MAX_KEEP,
+    CONF_HA_CHAT_PROJECT_NAME,
+    CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_INSTANCE_TYPE,
     CONF_JITTER_SECONDS,
@@ -35,15 +40,21 @@ from .const import (
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
+    CONF_SYSTEM_PROMPT,
     DEFAULT_ADDON_NAME,
     DEFAULT_ADDON_SLUG,
     DEFAULT_FALLBACK_PROVIDER,
     DEFAULT_FREE_TIER_SCAN_INTERVAL,
+    DEFAULT_HA_CHAT_AUTO_CLEANUP,
+    DEFAULT_HA_CHAT_MAX_KEEP,
+    DEFAULT_HA_CHAT_PROJECT_NAME,
+    DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES,
     DEFAULT_HEALTH_SCAN_INTERVAL,
     DEFAULT_JITTER_SECONDS,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
+    DEFAULT_SYSTEM_PROMPT,
     DOMAIN,
     INSTANCE_TYPE_ADDON,
     INSTANCE_TYPE_REMOTE,
@@ -317,11 +328,44 @@ class AgyHeadlessOptionsFlow(BaseOptionsFlow):
     """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show options menu: general settings, companion integrations sync, or account login/logout."""
+        """Show options menu: general settings, AI chat lifecycle, companion integrations sync, or account login/logout."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["settings", "integrations", "accounts"],
+            menu_options=["settings", "ai_chat", "integrations", "accounts"],
         )
+
+    async def async_step_ai_chat(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure native HA AI chat model, prompt, and auto-rotating 'Home Assistant Chats' project."""
+        current = {**self.config_entry.data, **self.config_entry.options}
+        if user_input is not None:
+            merged = {**self.config_entry.options, **user_input}
+            return self.async_create_entry(title="", data=merged)
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_HA_CHAT_PROJECT_NAME,
+                    default=str(current.get(CONF_HA_CHAT_PROJECT_NAME) or DEFAULT_HA_CHAT_PROJECT_NAME),
+                ): str,
+                vol.Optional(
+                    CONF_HA_CHAT_MAX_KEEP,
+                    default=int(current.get(CONF_HA_CHAT_MAX_KEEP, DEFAULT_HA_CHAT_MAX_KEEP)),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=20)),
+                vol.Optional(
+                    CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
+                    default=int(current.get(CONF_HA_CHAT_ROTATE_AFTER_MESSAGES, DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES)),
+                ): vol.All(vol.Coerce(int), vol.Range(min=2, max=500)),
+                vol.Optional(
+                    CONF_HA_CHAT_AUTO_CLEANUP,
+                    default=bool(current.get(CONF_HA_CHAT_AUTO_CLEANUP, DEFAULT_HA_CHAT_AUTO_CLEANUP)),
+                ): bool,
+                vol.Optional(CONF_CHAT_MODEL, default=str(current.get(CONF_CHAT_MODEL) or "")): str,
+                vol.Optional(
+                    CONF_SYSTEM_PROMPT,
+                    default=str(current.get(CONF_SYSTEM_PROMPT) or DEFAULT_SYSTEM_PROMPT),
+                ): str,
+            }
+        )
+        return self.async_show_form(step_id="ai_chat", data_schema=cast(Any, schema))
 
     async def async_step_integrations(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure and auto-discover ha-mcphub & Paseo Add-on sync."""

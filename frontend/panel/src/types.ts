@@ -9,6 +9,12 @@ export interface AccountQuota {
   active?: boolean;
   tier?: string;
   plan_tier?: string;
+  status?: string;
+  rank_tier?: number;
+  weekly_started?: boolean;
+  gemini_weekly_pct?: number | null;
+  gemini_weekly_reset?: string | null;
+  available_at?: string | null;
   weekly_budget_usd?: number | null;
   five_hour_budget_usd?: number | null;
   quota_pct?: number | null;

@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 STATIC_PATH: Final = Path(__file__).resolve().parent.parent / "static"
 STATIC_URL: Final = f"/{DOMAIN}_static"
 PANEL_URL_PATH: Final = "agy-headless"
-PANEL_TITLE: Final = "Antigravity Headless"
-PANEL_ICON: Final = "mdi:robot-outline"
+PANEL_TITLE: Final = "Antigravity"
+PANEL_ICON: Final = "mdi:rocket-launch"
 PANEL_ELEMENT: Final = "agy-headless-panel"
 PANEL_ENTRY: Final = "agy-headless-panel.js"
 

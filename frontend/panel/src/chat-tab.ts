@@ -1,9 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import {
   type HaChatMessage,
-  getStoredFaserfTheme,
-  renderChatComposer,
-  renderChatThread,
+  type HaChatSessionItem,
+  renderChatMasterDetail,
   renderEmptyState,
   renderSegmentedControl,
   renderStatusPill,
@@ -14,11 +13,19 @@ export interface ChatTabOptions {
   instance?: AgyInstance;
   mode: "embedded" | "native";
   onModeChange: (m: "embedded" | "native") => void;
+  sessions: ReadonlyArray<HaChatSessionItem>;
+  activeSessionId: string;
+  sessionSearch: string;
+  loadingSessions?: boolean;
+  onSearchChange: (q: string) => void;
+  onSelectSession: (id: string) => void;
+  onNewSession: () => void;
   messages: HaChatMessage[];
   draft: string;
   sending: boolean;
   onDraftChange: (v: string) => void;
   onSend: () => void;
+  cliVersion?: string;
 }
 
 export function renderChatTab(opts: ChatTabOptions): TemplateResult {
@@ -26,29 +33,36 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
   if (!inst) {
     return renderEmptyState({
       title: "No Active Instance",
-      subtitle: "Configure Antigravity Headless in Home Assistant Settings first.",
+      subtitle: "Configure Antigravity in Home Assistant Settings first.",
     });
   }
   const hasIngress = Boolean(inst.ingress_url);
   const useEmbedded = hasIngress && opts.mode === "embedded";
-  const theme = getStoredFaserfTheme();
-  const embedSrc = hasIngress
-    ? `${inst.ingress_url}${String(inst.ingress_url).includes("?") ? "&" : "?"}theme=${encodeURIComponent(theme)}`
-    : "";
+  const q = opts.sessionSearch.trim().toLowerCase();
+  const filteredSessions = q
+    ? opts.sessions.filter(
+        (s) => s.title.toLowerCase().includes(q) || (s.subtitle || "").toLowerCase().includes(q),
+      )
+    : opts.sessions;
+
+  const activeSession = opts.sessions.find((s) => s.id === opts.activeSessionId);
 
   return html`
     <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:8px">
+      <div class="row-between">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           ${renderStatusPill(inst.name, inst.healthy ? "pos" : "neg")}
-          ${hasIngress ? renderStatusPill("Full ACP Chat + /btw + /artifact", "accent") : renderStatusPill("Remote Dispatch", "neutral")}
+          ${opts.cliVersion || inst.version
+            ? renderStatusPill(`v${opts.cliVersion || inst.version}`, "accent")
+            : nothing}
+          ${inst.active_account ? renderStatusPill(inst.active_account, "neutral") : nothing}
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           ${hasIngress
             ? renderSegmentedControl(
                 [
-                  { id: "embedded", label: "Full Chat UI" },
-                  { id: "native", label: "Quick Dispatch" },
+                  { id: "native", label: "Unified Chat" },
+                  { id: "embedded", label: "Raw Ingress" },
                 ],
                 opts.mode,
                 opts.onModeChange,
@@ -63,32 +77,40 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
 
       ${useEmbedded
         ? html`
-            <div class="ha-glass-card" style="padding:0;overflow:hidden;height:calc(100vh - 205px);min-height:480px">
+            <div class="ha-glass-card" style="padding:0;overflow:hidden;height:calc(100dvh - 205px);min-height:480px">
               <iframe
-                src=${embedSrc}
-                title="${inst.name} Chat"
+                src=${inst.ingress_url!}
+                title="${inst.name} Raw Ingress"
                 style="width:100%;height:100%;border:0;display:block;background:transparent"
                 allow="microphone; clipboard-read; clipboard-write"
               ></iframe>
             </div>
           `
-        : html`
-            <div class="ha-chat-shell">
-              ${renderChatThread(
-                opts.messages,
-                `Dispatch to ${inst.name}`,
-                "Send a prompt directly to this remote Antigravity instance.",
-              )}
-              ${renderChatComposer({
-                value: opts.draft,
-                placeholder: `Ask ${inst.name} to analyze, code, or run a task...`,
-                sending: opts.sending,
-                sendLabel: "Dispatch",
-                onInput: opts.onDraftChange,
-                onSend: opts.onSend,
-              })}
-            </div>
-          `}
+        : renderChatMasterDetail({
+            sidebarTitle: `${inst.name} · Chats`,
+            sessions: filteredSessions,
+            activeSessionId: opts.activeSessionId,
+            searchValue: opts.sessionSearch,
+            loading: opts.loadingSessions,
+            onSearch: opts.onSearchChange,
+            onSelectSession: opts.onSelectSession,
+            onNewSession: opts.onNewSession,
+            urlParamKey: "chat",
+            headerTitle: activeSession?.title ?? `New Chat · ${inst.name}`,
+            headerSubtitle: activeSession?.subtitle ?? "Direct native Antigravity workspace dispatch",
+            headerActions: html`${renderStatusPill(inst.healthy ? "Connected" : "Offline", inst.healthy ? "pos" : "neg")}`,
+            messages: opts.messages,
+            emptyTitle: `Chat with ${inst.name}`,
+            emptySubtitle: "Select a conversation or send a prompt to start immediately.",
+            composer: {
+              value: opts.draft,
+              placeholder: `Ask ${inst.name} to code, inspect HA, or run a task…`,
+              sending: opts.sending,
+              sendLabel: "Send",
+              onInput: opts.onDraftChange,
+              onSend: opts.onSend,
+            },
+          })}
     </div>
   `;
 }

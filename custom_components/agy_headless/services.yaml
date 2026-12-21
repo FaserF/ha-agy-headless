@@ -214,3 +214,146 @@ add_scrum_subtask:
       selector:
         text:
           multiline: true
+
+execute_ai_task:
+  name: Execute AI Task
+  description: Run an AI prompt using Antigravity Headless.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    prompt:
+      name: Prompt
+      required: true
+      selector:
+        text:
+          multiline: true
+    model:
+      name: Model
+      selector:
+        text:
+    system_prompt:
+      name: System Prompt
+      selector:
+        text:
+          multiline: true
+
+analyze_camera:
+  name: Analyze Camera
+  description: Analyze a Home Assistant camera entity with Antigravity.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    camera_entity_id:
+      name: Camera Entity
+      required: true
+      selector:
+        entity:
+          domain: camera
+    prompt:
+      name: Prompt
+      selector:
+        text:
+
+suggest_automations:
+  name: Suggest Automations
+  description: Suggest practical Home Assistant automations via Antigravity.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    custom_prompt:
+      name: Custom Prompt
+      selector:
+        text:
+
+generate_home_briefing:
+  name: Generate Home Briefing
+  description: Create a concise Home Assistant status briefing.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    language:
+      name: Language
+      default: "de"
+      selector:
+        text:
+    custom_focus:
+      name: Custom Focus
+      selector:
+        text:
+
+generate_image:
+  name: Generate Image
+  description: Generate an image description or asset using Antigravity.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    prompt:
+      name: Prompt
+      required: true
+      selector:
+        text:
+
+rotate_account:
+  name: Rotate Account
+  description: Switch to a specified account or force a quota refresh.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    account:
+      name: Account Email
+      selector:
+        text:
+
+new_ha_chat:
+  name: New Home Assistant Chat
+  description: Start a fresh chat in 'Home Assistant Chats' and prune old chats in that project only.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    project:
+      name: Project Name
+      default: "Home Assistant Chats"
+      selector:
+        text:
+    keep:
+      name: Max Chats To Keep
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 20
+
+cleanup_ha_chats:
+  name: Cleanup Home Assistant Chats
+  description: Delete older chats strictly inside 'Home Assistant Chats', keeping the newest N chats.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    project:
+      name: Project Name
+      default: "Home Assistant Chats"
+      selector:
+        text:
+    keep:
+      name: Max Chats To Keep
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 20

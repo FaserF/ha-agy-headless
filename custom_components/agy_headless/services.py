@@ -438,3 +438,141 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ),
         ),
     )
+
+    # --- Native HA AI Parity Services (ha-omniroute parity) + Home Assistant Chats lifecycle ---
+    async def _run_sdk_prompt(rt: Any, prompt: str, model: str | None = None) -> dict[str, Any]:
+        client = rt.client
+        base = getattr(client, "_base_url", "")
+        headers = client._headers() if hasattr(client, "_headers") else {}
+        if not base:
+            return {"ok": False, "error": "no_base_url"}
+        payload: dict[str, Any] = {"prompt": prompt, "cwd": "/homeassistant"}
+        if model:
+            payload["model"] = model
+        try:
+            async with client._session.post(
+                f"{base}/api/sdk/run",
+                json=payload,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=90),
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    return {"ok": True, "text": str(data.get("output") or data.get("text") or "").strip(), "raw": data}
+                return {"ok": False, "error": f"HTTP {resp.status}"}
+        except (aiohttp.ClientError, TimeoutError) as err:
+            return {"ok": False, "error": str(err)}
+
+    async def _handle_execute_ai_task(call: ServiceCall) -> dict[str, Any]:
+        prompt = str(call.data["prompt"])
+        sys_p = str(call.data.get("system_prompt") or "").strip()
+        full = f"{sys_p}\n\n{prompt}" if sys_p else prompt
+        model = str(call.data.get("model") or "").strip() or None
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await _run_sdk_prompt(rt, full, model=model)
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_analyze_camera(call: ServiceCall) -> dict[str, Any]:
+        cam_id = str(call.data["camera_entity_id"])
+        prompt = str(call.data.get("prompt") or f"Describe the current state of camera {cam_id}.")
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await _run_sdk_prompt(rt, f"Camera entity: {cam_id}\n{prompt}")
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_suggest_automations(call: ServiceCall) -> dict[str, Any]:
+        custom = str(call.data.get("custom_prompt") or "").strip()
+        prompt = f"Suggest practical Home Assistant automations. {custom}".strip()
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await _run_sdk_prompt(rt, prompt)
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_home_briefing(call: ServiceCall) -> dict[str, Any]:
+        lang = str(call.data.get("language") or "de")
+        focus = str(call.data.get("custom_focus") or "").strip()
+        prompt = f"Create a concise Home Assistant status briefing in {lang}. {focus}".strip()
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await _run_sdk_prompt(rt, prompt)
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_generate_image(call: ServiceCall) -> dict[str, Any]:
+        prompt = str(call.data["prompt"])
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await _run_sdk_prompt(rt, f"Generate image description or asset for: {prompt}")
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_rotate_account(call: ServiceCall) -> dict[str, Any]:
+        target = str(call.data.get("account") or "").strip()
+        for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            if target and hasattr(rt.client, "async_switch_account"):
+                res = await rt.client.async_switch_account(target)
+                await rt.quota_coordinator.async_force_refresh()
+                return {"ok": True, "entry_id": eid, "result": res}
+            await rt.quota_coordinator.async_force_refresh()
+            return {"ok": True, "entry_id": eid, "active_account": (rt.quota_coordinator.data or {}).get("active_account")}
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_new_ha_chat(call: ServiceCall) -> dict[str, Any]:
+        project = str(call.data.get("project") or "Home Assistant Chats").strip()
+        keep = max(1, int(call.data.get("keep", 2)))
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            base = getattr(rt.client, "_base_url", "")
+            headers = rt.client._headers() if hasattr(rt.client, "_headers") else {}
+            if base:
+                async with rt.client._session.post(
+                    f"{base}/api/sessions/ha-chat/rotate",
+                    json={"project": project, "keep": keep, "reason": "service_call"},
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=15),
+                ) as resp:
+                    return dict(await resp.json()) if resp.status == 200 else {"ok": False, "error": f"HTTP {resp.status}"}
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_cleanup_ha_chats(call: ServiceCall) -> dict[str, Any]:
+        from urllib.parse import quote
+
+        project = str(call.data.get("project") or "Home Assistant Chats").strip()
+        keep = max(0, int(call.data.get("keep", 2)))
+        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            base = getattr(rt.client, "_base_url", "")
+            headers = rt.client._headers() if hasattr(rt.client, "_headers") else {}
+            if base:
+                async with rt.client._session.delete(
+                    f"{base}/api/sessions/project/{quote(project, safe='')}/prune?keep={keep}",
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=15),
+                ) as resp:
+                    return dict(await resp.json()) if resp.status == 200 else {"ok": False, "error": f"HTTP {resp.status}"}
+        return {"ok": False, "error": "no_instance"}
+
+    hass.services.async_register(
+        DOMAIN, "execute_ai_task", _handle_execute_ai_task, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Required("prompt"): cv.string, vol.Optional("model"): cv.string, vol.Optional("system_prompt"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "analyze_camera", _handle_analyze_camera, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Required("camera_entity_id"): cv.entity_id, vol.Optional("prompt"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "suggest_automations", _handle_suggest_automations, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("custom_prompt"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "generate_home_briefing", _handle_home_briefing, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("language", default="de"): cv.string, vol.Optional("custom_focus"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "generate_image", _handle_generate_image, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Required("prompt"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "rotate_account", _handle_rotate_account, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("account"): cv.string})),
+    )
+    hass.services.async_register(
+        DOMAIN, "new_ha_chat", _handle_new_ha_chat, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("project", default="Home Assistant Chats"): cv.string, vol.Optional("keep", default=2): vol.All(vol.Coerce(int), vol.Range(min=1, max=20))})),
+    )
+    hass.services.async_register(
+        DOMAIN, "cleanup_ha_chats", _handle_cleanup_ha_chats, supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("project", default="Home Assistant Chats"): cv.string, vol.Optional("keep", default=2): vol.All(vol.Coerce(int), vol.Range(min=0, max=20))})),
+    )

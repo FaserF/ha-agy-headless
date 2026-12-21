@@ -464,8 +464,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if acc_str and acc_str not in quotas and acc_str not in existing_pool:
                     quotas[acc_str] = {
                         "email": acc_str,
+                        "status": "unknown",
                         "tos_healthy": True,
-                        "eligible": True,
+                        "eligible": False,
                         "quota_exhausted": False,
                     }
             if data.get("active_account") and data["active_account"] not in quotas:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "agy_headless"
-PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update"]
+PLATFORMS = ["sensor", "binary_sensor", "button", "switch", "select", "update", "conversation", "ai_task", "image"]
 
 AGY_CLI_MANIFEST_URL = (
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
@@ -43,6 +43,21 @@ CONF_MCPHUB_API_KEY = "REDACTED_SECRET_19787"
 CONF_PASEO_ENABLED = "paseo_enabled"
 CONF_PASEO_URL = "paseo_url"
 CONF_PASEO_API_KEY = "paseo_api_key"
+CONF_CHAT_MODEL = "chat_model"
+CONF_SYSTEM_PROMPT = "system_prompt"
+CONF_HA_CHAT_PROJECT_NAME = "ha_chat_project_name"
+CONF_HA_CHAT_MAX_KEEP = "ha_chat_max_keep"
+CONF_HA_CHAT_ROTATE_AFTER_MESSAGES = "ha_chat_rotate_after_messages"
+CONF_HA_CHAT_AUTO_CLEANUP = "ha_chat_auto_cleanup"
+
+DEFAULT_HA_CHAT_PROJECT_NAME = "Home Assistant Chats"
+DEFAULT_HA_CHAT_MAX_KEEP = 2
+DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES = 30
+DEFAULT_HA_CHAT_AUTO_CLEANUP = True
+DEFAULT_SYSTEM_PROMPT = (
+    "You are Antigravity, a helpful Home Assistant AI assistant. "
+    "Answer concisely in the user's language and use available Home Assistant tools when controlling devices."
+)
 
 # Fast local-only polling defaults (seconds; container enforces external API PROBE_TTL)
 DEFAULT_HEALTH_SCAN_INTERVAL = 60  # 60s local health & log-watcher poll (0 external API calls)
