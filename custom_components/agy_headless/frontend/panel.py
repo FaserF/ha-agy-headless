@@ -66,9 +66,7 @@ async def async_setup_panel(
 
     panels = hass.data.get("frontend_panels", {})
     registered_key = domain_data.get("_panel_cache_key")
-    already_registered = (
-        PANEL_URL_PATH in panels and registered_key == cache_key
-    )
+    already_registered = PANEL_URL_PATH in panels and registered_key == cache_key
 
     if not already_registered:
         module_url = f"{STATIC_URL}/panel/{PANEL_ENTRY}?v={cache_key}"
@@ -87,11 +85,10 @@ async def async_setup_panel(
         try:
             sig = inspect.signature(panel_custom.async_register_panel)
             if not any(
-                p.kind == inspect.Parameter.VAR_KEYWORD
-                for p in sig.parameters.values()
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
             ):
                 kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             pass
 
         if PANEL_URL_PATH in panels:
