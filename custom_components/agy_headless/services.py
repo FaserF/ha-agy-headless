@@ -779,3 +779,39 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ),
         ),
     )
+
+    async def _handle_wake_node(call: ServiceCall) -> dict[str, Any]:
+        node_id = str(call.data.get("node_id", "")).strip()
+        notify_service = str(call.data.get("notify_service", "")).strip()
+        if notify_service and "." in notify_service:
+            dom, srv = notify_service.split(".", 1)
+            await hass.services.async_call(
+                dom,
+                srv,
+                {
+                    "message": "command_activity",
+                    "data": {
+                        "intent_package_name": "com.android.virtualization.terminal",
+                        "intent_action": "android.intent.action.MAIN",
+                    },
+                },
+            )
+            return {"ok": True, "node_id": node_id, "dispatched_via": notify_service}
+        hass.bus.async_fire(f"{DOMAIN}_wake_requested", {"node_id": node_id})
+        return {"ok": True, "node_id": node_id, "dispatched_via": "event"}
+
+    hass.services.async_register(
+        DOMAIN,
+        "wake_node",
+        _handle_wake_node,
+        supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Required("node_id"): cv.string,
+                    vol.Optional("notify_service"): cv.string,
+                }
+            ),
+        ),
+    )

@@ -45,6 +45,7 @@ def test_services_yaml_matches_constants() -> None:
         "analyze_camera",
         "checkpoint_context",
         "cleanup_ha_chats",
+        "cleanup_sessions",
         "create_scrum_task",
         "dispatch_thread",
         "execute_ai_task",
@@ -58,6 +59,7 @@ def test_services_yaml_matches_constants() -> None:
         "rotate_account",
         "schedule_routine",
         "suggest_automations",
+        "wake_node",
     }
 
 

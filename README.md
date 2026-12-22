@@ -82,6 +82,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 - **🔍 Zero-Config App Discovery**: Automatically discovers the **Antigravity Home Assistant App** via Supervisor without using deprecated `SUPERVISOR_TOKEN` calls.
 - **🐳 Standalone Docker & Remote Nodes**: Monitor and control Docker containers (`:8091` + `:7681` Web Terminal) or remote HTTP/JSON endpoints.
+- **📱 Native Android 17+ (AVF Debian) Nodes**: Zero-Docker bare-metal installer (`agy-headless-android.sh`), socket-activated Web UI/`ttyd` (0 MB idle), ADB-compatible onboarding (`adb-onboard.sh`), NAT-free Reverse-WS (`/api/agy_headless/ws/node`), `sleeping_idle` standby, `agy-ctl join/backup/wake`, and `agy_headless.wake_node` — see [docs/android17-avf.md](docs/android17-avf.md).
 - **📊 `blx10/AGY-Context-Plugin` Telemetry**: When installed in the container, exposes **Context Usage (%)**, **Prompt Cache Hit Rate (%)**, **Efficiency Score**, **Quota Burn-Rate ETA**, and **Estimated Cost (Today / 30d USD)** — 100% locally from SQLite and transcripts with zero extra LLM or API calls.
 - **⚡ Instant Local Quota Exhaustion Detection**: Detects `429` / `RESOURCE_EXHAUSTED` from local transcripts and `tmux` logs immediately without waiting for the 3-hour quota probe or spamming `agy` CLI/APIs.
 - **🔐 Hybrid Google Account Management**: Guided Web Terminal sign-in banner (`agy` wizard), OAuth JSON import, 1-click logout, account selector (`select`), and fleet-wide `AccountPoolCache` sharing.

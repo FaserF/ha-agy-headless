@@ -1,0 +1,226 @@
+"""Reverse-WebSocket & HTTP endpoints for native Android 17+ (AVF Debian) nodes."""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+import aiohttp
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+PROTOCOL_VERSION = 1
+
+
+def _get_node_registry(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    return domain_data.setdefault("_android_nodes", {})
+
+
+def _get_backup_store(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    return domain_data.setdefault("_node_backups", {})
+
+
+def _get_task_queue(hass: HomeAssistant) -> dict[str, list[dict[str, Any]]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    return domain_data.setdefault("_node_task_queue", {})
+
+
+def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
+    """Validate Bearer AGY_CLUSTER_TOKEN / entry api_token."""
+    auth = request.headers.get("Authorization", "").strip()
+    if not auth.lower().startswith("bearer "):
+        return False
+    token = auth[7:].strip()
+    if not token:
+        return False
+    entries = hass.data.get(DOMAIN, {})
+    for key, rt in entries.items():
+        if str(key).startswith("_"):
+            continue
+        client = getattr(rt, "client", None)
+        expected = str(getattr(client, "api_token", "") or "").strip()
+        if expected and token == expected:
+            return True
+    configured_tokens = entries.get("_cluster_tokens", set())
+    return token in configured_tokens
+
+
+def queue_task_for_node(
+    hass: HomeAssistant, node_id: str, task: dict[str, Any]
+) -> int:
+    """Queue an incoming task for a node currently in ``sleeping_idle``."""
+    queue = _get_task_queue(hass).setdefault(node_id, [])
+    queue.append({**task, "queued_at": int(time.time())})
+    return len(queue)
+
+
+def record_node_state(
+    hass: HomeAssistant, node_id: str, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Update Android node state (modeling ``sleeping_idle`` as healthy standby)."""
+    state = str(payload.get("state") or "online").strip().lower()
+    if state not in {"online", "busy", "sleeping_idle", "offline"}:
+        state = "online"
+    record = {
+        "node_id": node_id,
+        "state": state,
+        "healthy": state in {"online", "busy", "sleeping_idle"},
+        "reason": payload.get("reason"),
+        "battery_pct": payload.get("battery_pct"),
+        "charging": payload.get("charging"),
+        "thermal_state": payload.get("thermal_state"),
+        "adb_connected": payload.get("adb_connected"),
+        "dirty_repos": int(payload.get("dirty_repos") or 0),
+        "phone_control_mode": payload.get("phone_control_mode", "standard"),
+        "updated_at": int(time.time()),
+    }
+    _get_node_registry(hass)[node_id] = record
+    return record
+
+
+class AgyNodeHealthView(HomeAssistantView):
+    """Health & protocol-version endpoint for companion verification."""
+
+    url = "/api/agy_headless/health"
+    name = "api:agy_headless:health"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request) -> web.Response:
+        if not _authorize_request(self.hass, request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        return web.json_response(
+            {
+                "status": "ok",
+                "protocol_version": PROTOCOL_VERSION,
+                "nodes": len(_get_node_registry(self.hass)),
+            }
+        )
+
+
+class AgyNodeStateView(HomeAssistantView):
+    """Receive synchronous node state updates (e.g. ``sleeping_idle`` before poweroff)."""
+
+    url = "/api/agy_headless/node/state"
+    name = "api:agy_headless:node:state"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def post(self, request: web.Request) -> web.Response:
+        if not _authorize_request(self.hass, request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        data = await request.json()
+        node_id = str(data.get("node_id") or "").strip()
+        if not node_id:
+            return web.json_response({"error": "missing node_id"}, status=400)
+        rec = record_node_state(self.hass, node_id, data)
+        return web.json_response({"ok": True, "node": rec})
+
+
+class AgyNodeBackupView(HomeAssistantView):
+    """Store and retrieve node config + workspace-manifest backups."""
+
+    url = "/api/agy_headless/backup"
+    name = "api:agy_headless:backup"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def post(self, request: web.Request) -> web.Response:
+        if not _authorize_request(self.hass, request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        data = await request.json()
+        node_id = str(data.get("node_id") or "").strip()
+        if not node_id:
+            return web.json_response({"error": "missing node_id"}, status=400)
+        _get_backup_store(self.hass)[node_id] = data
+        return web.json_response({"ok": True, "node_id": node_id})
+
+    async def get(self, request: web.Request) -> web.Response:
+        if not _authorize_request(self.hass, request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        node_id = request.query.get("node_id", "").strip()
+        backup = _get_backup_store(self.hass).get(node_id)
+        if backup is None:
+            return web.json_response({"error": "not_found"}, status=404)
+        return web.json_response({"ok": True, "backup": backup})
+
+
+class AgyNodeWebSocketView(HomeAssistantView):
+    """Dedicated NAT-free Reverse-WebSocket endpoint for Android 17 AVF nodes."""
+
+    url = "/api/agy_headless/ws/node"
+    name = "api:agy_headless:ws:node"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        if not _authorize_request(self.hass, request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        ws = web.WebSocketResponse(heartbeat=30.0)
+        await ws.prepare(request)
+        node_id = request.query.get("node_id", "android-unknown").strip()
+        record_node_state(self.hass, node_id, {"state": "online"})
+        queued = _get_task_queue(self.hass).pop(node_id, [])
+        if queued:
+            await ws.send_json({"type": "queued_tasks", "tasks": queued})
+        try:
+            async for msg in ws:
+                if msg.type == aiohttp.WSMsgType.TEXT:
+                    try:
+                        payload = msg.json()
+                    except ValueError:
+                        continue
+                    msg_type = payload.get("type")
+                    if msg_type == "heartbeat":
+                        rec = record_node_state(self.hass, node_id, payload)
+                        await ws.send_json({"type": "ack", "node": rec})
+                    elif msg_type == "account_switch_request":
+                        target = str(payload.get("target_account") or "").strip()
+                        self.hass.bus.async_fire(
+                            f"{DOMAIN}_cluster_account_switch",
+                            {
+                                "node_id": node_id,
+                                "target_account": target,
+                                "reason": str(payload.get("reason") or "cluster_sync"),
+                            },
+                        )
+                        await ws.send_json({"type": "account_switch_ack", "target_account": target, "ok": True})
+                    elif msg_type == "accounts_sync":
+                        pool = self.hass.data.get(DOMAIN, {}).get("_account_pool")
+                        summary = pool.export() if pool and hasattr(pool, "export") else {}
+                        await ws.send_json({"type": "accounts_sync_ack", "accounts": list(summary.keys())})
+        finally:
+            cur = _get_node_registry(self.hass).get(node_id)
+            if cur and cur.get("state") != "sleeping_idle":
+                record_node_state(self.hass, node_id, {"state": "offline"})
+            _LOGGER.debug("Reverse-WS closed for node %s", node_id)
+        return ws
+
+
+def async_register_node_views(hass: HomeAssistant) -> None:
+    """Register Reverse-WS and Android node HTTP views once."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if domain_data.get("_node_views_registered"):
+        return
+    if hasattr(hass, "http") and hasattr(hass.http, "register_view"):
+        hass.http.register_view(AgyNodeHealthView(hass))
+        hass.http.register_view(AgyNodeStateView(hass))
+        hass.http.register_view(AgyNodeBackupView(hass))
+        hass.http.register_view(AgyNodeWebSocketView(hass))
+        domain_data["_node_views_registered"] = True

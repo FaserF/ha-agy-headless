@@ -14,6 +14,21 @@ refresh_quota:
       selector:
         boolean:
 
+wake_node:
+  name: Wake Android Node
+  description: Wake an Android 17+ AVF Debian node via HA Companion App command_activity or cluster event.
+  fields:
+    node_id:
+      name: Node ID
+      required: true
+      selector:
+        text:
+    notify_service:
+      name: Mobile App Notify Service
+      description: Optional notify.mobile_app_<device> service for launching com.android.virtualization.terminal.
+      selector:
+        text:
+
 restart_instance:
   name: Restart Instance
   description: Restart the monitored Antigravity Headless add-on or remote container.

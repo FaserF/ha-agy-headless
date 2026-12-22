@@ -54,6 +54,7 @@ from .frontend.panel import async_setup_panel
 from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .services import async_register_services
 from .ws_api import async_register_ws_api
+from .ws_node import async_register_node_views
 
 
 @dataclass
@@ -268,6 +269,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
     async_register_ws_api(hass)
+    async_register_node_views(hass)
     if hasattr(hass, "http"):
         entry.async_on_unload(
             await async_setup_panel(hass, entry_id=entry.entry_id)
