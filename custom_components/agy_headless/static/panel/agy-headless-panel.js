@@ -3144,7 +3144,7 @@ var tn = Qt(en), nn = o`
 function H(e, t = "neutral") {
 	return b`<span class="ha-ui-pill ${t === "neutral" ? "" : t}">${e}</span>`;
 }
-function rn(e) {
+function U(e) {
 	return b`
     <section class="ha-hero-card gpu-layer">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -3161,21 +3161,21 @@ function rn(e) {
     </section>
   `;
 }
-function an(e = 4, t = 88) {
+function W(e = 4, t = 88) {
 	return b`
     <div class="ha-kpi-grid" aria-busy="true" aria-label="Loading">
       ${Array.from({ length: e }).map(() => b`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
     </div>
   `;
 }
-function on(e = 4, t = 44) {
+function rn(e = 4, t = 44) {
 	return b`
     <div style="display:flex;flex-direction:column;gap:8px" aria-busy="true">
       ${Array.from({ length: e }).map(() => b`<div class="ha-ui-skeleton" style="height:${t}px"></div>`)}
     </div>
   `;
 }
-function U(e) {
+function G(e) {
 	return b`
     <div class="ha-ui-empty">
       <div class="ha-ui-empty-title">${e.title}</div>
@@ -3184,7 +3184,7 @@ function U(e) {
     </div>
   `;
 }
-function sn(e) {
+function an(e) {
 	return e.open ? b`
     <div
       class="ha-ui-modal-backdrop"
@@ -3207,7 +3207,7 @@ function sn(e) {
   ` : C;
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/about-view.js
-var cn = o`
+var on = o`
   .ha-subtabs {
     display: flex;
     flex-wrap: wrap;
@@ -3297,11 +3297,11 @@ var cn = o`
   .ha-issue-row:hover strong {
     color: var(--accent);
   }
-`, ln = 3e5, un = /* @__PURE__ */ new Map();
-async function dn(e, t = !1) {
+`, sn = 3e5, cn = /* @__PURE__ */ new Map();
+async function ln(e, t = !1) {
 	if (!e) return [];
-	let n = un.get(e);
-	if (!t && n && Date.now() - n.at < ln) return n.items;
+	let n = cn.get(e);
+	if (!t && n && Date.now() - n.at < sn) return n.items;
 	let r = typeof AbortController < "u" ? new AbortController() : void 0, i = r ? setTimeout(() => r.abort(), 5e3) : void 0;
 	try {
 		let t = await fetch(`https://api.github.com/repos/${e}/issues?state=open&per_page=8`, {
@@ -3310,7 +3310,7 @@ async function dn(e, t = !1) {
 		});
 		if (!t.ok) throw Error(`GitHub API ${t.status}`);
 		let n = (await t.json()).filter((e) => !e.pull_request);
-		return un.set(e, {
+		return cn.set(e, {
 			at: Date.now(),
 			items: n
 		}), n;
@@ -3321,11 +3321,11 @@ async function dn(e, t = !1) {
 		i !== void 0 && clearTimeout(i);
 	}
 }
-function fn(e, t, n, r) {
+function un(e, t, n, r) {
 	let i = e.issueTracker ? `${e.issueTracker.replace(/\/$/, "")}/new/choose` : "";
 	return b`
     <div class="ha-tab-enter">
-      ${rn({
+      ${U({
 		eyebrow: e.domain,
 		value: e.name,
 		subtitle: `License: ${e.license}${e.codeowners.length ? ` • Maintainers: ${e.codeowners.join(", ")}` : ""}`,
@@ -3385,12 +3385,12 @@ function fn(e, t, n, r) {
                     </div>
                   ` : C}
             </div>
-          ` : t.subTab === "readme" ? pn(e, t, n) : mn(e, t, i, r)}
+          ` : t.subTab === "readme" ? dn(e, t, n) : fn(e, t, i, r)}
     </div>
   `;
 }
-function pn(e, t, n) {
-	if (!e.readmeSections.length) return U({
+function dn(e, t, n) {
+	if (!e.readmeSections.length) return G({
 		title: "No README found",
 		subtitle: "Add a README.md to the repository root."
 	});
@@ -3412,9 +3412,9 @@ function pn(e, t, n) {
     </div>
   `;
 }
-function mn(e, t, n, r) {
-	if (t.issuesLoading) return on(4, 52);
-	if (t.issuesError) return U({
+function fn(e, t, n, r) {
+	if (t.issuesLoading) return rn(4, 52);
+	if (t.issuesError) return G({
 		title: "Could not load GitHub issues",
 		subtitle: t.issuesError,
 		actionLabel: r ? "Retry" : void 0,
@@ -3449,7 +3449,7 @@ function mn(e, t, n, r) {
         AI Transparency: Artificial intelligence assists in developing and maintaining FaserF open-source repositories under human oversight.
       </div>
     </div>
-  ` : U({
+  ` : G({
 		title: "No Open Issues",
 		subtitle: e.githubRepo ? `Everything looks clean in ${e.githubRepo}.` : "No GitHub repository linked.",
 		actionLabel: n ? "Open New Issue" : void 0,
@@ -3789,7 +3789,7 @@ o`
     }
   `;
 // node_modules/@faserf/ha-ui/dist/ha-ui/config-view/styles.js
-var hn = o`
+var pn = o`
   .ha-cfg-field {
     display: flex;
     flex-direction: column;
@@ -4006,7 +4006,7 @@ var hn = o`
   }
 `;
 // node_modules/@faserf/ha-ui/dist/ha-ui/config-view/api.js
-function gn(e) {
+function mn(e) {
 	let t = {};
 	for (let n of e?.data_schema ?? []) {
 		let e = n.description?.suggested_value;
@@ -4014,7 +4014,7 @@ function gn(e) {
 	}
 	return t;
 }
-async function _n(e, t, n, r) {
+async function hn(e, t, n, r) {
 	let i = r?.entries && r.entries.length > 0 ? r.entries : await e.callApi("GET", `config/config_entries/entry?domain=${encodeURIComponent(t)}`);
 	if (!i.length) return {
 		entries: [],
@@ -4044,36 +4044,36 @@ async function _n(e, t, n, r) {
 		selectedEntryId: a.entry_id,
 		flow: s,
 		stepHistory: s.step_id ? [s.step_id] : [],
-		values: gn(s),
+		values: mn(s),
 		liveTranslations: c,
 		loading: !1,
 		error: ""
 	};
 }
-async function vn(e, t, n, r) {
-	let i = r ? yn(r, n) : n;
+async function gn(e, t, n, r) {
+	let i = r ? _n(r, n) : n;
 	return e.callApi("POST", `config/config_entries/options/flow/${t}`, i);
 }
-function yn(e, t) {
+function _n(e, t) {
 	let n = {}, r = new Map(e.map((e) => [e.name, e]));
 	for (let [e, i] of Object.entries(t)) (!r.get(e)?.optional || i !== "" && i != null) && (n[e] = i);
 	return n;
 }
-async function bn(e, t) {
+async function vn(e, t) {
 	await e.callApi("POST", `config/config_entries/entry/${encodeURIComponent(t)}/reload`);
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/config-view/fields.js
-function xn(e) {
+function yn(e) {
 	return e.replace(/_/g, " ").replace(/\b\w/g, (e) => e.toUpperCase());
 }
-function Sn(e, t, n, r, i) {
+function bn(e, t, n, r, i) {
 	let a = t ? n?.fieldDocs?.steps?.[t] : void 0, o = r && t ? i?.[`component.${r}.options.step.${t}.data.${e}`] : void 0, s = r && t ? i?.[`component.${r}.options.step.${t}.data_description.${e}`] : void 0;
 	return {
-		label: o || a?.data?.[e] || n?.fieldDocs?.flatLabels?.[e] || xn(e),
+		label: o || a?.data?.[e] || n?.fieldDocs?.flatLabels?.[e] || yn(e),
 		description: s || a?.dataDescriptions?.[e] || n?.fieldDocs?.flatDescriptions?.[e] || void 0
 	};
 }
-function Cn(e, t, n, r) {
+function xn(e, t, n, r) {
 	if (!n) return C;
 	let i = r?.meta, a = [`Type: ${e.type || "custom"}`];
 	e.default !== void 0 && e.default !== "" && a.push(`Default: ${String(e.default)}`);
@@ -4108,7 +4108,7 @@ function Cn(e, t, n, r) {
     </div>
   `;
 }
-function wn(e, t, n) {
+function Sn(e, t, n) {
 	return n ? b`
     <button
       type="button"
@@ -4124,8 +4124,8 @@ function wn(e, t, n) {
     </button>
   ` : C;
 }
-function Tn(e, t, n, r, i, a, o) {
-	let { label: s, description: c } = Sn(e.name, r, o?.meta, o?.meta?.domain, n.liveTranslations), l = !!n.openInfoKeys?.[e.name], u = wn(e.name, l, o?.onToggleInfo), d = Cn(e, c, l, o), f = i ? b`<div class="ha-cfg-err">${i}</div>` : C;
+function Cn(e, t, n, r, i, a, o) {
+	let { label: s, description: c } = bn(e.name, r, o?.meta, o?.meta?.domain, n.liveTranslations), l = !!n.openInfoKeys?.[e.name], u = Sn(e.name, l, o?.onToggleInfo), d = xn(e, c, l, o), f = i ? b`<div class="ha-cfg-err">${i}</div>` : C;
 	if (e.type === "boolean" || e.selector?.boolean !== void 0) return b`
       <div class="ha-cfg-toggle-card">
         <div class="ha-cfg-toggle-top">
@@ -4354,8 +4354,8 @@ function Tn(e, t, n, r, i, a, o) {
   `;
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/config-view/view.js
-function En(e, t, n, r) {
-	let i = e.menu_options ?? [], a = Array.isArray(i) ? i.map((e) => [e, xn(e)]) : Object.entries(i).map(([e, t]) => [e, String(t)]);
+function wn(e, t, n, r) {
+	let i = e.menu_options ?? [], a = Array.isArray(i) ? i.map((e) => [e, yn(e)]) : Object.entries(i).map(([e, t]) => [e, String(t)]);
 	return b`
     <div class="ha-cfg-step-head">
       <div>
@@ -4378,7 +4378,7 @@ function En(e, t, n, r) {
     </div>
   `;
 }
-function Dn(e, t, n, r, i, a, o) {
+function Tn(e, t, n, r, i, a, o) {
 	let s = tt(a), c = a ? b`
         <div class="ha-glass-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -4399,19 +4399,19 @@ function Dn(e, t, n, r, i, a, o) {
           </div>
         </div>
       ` : C;
-	if (t.loading) return b`${c}${on(4, 54)}`;
+	if (t.loading) return b`${c}${rn(4, 54)}`;
 	let l = t.entries ?? [];
-	if (!l.length) return b`${c}${U({
+	if (!l.length) return b`${c}${G({
 		title: "No Config Entries Found",
 		subtitle: `Configure ${e} in Home Assistant Settings -> Devices & Services.`,
 		actionLabel: "Open HA Integrations",
 		onAction: () => window.parent?.location?.assign("/config/integrations")
 	})}`;
-	let u = l.find((e) => e.entry_id === t.selectedEntryId) ?? l[0], d = t.flow, f = d?.data_schema ?? [], p = d?.step_id ? o?.meta?.fieldDocs?.steps?.[d.step_id] : void 0, m = p?.title || (d?.step_id ? xn(d.step_id) : "Options");
+	let u = l.find((e) => e.entry_id === t.selectedEntryId) ?? l[0], d = t.flow, f = d?.data_schema ?? [], p = d?.step_id ? o?.meta?.fieldDocs?.steps?.[d.step_id] : void 0, m = p?.title || (d?.step_id ? yn(d.step_id) : "Options");
 	return b`
     <div class="ha-tab-enter">
       ${c}
-      ${rn({
+      ${U({
 		eyebrow: "Integration Settings",
 		value: u.title || e,
 		subtitle: `Entry state: ${u.state}${d?.step_id ? ` • Step: ${m}` : ""}`,
@@ -4448,22 +4448,22 @@ function Dn(e, t, n, r, i, a, o) {
           ` : C}
 
       <div class="ha-glass-card">
-        ${d?.type === "create_entry" ? U({
+        ${d?.type === "create_entry" ? G({
 		title: "Settings Saved",
 		subtitle: "Your configuration changes have been applied.",
 		actionLabel: "Re-open Options",
 		onAction: () => i(u.entry_id)
-	}) : d?.type === "show_progress" ? U({
+	}) : d?.type === "show_progress" ? G({
 		title: "Operation In Progress",
-		subtitle: d.progress_action ? `Step: ${xn(d.progress_action)}` : "Home Assistant is applying this configuration step...",
+		subtitle: d.progress_action ? `Step: ${yn(d.progress_action)}` : "Home Assistant is applying this configuration step...",
 		actionLabel: "Check Progress",
 		onAction: () => i(u.entry_id)
-	}) : d?.type === "abort" ? U({
+	}) : d?.type === "abort" ? G({
 		title: "Options Flow Aborted",
 		subtitle: d.reason ? `Reason: ${d.reason}` : "The configuration flow ended.",
 		actionLabel: "Restart Flow",
 		onAction: () => i(u.entry_id)
-	}) : d?.type === "menu" && d.menu_options ? En(d, m, p?.description, o) : f.length ? b`
+	}) : d?.type === "menu" && d.menu_options ? wn(d, m, p?.description, o) : f.length ? b`
                     <div class="ha-cfg-step-head">
                       <div>
                         <strong style="font-size:0.96rem">${m}</strong>
@@ -4472,7 +4472,7 @@ function Dn(e, t, n, r, i, a, o) {
                       ${(t.stepHistory?.length ?? 0) > 1 ? H(`Step ${t.stepHistory?.length}`, "accent") : C}
                     </div>
                     ${d?.errors?.base ? b`<div class="ha-cfg-err" style="margin-bottom:10px">${d.errors.base}</div>` : C}
-                    ${f.map((e) => Tn(e, t.values[e.name], t, d?.step_id, d?.errors?.[e.name], n, o))}
+                    ${f.map((e) => Cn(e, t.values[e.name], t, d?.step_id, d?.errors?.[e.name], n, o))}
                     ${t.error ? b`<div class="ha-cfg-err" style="margin-bottom:10px">${t.error}</div>` : C}
                     ${t.savedMsg ? b`<div style="color:var(--pos);font-size:0.84rem;margin-bottom:10px">${t.savedMsg}</div>` : C}
                     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
@@ -4483,7 +4483,7 @@ function Dn(e, t, n, r, i, a, o) {
                         ${t.saving ? "Applying..." : "Save & Continue"}
                       </button>
                     </div>
-                  ` : U({
+                  ` : G({
 		title: "No Inline Options Available",
 		subtitle: "This integration uses entity-based or zero-config settings.",
 		actionLabel: "Open in HA Settings",
@@ -4494,7 +4494,7 @@ function Dn(e, t, n, r, i, a, o) {
   `;
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/controls.js
-var On = o`
+var En = o`
   .ha-filter-bar {
     display: flex;
     flex-direction: column;
@@ -4715,7 +4715,7 @@ var On = o`
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--neg) 22%, transparent);
   }
 `;
-function kn(e) {
+function Dn(e) {
 	return b`
     <div class="ha-filter-bar">
       <div class="ha-filter-top">
@@ -4751,7 +4751,7 @@ function kn(e) {
     </div>
   `;
 }
-function An(e, t, n = "accent", r = 64) {
+function On(e, t, n = "accent", r = 64) {
 	let i = Math.max(0, Math.min(100, Number.isFinite(e) ? e : 0)), a = 2 * Math.PI * 24, o = a - i / 100 * a;
 	return b`
     <div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px">
@@ -4778,7 +4778,7 @@ function An(e, t, n = "accent", r = 64) {
     </div>
   `;
 }
-function jn(e, t = "info", n, r, i) {
+function kn(e, t = "info", n, r, i) {
 	return e ? b`
     <div class="ha-toast ${t === "info" ? "" : t}" role="status" aria-live="polite">
       <span>${e}</span>
@@ -4789,7 +4789,7 @@ function jn(e, t = "info", n, r, i) {
     </div>
   ` : C;
 }
-function Mn(e, t) {
+function An(e, t) {
 	return b`
     <span class="ha-pulse">
       <span class="ha-pulse-dot ${e ? "" : "off"}" aria-hidden="true"></span>
@@ -4798,7 +4798,7 @@ function Mn(e, t) {
   `;
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/overview-view.js
-var Nn = o`
+var jn = o`
   .ha-ov-kpi-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -4936,7 +4936,7 @@ var Nn = o`
     max-width: 150px;
   }
 `;
-async function Pn(e, t) {
+async function Mn(e, t) {
 	if (!e.callWS) return {
 		entities: Object.keys(e.states ?? {}).filter((e) => e.includes(t)).map((e) => ({
 			entity_id: e,
@@ -4954,11 +4954,11 @@ async function Pn(e, t) {
 		error: ""
 	};
 }
-function Fn(e, t) {
+function Nn(e, t) {
 	let n = e.toLowerCase();
 	return n === "unavailable" || n === "unknown" || n === "error" || n === "problem" ? "neg" : n === "on" || n === "connected" || n === "ok" || n === "home" || n === "active" ? "pos" : n === "off" || n === "idle" || n === "standby" || n === "not_home" ? "neutral" : t === "update" && n === "on" ? "warn" : "accent";
 }
-function In(e) {
+function Pn(e) {
 	if (e == null) return "—";
 	if (typeof e == "object") try {
 		return JSON.stringify(e, null, 2);
@@ -4967,7 +4967,7 @@ function In(e) {
 	}
 	return String(e);
 }
-async function Ln(e, t, n, r, i) {
+async function Fn(e, t, n, r, i) {
 	if (!e.callService) return;
 	let [a] = t.split(".");
 	i.onStateChange({ busyEntityId: t });
@@ -4982,21 +4982,21 @@ async function Ln(e, t, n, r, i) {
 		i.onStateChange({ busyEntityId: void 0 });
 	}
 }
-function Rn(e, t) {
+function In(e, t) {
 	e && e.dispatchEvent(new CustomEvent("hass-more-info", {
 		detail: { entityId: t },
 		bubbles: !0,
 		composed: !0
 	}));
 }
-async function zn(e, t) {
+async function Ln(e, t) {
 	try {
 		await navigator.clipboard?.writeText(e), t.onNotify?.(`Copied ${e}`);
 	} catch {
 		t.onNotify?.(e);
 	}
 }
-function Bn(e, t, n, r, i, a) {
+function Rn(e, t, n, r, i, a) {
 	if (!t || !e.callService || t.state === "unavailable") return C;
 	let [o] = n.split(".");
 	if (o === "switch" || o === "light" || o === "input_boolean") {
@@ -5005,7 +5005,7 @@ function Bn(e, t, n, r, i, a) {
       <button
         class="ha-ov-inline-btn"
         ?disabled=${i}
-        @click=${() => void Ln(e, n, r ? "turn_off" : "turn_on", {}, a)}
+        @click=${() => void Fn(e, n, r ? "turn_off" : "turn_on", {}, a)}
       >
         ${r ? "Turn Off" : "Turn On"}
       </button>
@@ -5015,7 +5015,7 @@ function Bn(e, t, n, r, i, a) {
       <button
         class="ha-ov-inline-btn"
         ?disabled=${i}
-        @click=${() => void Ln(e, n, "press", {}, a)}
+        @click=${() => void Fn(e, n, "press", {}, a)}
       >
         Press
       </button>
@@ -5027,7 +5027,7 @@ function Bn(e, t, n, r, i, a) {
         class="ha-ov-inline-input"
         .value=${t.state}
         ?disabled=${i}
-        @change=${(t) => void Ln(e, n, "select_option", { option: t.target.value }, a)}
+        @change=${(t) => void Fn(e, n, "select_option", { option: t.target.value }, a)}
       >
         ${r.map((e) => b`<option value=${e} ?selected=${e === t.state}>${e}</option>`)}
       </select>
@@ -5042,13 +5042,13 @@ function Bn(e, t, n, r, i, a) {
         step=${Number(t.attributes?.step ?? 1)}
         .value=${t.state}
         ?disabled=${i}
-        @change=${(t) => void Ln(e, n, "set_value", { value: Number(t.target.value) }, a)}
+        @change=${(t) => void Fn(e, n, "set_value", { value: Number(t.target.value) }, a)}
       />
     ` : C;
 }
-function Vn(e, t, n, r, i) {
-	if (n.loading && !n.entities.length) return b`<div class="ha-tab-enter">${i?.headerSlot ?? C}${an(3, 92)}</div>`;
-	if (n.error) return U({
+function zn(e, t, n, r, i) {
+	if (n.loading && !n.entities.length) return b`<div class="ha-tab-enter">${i?.headerSlot ?? C}${W(3, 92)}</div>`;
+	if (n.error) return G({
 		title: "Could not load integration entities",
 		subtitle: n.error,
 		actionLabel: "Retry",
@@ -5085,7 +5085,7 @@ function Vn(e, t, n, r, i) {
 	}))], f = new Set(n.entities.map((e) => e.device_id).filter(Boolean)).size;
 	return b`
     <div class="ha-tab-enter">
-      ${i?.headerSlot ?? rn({
+      ${i?.headerSlot ?? U({
 		eyebrow: t.domain,
 		value: t.name,
 		subtitle: `v${t.version} • ${n.entities.length} entities across ${f || 1} device(s)`,
@@ -5117,7 +5117,7 @@ function Vn(e, t, n, r, i) {
 
       ${i?.beforeDevicesSlot ?? C}
 
-      ${kn({
+      ${Dn({
 		query: n.query,
 		placeholder: "Search entities, states, or IDs...",
 		onQueryChange: (e) => r.onStateChange({ query: e }),
@@ -5147,24 +5147,24 @@ function Vn(e, t, n, r, i) {
 			return b`
                       <div class="ha-ov-ent-row">
                         <div class="ha-ov-ent-main">
-                          <div class="ha-ov-ent-info" style="cursor:pointer" @click=${(e) => Rn(e.currentTarget, t.entity_id)}>
+                          <div class="ha-ov-ent-info" style="cursor:pointer" @click=${(e) => In(e.currentTarget, t.entity_id)}>
                             <div class="ha-ov-ent-name">${s}</div>
                             <div class="ha-ov-ent-id">${t.entity_id}</div>
                           </div>
                           <div class="ha-ov-ent-actions">
-                            ${e ? Bn(e, i, t.entity_id, o, n.busyEntityId === t.entity_id, r) : C}
-                            ${H(`${c}${l}`, Fn(c, o))}
+                            ${e ? Rn(e, i, t.entity_id, o, n.busyEntityId === t.entity_id, r) : C}
+                            ${H(`${c}${l}`, Nn(c, o))}
                             <button
                               class="ha-ov-inline-btn"
                               title="Copy Entity ID"
-                              @click=${() => void zn(t.entity_id, r)}
+                              @click=${() => void Ln(t.entity_id, r)}
                             >
                               Copy ID
                             </button>
                             <button
                               class="ha-ov-inline-btn"
                               title="Open HA History & More Info"
-                              @click=${(e) => Rn(e.currentTarget, t.entity_id)}
+                              @click=${(e) => In(e.currentTarget, t.entity_id)}
                             >
                               Details
                             </button>
@@ -5188,7 +5188,7 @@ function Vn(e, t, n, r, i) {
                                         ${d.map(([e, t]) => b`
                                             <div class="ha-ov-attr-item">
                                               <span class="ha-ov-attr-k">${e}</span>
-                                              <span class="ha-ov-attr-v">${In(t)}</span>
+                                              <span class="ha-ov-attr-v">${Pn(t)}</span>
                                             </div>
                                           `)}
                                       </div>
@@ -5201,7 +5201,7 @@ function Vn(e, t, n, r, i) {
                 </div>
               </div>
             `;
-	}) : U({
+	}) : G({
 		title: n.entities.length ? "No matching entities" : "No entities registered yet",
 		subtitle: n.entities.length ? "Try clearing the search query or platform filter." : `Configure ${t.name} in Settings to add devices and entities.`,
 		actionLabel: n.entities.length ? "Clear Filters" : r.onOpenSettings ? "Open Settings" : void 0,
@@ -5217,23 +5217,23 @@ function Vn(e, t, n, r, i) {
   `;
 }
 // node_modules/@faserf/pwa-core/dist/offline-queue.js
-var Hn = [
+var Bn = [
 	"/auth/",
 	"/health",
 	"logs/client",
 	"telemetry"
 ];
-function Un() {
+function Vn() {
 	return typeof globalThis.crypto?.randomUUID == "function" ? globalThis.crypto.randomUUID() : `faserf-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
-function W(e, t) {
+function K(e, t) {
 	typeof globalThis.window?.dispatchEvent == "function" && typeof CustomEvent == "function" && globalThis.window.dispatchEvent(new CustomEvent(e, { detail: t }));
 }
-var Wn = class {
+var Hn = class {
 	constructor(e = {}) {
 		this.isFlushing = !1, this.lastDecision = null, this.lastDecisionTime = 0;
 		let t = e.appId || "default";
-		this.storageKey = `faserf_offline_queue:${t}`, this.maxItems = e.maxItems ?? 50, this.maxRetentionMs = e.maxRetentionMs ?? 3e5, this.baseBackoffMs = e.baseBackoffMs ?? 5e3, this.maxBackoffMs = e.maxBackoffMs ?? 3e5, this.decisionCooldownMs = e.decisionCooldownMs ?? 12e4, this.excludePatterns = e.excludePatterns ?? Hn;
+		this.storageKey = `faserf_offline_queue:${t}`, this.maxItems = e.maxItems ?? 50, this.maxRetentionMs = e.maxRetentionMs ?? 3e5, this.baseBackoffMs = e.baseBackoffMs ?? 5e3, this.maxBackoffMs = e.maxBackoffMs ?? 3e5, this.decisionCooldownMs = e.decisionCooldownMs ?? 12e4, this.excludePatterns = e.excludePatterns ?? Bn;
 	}
 	read() {
 		try {
@@ -5266,7 +5266,7 @@ var Wn = class {
 			r = JSON.parse(r);
 		} catch {}
 		let i = {
-			id: Un(),
+			id: Vn(),
 			url: e.url,
 			method: t,
 			data: r,
@@ -5276,20 +5276,20 @@ var Wn = class {
 			retries: 0,
 			extendedRetention: !1
 		};
-		return n.push(i), this.write(n), W("faserf:offline-queue-updated", {
+		return n.push(i), this.write(n), K("faserf:offline-queue-updated", {
 			count: n.length,
 			storageKey: this.storageKey
 		}), i.id;
 	}
 	remove(e) {
 		let t = this.read().filter((t) => t.id !== e);
-		this.write(t), W("faserf:offline-queue-updated", {
+		this.write(t), K("faserf:offline-queue-updated", {
 			count: t.length,
 			storageKey: this.storageKey
 		});
 	}
 	clear() {
-		this.write([]), W("faserf:offline-queue-updated", {
+		this.write([]), K("faserf:offline-queue-updated", {
 			count: 0,
 			storageKey: this.storageKey
 		});
@@ -5300,7 +5300,7 @@ var Wn = class {
 	}
 	incrementRetry(e, t = Date.now()) {
 		let n = this.read(), r = n.find((t) => t.id === e);
-		r && (r.retries = (r.retries || 0) + 1, r.lastAttempt = t, this.write(n), W("faserf:offline-queue-updated", {
+		r && (r.retries = (r.retries || 0) + 1, r.lastAttempt = t, this.write(n), K("faserf:offline-queue-updated", {
 			count: n.length,
 			storageKey: this.storageKey
 		}));
@@ -5331,11 +5331,11 @@ var Wn = class {
 			}
 			return t;
 		}).filter((e) => e !== null);
-		r && (this.write(i), W("faserf:offline-queue-updated", {
+		r && (this.write(i), K("faserf:offline-queue-updated", {
 			count: i.length,
 			storageKey: this.storageKey
 		}));
-		for (let e of n) W("faserf:offline-action-expired", {
+		for (let e of n) K("faserf:offline-action-expired", {
 			id: e.id,
 			url: e.url,
 			method: e.method,
@@ -5362,15 +5362,15 @@ var Wn = class {
 				else try {
 					let t = await e(i), r = typeof t == "object" && t && "status" in t ? t.status : void 0;
 					if (typeof r == "number" && r >= 400) throw Object.assign(/* @__PURE__ */ Error(`HTTP ${r}`), { status: r });
-					this.remove(i.id), n.succeeded += 1, W("faserf:data-synchronized", {
+					this.remove(i.id), n.succeeded += 1, K("faserf:data-synchronized", {
 						id: i.id,
 						url: i.url,
 						method: i.method
 					});
 				} catch (e) {
 					this.incrementRetry(i.id, t);
-					let r = Gn(e);
-					if (r === 502 || r === 503 || r === 504 || Kn(e)) {
+					let r = Un(e);
+					if (r === 502 || r === 503 || r === 504 || Wn(e)) {
 						n.abortedOffline = !0;
 						break;
 					}
@@ -5383,7 +5383,7 @@ var Wn = class {
 		}
 	}
 };
-function Gn(e) {
+function Un(e) {
 	if (typeof e == "object" && e) {
 		let t = e;
 		if (typeof t.status == "number") return t.status;
@@ -5391,11 +5391,11 @@ function Gn(e) {
 	}
 	return null;
 }
-function Kn(e) {
+function Wn(e) {
 	return e instanceof Error ? e.code === "ERR_NETWORK" || e.name === "TypeError" || /network error|failed to fetch|load failed/i.test(e.message) : !1;
 }
 // node_modules/@faserf/pwa-core/dist/network-supervisor.js
-var qn = class {
+var Gn = class {
 	constructor(e = {}) {
 		this.listeners = /* @__PURE__ */ new Set(), this.status = "online", this.isRetrying = !1, this.lastError = null, this.tickTimer = null, this.started = !1, this.handleOnline = () => {
 			this.checkNow();
@@ -5462,7 +5462,7 @@ var qn = class {
 	clearTimer() {
 		this.tickTimer !== null && (clearInterval(this.tickTimer), this.tickTimer = null);
 	}
-}, Jn = class {
+}, Kn = class {
 	constructor(e = {}) {
 		this.startupTimer = null, this.recoveryTimer = null, this.memoryTimer = null, this.longTaskObserver = null, this.battery = null, this.batteryHandler = null, this.started = !1, this.storageKey = e.storageKey ?? "faserf_perf_mode", this.startupGraceMs = e.startupGraceMs ?? 2500, this.cooldownOnMs = e.cooldownOnMs ?? 15e3, this.cooldownOffMs = e.cooldownOffMs ?? 18e4, this.memoryPollMs = e.memoryPollMs ?? 1e4, this.className = e.className ?? "faserf-low-perf", this.onChange = e.onChange, this.preference = e.initialPreference ?? this.loadPreference(), this.lastSwitchAt = Date.now() - this.cooldownOffMs;
 	}
@@ -5574,9 +5574,9 @@ Object.freeze({
 	}
 }), Object.freeze({ type: "SKIP_WAITING" });
 // node_modules/@faserf/ha-ui/dist/ha-ui/resilience.js
-var Yn = class {
+var qn = class {
 	constructor(e, t) {
-		this.queue = new Wn({ appId: `ha-${e}` }), this.perfEngine = new Jn({ storageKey: `faserf_ha_perf:${e}` }), this.supervisor = new qn({ onStatusChange: (e) => t?.(this.buildState(e)) });
+		this.queue = new Hn({ appId: `ha-${e}` }), this.perfEngine = new Kn({ storageKey: `faserf_ha_perf:${e}` }), this.supervisor = new Gn({ onStatusChange: (e) => t?.(this.buildState(e)) });
 	}
 	buildState(e) {
 		return {
@@ -5596,7 +5596,7 @@ var Yn = class {
 	stop() {
 		this.unsubscribe?.(), this.unsubscribe = void 0, this.supervisor.stop(), this.perfEngine.stop();
 	}
-}, Xn = o`
+}, Jn = o`
   .ha-offline-banner {
     display: flex;
     align-items: center;
@@ -5625,7 +5625,7 @@ var Yn = class {
     background: rgba(255, 255, 255, 0.12);
     font-family: var(--faserf-font-mono, monospace);
   }
-`, Zn = [
+`, Yn = [
 	{
 		id: "auto",
 		label: "Auto"
@@ -5642,24 +5642,24 @@ var Yn = class {
 		id: "oled",
 		label: "OLED Dark"
 	}
-], Qn = "faserf-theme", $n = "faserf-oled";
-function er() {
+], Xn = "faserf-theme", Zn = "faserf-oled";
+function Qn() {
 	try {
-		let e = globalThis.localStorage?.getItem(Qn);
+		let e = globalThis.localStorage?.getItem(Xn);
 		if (e === "auto" || e === "light" || e === "dark") return e;
 		if (e === "glass" || e === "oled") return "dark";
 		if (e === "minimal") return "light";
 	} catch {}
 	return "auto";
 }
-function tr(e, t) {
+function $n(e, t) {
 	let n = e === "glass" || e === "oled" ? "dark" : e === "minimal" ? "light" : e, r = e === "oled";
 	try {
-		globalThis.localStorage?.setItem(Qn, n), r && globalThis.localStorage?.setItem($n, "1");
+		globalThis.localStorage?.setItem(Xn, n), r && globalThis.localStorage?.setItem(Zn, "1");
 	} catch {}
 	return t && (t.setAttribute("data-faserf-theme", n), r && t.setAttribute("data-faserf-oled", "")), n;
 }
-var nr = o`
+var er = o`
   :host {
     color-scheme: light dark;
     --ha-ui-spring: var(--faserf-ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1));
@@ -6076,7 +6076,7 @@ o`
     padding: 0 2px;
   }
 `;
-var rr = class {
+var tr = class {
 	constructor(e) {
 		this.busy = !1, this.hasLoaded = !1, this.lastUpdated = "", this._timer = null, this._inFlight = !1, this._opts = e;
 	}
@@ -6215,7 +6215,7 @@ o`
   }
 `;
 // node_modules/@faserf/ha-ui/dist/ha-ui/command-palette.js
-var ir = o`
+var nr = o`
   .ha-cmd-backdrop {
     position: fixed;
     inset: 0;
@@ -6317,13 +6317,13 @@ var ir = o`
     color: var(--muted);
   }
 `;
-function ar(e, t) {
+function rr(e, t) {
 	let n = t.trim().toLowerCase();
 	return n ? e.filter((e) => `${e.title} ${e.subtitle ?? ""} ${e.group ?? ""} ${e.keywords ?? ""}`.toLowerCase().includes(n)).slice(0, 25) : e.slice(0, 20);
 }
-function or(e) {
+function ir(e) {
 	if (!e.open) return b`${C}`;
-	let t = ar(e.items, e.query);
+	let t = rr(e.items, e.query);
 	return b`
     <div
       class="ha-cmd-backdrop"
@@ -6378,12 +6378,12 @@ function or(e) {
   `;
 }
 // node_modules/@faserf/ha-ui/dist/ha-ui/panel-base.js
-var sr, G = function(e, t, n, r) {
+var ar, q = function(e, t, n, r) {
 	var i = arguments.length, a = i < 3 ? t : r === null ? r = Object.getOwnPropertyDescriptor(t, n) : r, o;
 	if (typeof Reflect == "object" && typeof Reflect.decorate == "function") a = Reflect.decorate(e, t, n, r);
 	else for (var s = e.length - 1; s >= 0; s--) (o = e[s]) && (a = (i < 3 ? o(a) : i > 3 ? o(t, n, a) : o(t, n)) || a);
 	return i > 3 && a && Object.defineProperty(t, n, a), a;
-}, K = class extends E {
+}, J = class extends E {
 	constructor() {
 		super(...arguments), this.narrow = !1, this._tab = "overview", this._sysTab = "config", this._toast = "", this._overview = {
 			entities: [],
@@ -6428,7 +6428,7 @@ var sr, G = function(e, t, n, r) {
 		this._about = {
 			...this._about,
 			readmeSectionId: e.readmeSections[0]?.id ?? "overview"
-		}, this._applyRouteFromLocation(!0), typeof window < "u" && (window.addEventListener("location-changed", this._onLocationChanged), window.addEventListener("popstate", this._onLocationChanged)), this._resilience = new Yn(e.domain ?? "panel", (e) => {
+		}, this._applyRouteFromLocation(!0), typeof window < "u" && (window.addEventListener("location-changed", this._onLocationChanged), window.addEventListener("popstate", this._onLocationChanged)), this._resilience = new qn(e.domain ?? "panel", (e) => {
 			this._resilienceState = e, this.classList.toggle("faserf-low-perf", e.lowPerf);
 		}), this._resilience.start((e) => {
 			this._resilienceState = e, this.classList.toggle("faserf-low-perf", e.lowPerf);
@@ -6453,7 +6453,7 @@ var sr, G = function(e, t, n, r) {
 				error: ""
 			};
 			try {
-				let e = await Pn(this.hass, this.repoMeta.domain);
+				let e = await Mn(this.hass, this.repoMeta.domain);
 				this._overview = {
 					...this._overview,
 					...e
@@ -6488,7 +6488,7 @@ var sr, G = function(e, t, n, r) {
 				savedMsg: ""
 			};
 			try {
-				let t = await _n(this.hass, this.repoMeta.domain, e, {
+				let t = await hn(this.hass, this.repoMeta.domain, e, {
 					entries: this._cfg.entries,
 					liveTranslations: this._cfg.liveTranslations
 				});
@@ -6515,7 +6515,7 @@ var sr, G = function(e, t, n, r) {
 				savedMsg: ""
 			};
 			try {
-				let n = await vn(this.hass, t, e ?? this._cfg.values, e ? void 0 : this._cfg.flow?.data_schema);
+				let n = await gn(this.hass, t, e ?? this._cfg.values, e ? void 0 : this._cfg.flow?.data_schema);
 				if (n.type === "form" || n.type === "menu") {
 					let e = [...this._cfg.stepHistory ?? [], n.step_id || n.type];
 					this._cfg = {
@@ -6523,7 +6523,7 @@ var sr, G = function(e, t, n, r) {
 						saving: !1,
 						flow: n,
 						stepHistory: e,
-						values: n.type === "form" ? gn(n) : this._cfg.values
+						values: n.type === "form" ? mn(n) : this._cfg.values
 					};
 				} else this._cfg = {
 					...this._cfg,
@@ -6548,7 +6548,7 @@ var sr, G = function(e, t, n, r) {
 				error: ""
 			};
 			try {
-				await bn(this.hass, e), this.showToast("Integration entry reloaded."), await this._loadConfig(e), await this._loadOverview();
+				await vn(this.hass, e), this.showToast("Integration entry reloaded."), await this._loadConfig(e), await this._loadOverview();
 			} catch (e) {
 				this._cfg = {
 					...this._cfg,
@@ -6569,7 +6569,7 @@ var sr, G = function(e, t, n, r) {
 			issuesError: ""
 		};
 		try {
-			let e = await dn(this.repoMeta.githubRepo);
+			let e = await ln(this.repoMeta.githubRepo);
 			this._about = {
 				...this._about,
 				issues: e,
@@ -6622,7 +6622,7 @@ var sr, G = function(e, t, n, r) {
       <div class="ha-content">
         ${this._tab === "overview" && n ? b`
               ${this.renderHomeSection()}
-              ${Vn(this.hass, e, this._overview, this.getOverviewCallbacks(), this.getOverviewSlots())}
+              ${zn(this.hass, e, this._overview, this.getOverviewCallbacks(), this.getOverviewSlots())}
             ` : this._tab === "custom" && r ? b`${this.renderCustomSection()}` : b`
                 <div class="ha-subtabs">
                   <button
@@ -6638,7 +6638,7 @@ var sr, G = function(e, t, n, r) {
                     About &amp; README
                   </button>
                 </div>
-                ${this._sysTab === "config" ? Dn(e.domain, this._cfg, (e, t) => {
+                ${this._sysTab === "config" ? Tn(e.domain, this._cfg, (e, t) => {
 			this._cfg = {
 				...this._cfg,
 				values: {
@@ -6676,7 +6676,7 @@ var sr, G = function(e, t, n, r) {
 				}, this._openSystem("about");
 			},
 			onReloadEntry: (e) => void this._reloadEntry(e)
-		}) : fn(e, this._about, (e) => {
+		}) : un(e, this._about, (e) => {
 			this._about = {
 				...this._about,
 				...e
@@ -6684,7 +6684,7 @@ var sr, G = function(e, t, n, r) {
 		}, () => void this._loadIssues())}
               `}
       </div>
-      ${this._toast ? jn(this._toast, "info", void 0, void 0, () => {
+      ${this._toast ? kn(this._toast, "info", void 0, void 0, () => {
 			this._toast = "";
 		}) : C}
       ${qt(i, c, (e) => {
@@ -6697,25 +6697,25 @@ var sr, G = function(e, t, n, r) {
     `;
 	}
 };
-sr = K, sr.baseStyles = [
-	nr,
+ar = J, ar.baseStyles = [
+	er,
 	Vt,
 	nn,
-	On,
-	Nn,
-	cn,
-	hn,
-	Xn
-], G([D({ attribute: !1 })], K.prototype, "hass", void 0), G([D({ attribute: !1 })], K.prototype, "route", void 0), G([D({ type: Boolean })], K.prototype, "narrow", void 0), G([O()], K.prototype, "_tab", void 0), G([O()], K.prototype, "_sysTab", void 0), G([O()], K.prototype, "_preferredEntryId", void 0), G([O()], K.prototype, "_toast", void 0), G([O()], K.prototype, "_overview", void 0), G([O()], K.prototype, "_about", void 0), G([O()], K.prototype, "_cfg", void 0), G([O()], K.prototype, "_resilienceState", void 0);
+	En,
+	jn,
+	on,
+	pn,
+	Jn
+], q([D({ attribute: !1 })], J.prototype, "hass", void 0), q([D({ attribute: !1 })], J.prototype, "route", void 0), q([D({ type: Boolean })], J.prototype, "narrow", void 0), q([O()], J.prototype, "_tab", void 0), q([O()], J.prototype, "_sysTab", void 0), q([O()], J.prototype, "_preferredEntryId", void 0), q([O()], J.prototype, "_toast", void 0), q([O()], J.prototype, "_overview", void 0), q([O()], J.prototype, "_about", void 0), q([O()], J.prototype, "_cfg", void 0), q([O()], J.prototype, "_resilienceState", void 0);
 // \0@oxc-project+runtime@0.161.0/helpers/esm/decorate.js
-function q(e, t, n, r) {
+function Y(e, t, n, r) {
 	var i = arguments.length, a = i < 3 ? t : r === null ? r = Object.getOwnPropertyDescriptor(t, n) : r, o;
 	if (typeof Reflect == "object" && typeof Reflect.decorate == "function") a = Reflect.decorate(e, t, n, r);
 	else for (var s = e.length - 1; s >= 0; s--) (o = e[s]) && (a = (i < 3 ? o(a) : i > 3 ? o(t, n, a) : o(t, n)) || a);
 	return i > 3 && a && Object.defineProperty(t, n, a), a;
 }
 // panel/src/scrum-tab.ts
-var cr = class extends E {
+var or = class extends E {
 	constructor(...e) {
 		super(...e), this._tasks = [], this._repos = [], this._settings = {
 			default_model: "hydrogen",
@@ -6911,8 +6911,8 @@ var cr = class extends E {
       </div>
     `;
 	}
-}, J = (cr.styles = [
-	nr,
+}, X = (or.styles = [
+	er,
 	nn,
 	o`
       .scrum-wrap { display: grid; gap: 12px; }
@@ -6931,10 +6931,10 @@ var cr = class extends E {
       .scrum-actions { display: flex; flex-wrap: wrap; gap: 6px; }
       .sub-row { display: flex; gap: 4px; }
     `
-], cr);
-q([D({ attribute: !1 })], J.prototype, "hass", void 0), q([O()], J.prototype, "_tasks", void 0), q([O()], J.prototype, "_repos", void 0), q([O()], J.prototype, "_settings", void 0), q([O()], J.prototype, "_dbBackend", void 0), q([O()], J.prototype, "_omniAvailable", void 0), q([O()], J.prototype, "_offline", void 0), q([O()], J.prototype, "_busy", void 0), q([O()], J.prototype, "_err", void 0), q([O()], J.prototype, "_title", void 0), q([O()], J.prototype, "_repo", void 0), q([O()], J.prototype, "_prio", void 0), q([O()], J.prototype, "_model", void 0), q([O()], J.prototype, "_thinking", void 0), q([O()], J.prototype, "_prompt", void 0), q([O()], J.prototype, "_subInputs", void 0), J = q([ze("agy-scrum-tab")], J);
+], or);
+Y([D({ attribute: !1 })], X.prototype, "hass", void 0), Y([O()], X.prototype, "_tasks", void 0), Y([O()], X.prototype, "_repos", void 0), Y([O()], X.prototype, "_settings", void 0), Y([O()], X.prototype, "_dbBackend", void 0), Y([O()], X.prototype, "_omniAvailable", void 0), Y([O()], X.prototype, "_offline", void 0), Y([O()], X.prototype, "_busy", void 0), Y([O()], X.prototype, "_err", void 0), Y([O()], X.prototype, "_title", void 0), Y([O()], X.prototype, "_repo", void 0), Y([O()], X.prototype, "_prio", void 0), Y([O()], X.prototype, "_model", void 0), Y([O()], X.prototype, "_thinking", void 0), Y([O()], X.prototype, "_prompt", void 0), Y([O()], X.prototype, "_subInputs", void 0), X = Y([ze("agy-scrum-tab")], X);
 // \0virtual:ha-repo-meta
-var Y = {
+var Z = {
 	name: "Antigravity Headless",
 	domain: "agy_headless",
 	version: "0.1.0",
@@ -7711,7 +7711,7 @@ o`
   }
 `;
 // shared/ha-ui/panel-shell/nav.ts
-function lr(e, t = !1) {
+function sr(e, t = !1) {
 	let n = e || "/";
 	try {
 		let e = window.parent && window.parent !== window ? window.parent : window;
@@ -7727,7 +7727,7 @@ function lr(e, t = !1) {
 	}
 }
 // shared/ha-ui/panel-shell/routing.ts
-function ur(e) {
+function cr(e) {
 	if (typeof window < "u" && window.history?.replaceState) try {
 		let t = new URL(window.location.href), n = t.searchParams;
 		n.delete("config_entry"), n.delete("sub"), n.delete("section"), e.tab === "system" ? e.sysTab === "about" ? (n.set("tab", "about"), e.aboutSubTab && e.aboutSubTab !== "overview" && (n.set("sub", e.aboutSubTab), e.aboutSubTab === "readme" && e.readmeSectionId && n.set("section", e.readmeSectionId))) : (n.set("tab", "settings"), e.entryId && n.set("config_entry", e.entryId)) : e.tab && e.tab !== "overview" ? n.set("tab", e.tab) : n.delete("tab");
@@ -7736,7 +7736,7 @@ function ur(e) {
 	} catch {}
 }
 // shared/ha-ui/config-view/api.ts
-function dr(e, t) {
+function lr(e, t) {
 	if (!e) return !1;
 	let n = /* @__PURE__ */ new Set([...Object.keys(e), ...Object.keys(t)]);
 	for (let r of n) {
@@ -7745,8 +7745,8 @@ function dr(e, t) {
 	}
 	return !1;
 }
-// shared/ha-ui/markdown.ts
-var fr = o`
+// shared/ha-ui/chat-styles.ts
+var ur = [o`
   .ha-md-rich {
     font-size: 0.88rem;
     line-height: 1.52;
@@ -7825,73 +7825,7 @@ var fr = o`
     cursor: pointer;
     text-decoration: none;
   }
-`;
-function pr(e) {
-	return e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-function mr(e) {
-	let t = pr(e);
-	return t = t.replace(/`([^`]+)`/g, "<code>$1</code>"), t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"), t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>"), t = t.replace(/\[([^\]]+)\]\((file:\/\/[^)]+)\)/g, "<button type=\"button\" class=\"ha-file-badge\" data-copy-path=\"$2\" title=\"Tap to copy path\">📄 $1</button>"), t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "<a href=\"$2\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:var(--accent)\">$1</a>");
-}
-function hr(e) {
-	let t = (e || "").replace(/\r\n/g, "\n").split("\n"), n = [], r = !1, i = null, a = () => {
-		i &&= (n.push(`</${i}>`), null);
-	};
-	for (let e = 0; e < t.length; e++) {
-		let o = t[e];
-		if (o.trim().startsWith("```")) {
-			a(), r ? (n.push("</code></pre>"), r = !1) : (n.push("<pre><code>"), r = !0);
-			continue;
-		}
-		if (r) {
-			n.push(`${pr(o)}\n`);
-			continue;
-		}
-		let s = o.trim();
-		if (!s) {
-			a();
-			continue;
-		}
-		if (s === "---" || s === "***") {
-			a(), n.push("<hr style=\"border:none;border-top:1px solid var(--ha-ui-glass-border);margin:8px 0\" />");
-			continue;
-		}
-		let c = s.match(/^(#{1,4})\s+(.+)/);
-		if (c) {
-			a();
-			let e = c[1].length;
-			n.push(`<h${e}>${mr(c[2])}</h${e}>`);
-			continue;
-		}
-		if (s.startsWith("> ")) {
-			a(), n.push(`<blockquote>${mr(s.slice(2))}</blockquote>`);
-			continue;
-		}
-		let l = s.match(/^[-*]\s+(.+)/);
-		if (l) {
-			i !== "ul" && (a(), n.push("<ul>"), i = "ul"), n.push(`<li>${mr(l[1])}</li>`);
-			continue;
-		}
-		let u = s.match(/^\d+\.\s+(.+)/);
-		u ? (i !== "ol" && (a(), n.push("<ol>"), i = "ol"), n.push(`<li>${mr(u[1])}</li>`)) : (a(), n.push(`<p>${mr(s)}</p>`));
-	}
-	return a(), r && n.push("</code></pre>"), n.join("");
-}
-function gr(e) {
-	return b`
-    <div
-      class="ha-md-rich"
-      @click=${(e) => {
-		let t = (e.target?.closest("[data-copy-path]"))?.getAttribute("data-copy-path");
-		t && navigator.clipboard && navigator.clipboard.writeText(t.replace(/^file:\/\//, ""));
-	}}
-    >
-      ${tn(hr(e))}
-    </div>
-  `;
-}
-// shared/ha-ui/chat-styles.ts
-var _r = [fr, o`
+`, o`
     .ha-chat-shell {
       display: flex;
       flex-direction: column;
@@ -8303,15 +8237,7 @@ var _r = [fr, o`
       padding: 6px 8px;
       outline: none;
     }
-  `];
-function vr(e, t) {
-	try {
-		let n = new URL(globalThis.window.location.href);
-		t ? n.searchParams.set(e, t) : n.searchParams.delete(e), globalThis.window.history.replaceState({}, "", n.toString());
-	} catch {}
-}
-// shared/ha-ui/quota-stats.ts
-var yr = o`
+  `], dr = o`
   .ha-quota-buckets {
     display: flex;
     flex-direction: column;
@@ -8409,7 +8335,7 @@ var yr = o`
     white-space: nowrap;
   }
 `;
-function br(e) {
+function fr(e) {
 	let t = e.filter((e) => e.pct !== void 0 || e.exhausted || e.blocked);
 	return t.length ? b`
     <div class="ha-quota-buckets">
@@ -8433,7 +8359,7 @@ function br(e) {
     </div>
   ` : b``;
 }
-function xr(e, t = "No data yet.") {
+function pr(e, t = "No data yet.") {
 	if (!e.length) return b`<div style="font-size:0.8rem;color:var(--muted)">${t}</div>`;
 	let n = Math.max(1, ...e.map((e) => e.value));
 	return b`
@@ -8455,7 +8381,7 @@ function xr(e, t = "No data yet.") {
     </div>
   `;
 }
-function Sr(e) {
+function mr(e) {
 	if (!e.length) return b`<div style="font-size:0.8rem;color:var(--muted)">No recent activity recorded.</div>`;
 	let t = Math.max(1, ...e.map((e) => e.value));
 	return b`
@@ -8469,198 +8395,6 @@ function Sr(e) {
           </div>
         `;
 	})}
-    </div>
-  `;
-}
-// panel/src/quota-utils.ts
-var Cr = {
-	ultra: 0,
-	pro: 1,
-	plus: 2,
-	pro_trial: 3,
-	free: 4,
-	unknown: 5
-}, wr = {
-	ultra: "Ultra",
-	pro: "Pro",
-	plus: "Plus",
-	pro_trial: "Pro Trial",
-	free: "Free"
-};
-function X(e) {
-	return (e.status === "unknown" || e.quota_pct === null || e.quota_pct === void 0) && e.tos_healthy !== !1 && !e.rate_limited;
-}
-function Z(e) {
-	return e.tos_healthy !== !1 && (!!e.rate_limited || e.status === "quota_exhausted" || e.quota_pct !== null && e.quota_pct !== void 0 && Number(e.quota_pct) <= .01);
-}
-function Tr(e) {
-	return e.tos_healthy !== !1 && !Z(e) && !X(e);
-}
-function Er(e) {
-	return wr[e.plan_tier ?? ""] || (e.tier && e.tier !== "Unknown" ? e.tier : "Unknown");
-}
-function Dr(e, t, n = Date.now()) {
-	if (!t) return "";
-	let r = Date.parse(t);
-	if (Number.isNaN(r) || r <= n) return "";
-	let i = Math.round((r - n) / 6e4);
-	if (i <= 0) return "";
-	if (i < 60) return `${e} ${i}m`;
-	let a = Math.floor(i / 60);
-	return a < 24 ? `${e} ${a}h ${i % 60}m` : `${e} ${Math.floor(a / 24)}d ${a % 24}h`;
-}
-// panel/src/accounts-tab.ts
-function Or(e) {
-	return typeof e.rank_tier == "number" ? e.rank_tier : e.tos_healthy === !1 ? 4 : X(e) ? 3 : Z(e) ? 2 : !e.gemini_weekly_reset && !e.weekly_started ? 0 : 1;
-}
-function kr(e) {
-	if (!e.loaded) return an(4, 96);
-	let t = e.instance?.accounts ?? [];
-	if (!t.length) return U({
-		title: "No Accounts in Pool",
-		subtitle: "Add Google accounts to your Antigravity instance to monitor quotas."
-	});
-	let n = t.filter((e) => e.tos_healthy === !1).length, r = t.filter(X).length, i = t.filter(Z).length, a = t.filter((e) => Tr(e) && !e.gemini_weekly_reset && !e.weekly_started).length, o = t.filter(Tr).length, s = e.query.trim().toLowerCase(), c = e.sort ?? "priority", l = t.filter((t) => s && !t.email.toLowerCase().includes(s) && !(t.family_group || "").toLowerCase().includes(s) && !(t.tier || "").toLowerCase().includes(s) ? !1 : e.filter === "healthy" ? Tr(t) : e.filter === "unstarted7d" ? Tr(t) && !t.gemini_weekly_reset && !t.weekly_started : e.filter === "tos" ? t.tos_healthy === !1 : e.filter === "unknown" ? X(t) : e.filter !== "limited" || Z(t)).slice().sort((e, t) => {
-		if (c === "email") return e.email.localeCompare(t.email);
-		if (c === "quota_desc") return Number(t.quota_pct ?? -1) - Number(e.quota_pct ?? -1);
-		if (c === "tier") return (Cr[e.plan_tier ?? "unknown"] ?? 5) - (Cr[t.plan_tier ?? "unknown"] ?? 5);
-		if (c === "reset_asc") return (Date.parse(e.available_at || e.gemini_weekly_reset || e.cooldown_until || "") || 2 ** 53 - 1) - (Date.parse(t.available_at || t.gemini_weekly_reset || t.cooldown_until || "") || 2 ** 53 - 1);
-		let n = Or(e), r = Or(t);
-		if (n !== r) return n - r;
-		let i = Date.parse(e.gemini_weekly_reset || e.available_at || "") || 2 ** 53 - 1, a = Date.parse(t.gemini_weekly_reset || t.available_at || "") || 2 ** 53 - 1;
-		return i === a ? e.email.localeCompare(t.email) : i - a;
-	});
-	return b`
-    <div class="ha-tab-enter">
-      <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong style="font-size:0.96rem">Account Pool (${o}/${t.length} ready)</strong>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          ${e.onSortChange ? b`
-                <select
-                  aria-label="Sort accounts"
-                  class="ha-ui-btn"
-                  style="padding:5px 10px;font-size:0.8rem"
-                  .value=${c}
-                  @change=${(t) => e.onSortChange?.(t.target.value)}
-                >
-                  <option value="priority">Sort: Smart 7d Priority</option>
-                  <option value="quota_desc">Sort: Quota (High → Low)</option>
-                  <option value="reset_asc">Sort: Next Reset (Soonest)</option>
-                  <option value="tier">Sort: Subscription Tier</option>
-                  <option value="email">Sort: Email (A → Z)</option>
-                </select>
-              ` : C}
-          ${e.onAddAccount ? b`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.8rem" @click=${e.onAddAccount}>+ Add</button>` : C}
-          <button class="ha-ui-btn primary" style="padding:5px 12px;font-size:0.8rem" ?disabled=${e.busy} @click=${e.onRefresh}>
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      ${kn({
-		query: e.query,
-		placeholder: "Search email, tier, or family group...",
-		onQueryChange: e.onQueryChange,
-		activeChip: e.filter,
-		onChipChange: (t) => e.onFilterChange(t),
-		chips: [
-			{
-				id: "all",
-				label: "All",
-				count: t.length
-			},
-			{
-				id: "healthy",
-				label: "Available",
-				count: o
-			},
-			{
-				id: "unstarted7d",
-				label: "7d Unstarted",
-				count: a
-			},
-			{
-				id: "limited",
-				label: "Exhausted",
-				count: i
-			},
-			{
-				id: "unknown",
-				label: "Unknown",
-				count: r
-			},
-			{
-				id: "tos",
-				label: "ToS Issue",
-				count: n
-			}
-		]
-	})}
-
-      <div class="pool-grid">
-        ${l.map((t) => {
-		let n = t.tos_healthy === !1, r = Z(t), i = X(t), a = t.gemini_5h_pct ?? t.quota_pct ?? null, o = t.gemini_weekly_pct ?? null, s = t.claude_5h_pct ?? t.claude_pct ?? null, c = Er(t), l = n ? H(t.tos_status === "family_tos_ban" ? "Family ToS Ban" : "ToS Banned", "neg") : r ? H("Exhausted", "warn") : i ? H("Unknown", "neutral") : !t.gemini_weekly_reset && !t.weekly_started ? H("Ready · 7d Unstarted", "pos") : H("Ready", "pos");
-		return b`
-            <div class=${`ha-glass-card interactive pool-card${t.active ? " is-active" : ""}${n ? " is-banned" : ""}`}>
-              <div class="pool-card-head">
-                <strong class="pool-email" title=${t.email}>${t.email}</strong>
-                <div class="pool-pills">
-                  ${t.active ? H("Active", "accent") : C}
-                  ${c === "Unknown" ? C : H(c, "accent")}
-                  ${t.family_group ? H(t.family_group, "neutral") : C}
-                  ${l}
-                </div>
-              </div>
-              ${br([
-			{
-				label: "Gemini 5h",
-				pct: a,
-				blocked: n,
-				exhausted: !n && a !== null && a <= .01,
-				resetText: Dr("in", t.cooldown_until)
-			},
-			{
-				label: "Gemini 7d",
-				pct: o,
-				blocked: n,
-				exhausted: !n && o !== null && o <= .01,
-				resetText: Dr("in", t.gemini_weekly_reset)
-			},
-			{
-				label: "Claude 5h",
-				pct: s,
-				blocked: n,
-				exhausted: !n && s !== null && s <= .01
-			}
-		])}
-              ${e.onSwitchAccount || e.onLogoutAccount ? b`
-                    <div class="pool-card-actions">
-                      ${e.onSwitchAccount ? b`
-                            <button
-                              class="ha-ui-btn ${t.active ? "" : "primary"}"
-                              style="min-height:32px;padding:4px 12px;font-size:0.76rem"
-                              ?disabled=${!!(t.active || n || e.switchingEmail === t.email)}
-                              @click=${() => e.onSwitchAccount?.(t.email)}
-                            >
-                              ${e.switchingEmail === t.email ? "Switching…" : t.active ? "Active" : "Switch"}
-                            </button>
-                          ` : C}
-                      ${e.onLogoutAccount ? b`
-                            <button
-                              class="ha-ui-btn"
-                              style="min-height:32px;padding:4px 12px;font-size:0.76rem;color:var(--neg)"
-                              ?disabled=${e.switchingEmail === t.email}
-                              @click=${() => e.onLogoutAccount?.(t.email)}
-                            >
-                              Remove
-                            </button>
-                          ` : C}
-                    </div>
-                  ` : C}
-            </div>
-          `;
-	})}
-      </div>
     </div>
   `;
 }
@@ -8884,405 +8618,45 @@ o`
     }
   }
 `;
-function Q(e, t = "neutral") {
-	return b`<span class="ha-ui-pill ${t === "neutral" ? "" : t}">${e}</span>`;
+// panel/src/quota-utils.ts
+var hr = {
+	ultra: 0,
+	pro: 1,
+	plus: 2,
+	pro_trial: 3,
+	free: 4,
+	unknown: 5
+}, gr = {
+	ultra: "Ultra",
+	pro: "Pro",
+	plus: "Plus",
+	pro_trial: "Pro Trial",
+	free: "Free"
+};
+function _r(e) {
+	return (e.status === "unknown" || e.quota_pct === null || e.quota_pct === void 0) && e.tos_healthy !== !1 && !e.rate_limited;
 }
-function Ar(e) {
-	return b`
-    <div class="ha-ui-empty">
-      <div class="ha-ui-empty-title">${e.title}</div>
-      ${e.subtitle ? b`<div style="font-size:0.84rem;max-width:380px">${e.subtitle}</div>` : C}
-      ${e.actionLabel && e.onAction ? b`<button class="ha-ui-btn primary" @click=${e.onAction}>${e.actionLabel}</button>` : C}
-    </div>
-  `;
+function Q(e) {
+	return e.tos_healthy !== !1 && (!!e.rate_limited || e.status === "quota_exhausted" || e.quota_pct !== null && e.quota_pct !== void 0 && Number(e.quota_pct) <= .01);
 }
-// shared/ha-ui/chat.ts
-function jr(e, t) {
-	return e ? e instanceof Set ? e.has(t) : e.includes(t) : !1;
+function vr(e) {
+	return e.tos_healthy !== !1 && !Q(e) && !_r(e);
 }
-function Mr(e) {
-	let t = e.trim().split(/\s+/).filter(Boolean);
-	return t.length ? t.length === 1 ? t[0].slice(0, 2).toUpperCase() : `${t[0][0] ?? ""}${t[1][0] ?? ""}`.toUpperCase() : "?";
+function yr(e) {
+	return gr[e.plan_tier ?? ""] || (e.tier && e.tier !== "Unknown" ? e.tier : "Unknown");
 }
-function Nr(e, t, n) {
-	let r = !e.readOnly && !!(t.onPinSession || t.onRenameSession || t.onDeleteSession);
-	return b`
-    <div class="ha-chat-session-wrap ${e.id === t.activeSessionId ? "active" : ""}">
-      <button
-        type="button"
-        class="ha-chat-session-item"
-        @click=${() => n(e.id)}
-      >
-        ${t.showAvatar ? b`
-              <span class="ha-chat-avatar" aria-hidden="true">
-                ${e.avatarText || Mr(e.title)}
-                ${e.online ? b`<span class="ha-chat-avatar-dot"></span>` : C}
-              </span>
-            ` : C}
-        <span class="ha-chat-session-content">
-          <span class="ha-chat-session-row">
-            <span class="ha-chat-session-title" title=${e.title}>
-              ${e.pinned ? "📌 " : ""}${e.title}
-            </span>
-            ${e.meta ? b`<span style="font-size:0.68rem;color:var(--muted);flex-shrink:0">${e.meta}</span>` : C}
-          </span>
-          <span class="ha-chat-session-row">
-            <span class="ha-chat-session-sub">${e.subtitle ?? ""}</span>
-            <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0">
-              ${e.badge ? Q(e.badge, "accent") : C}
-              ${e.readOnly ? Q("RO", "neutral") : C}
-              ${e.unread && e.unread > 0 ? Q(String(e.unread), "pos") : C}
-            </span>
-          </span>
-        </span>
-      </button>
-      ${r ? b`
-            <div class="ha-chat-session-actions" @click=${(e) => e.stopPropagation()}>
-              ${t.onPinSession ? b`
-                    <button
-                      type="button"
-                      class="ha-chat-mini-btn"
-                      title=${e.pinned ? "Unpin" : "Pin"}
-                      aria-label=${e.pinned ? "Unpin chat" : "Pin chat"}
-                      @click=${() => t.onPinSession?.(e.id, !e.pinned)}
-                    >📌</button>
-                  ` : C}
-              ${t.onRenameSession ? b`
-                    <button
-                      type="button"
-                      class="ha-chat-mini-btn"
-                      title="Rename"
-                      aria-label="Rename chat"
-                      @click=${() => t.onRenameSession?.(e.id, e.title)}
-                    >✎</button>
-                  ` : C}
-              ${t.onDeleteSession ? b`
-                    <button
-                      type="button"
-                      class="ha-chat-mini-btn danger"
-                      title="Delete"
-                      aria-label="Delete chat"
-                      @click=${() => t.onDeleteSession?.(e.id)}
-                    >🗑</button>
-                  ` : C}
-            </div>
-          ` : C}
-    </div>
-  `;
-}
-function Pr(e, t = "No messages yet", n = "Send a message or prompt to start.", r, i) {
-	return i?.loading && !e.length ? Ar({
-		title: "Loading conversation…",
-		subtitle: "Fetching message history."
-	}) : e.length ? b`
-    <div class="ha-chat-feed" role="log" aria-live="polite">
-      ${i?.hasMore && i?.onLoadOlder ? b`
-            <div style="display:flex;justify-content:center;padding:4px 0">
-              <button type="button" class="ha-ui-btn" style="padding:4px 12px;font-size:0.74rem" @click=${i.onLoadOlder}>
-                Load older messages
-              </button>
-            </div>
-          ` : C}
-      ${e.map((e) => {
-		let t = (e.steps ?? []).filter((e) => e.status === "done").length;
-		return b`
-          <div class="ha-chat-msg ${e.role}">
-            <div class="ha-chat-meta">
-              <span>${e.author ?? (e.role === "user" ? "You" : e.role === "assistant" ? "Agent" : "System")}</span>
-              <span style="display:inline-flex;align-items:center;gap:6px">
-                ${e.status && e.status !== "sent" ? Q(e.status, e.status === "error" ? "neg" : e.status === "streaming" ? "accent" : "warn") : C}
-              </span>
-            </div>
-            ${e.attachments?.length ? b`
-                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
-                    ${e.attachments.map((e) => Q(`📎 ${e.name}`, "neutral"))}
-                  </div>
-                ` : C}
-            ${e.reasoning ? b`
-                  <details class="ha-tool-group" style="margin-top:0;margin-bottom:8px">
-                    <summary style="cursor:pointer;font-weight:600;color:var(--muted)">Reasoning</summary>
-                    <div style="margin-top:6px;white-space:pre-wrap;color:var(--muted)">${e.reasoning}</div>
-                  </details>
-                ` : C}
-            ${e.role === "assistant" ? b`${gr(e.text)}${e.status === "streaming" ? b`<span class="ha-stream-cursor" aria-hidden="true"></span>` : C}` : b`<div style="white-space:pre-wrap;word-break:break-word;font-size:0.88rem;line-height:1.48">${e.text}</div>`}
-            ${e.steps?.length ? b`
-                  <div class="ha-steps-card">
-                    <div style="display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px">
-                      <span>Steps</span>
-                      <span>${t}/${e.steps.length}</span>
-                    </div>
-                    ${e.steps.map((e) => b`
-                        <div class="ha-step-row">
-                          <span>${e.status === "done" ? "✓" : e.status === "in_progress" ? "●" : e.status === "failed" ? "✕" : "○"}</span>
-                          <span>${e.title}</span>
-                        </div>
-                      `)}
-                  </div>
-                ` : C}
-            ${e.toolGroup?.length ? b`
-                  <details class="ha-tool-group">
-                    <summary style="cursor:pointer;font-weight:600">
-                      Operations (${e.toolGroup.length})
-                    </summary>
-                    <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px">
-                      ${e.toolGroup.map((e) => b`
-                          <div style="display:flex;justify-content:space-between;gap:8px">
-                            <span>${e.name}${e.summary ? ` · ${e.summary}` : ""}</span>
-                            ${e.status ? Q(e.status, e.status === "error" ? "neg" : e.status === "done" ? "pos" : "accent") : C}
-                          </div>
-                        `)}
-                    </div>
-                  </details>
-                ` : C}
-            ${e.diff ? b`<pre class="ha-diff-block">${e.diff}</pre>` : C}
-            ${e.quickReplies?.length && r ? b`
-                  <div class="ha-quick-replies">
-                    ${e.quickReplies.map((e) => b`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.78rem" @click=${() => r(e)}>${e}</button>`)}
-                  </div>
-                ` : C}
-            ${e.meta ? b`<div style="font-size:0.74rem;color:var(--muted);margin-top:4px">${e.meta}</div>` : C}
-            ${e.timestamp ? b`<div class="ha-chat-time">${e.timestamp}</div>` : C}
-          </div>
-        `;
-	})}
-    </div>
-  ` : Ar({
-		title: t,
-		subtitle: n
-	});
-}
-function Fr(e) {
-	let t = e.mobileShowDetail ?? !!e.activeSessionId, n = (t) => {
-		e.urlParamKey && vr(e.urlParamKey, t), e.onSelectSession(t);
-	}, r;
-	if (!e.sessions.length) r = Ar({
-		title: e.loading ? "Loading chats..." : "No chats found",
-		subtitle: e.loading ? "Fetching conversations..." : "Start a new chat or adjust filters."
-	});
-	else if (e.groupByProject) {
-		let t = /* @__PURE__ */ new Map();
-		for (let n of e.sessions) {
-			let e = n.group || "General", r = t.get(e) ?? [];
-			r.push(n), t.set(e, r);
-		}
-		r = b`
-      ${Array.from(t.entries()).map(([t, r]) => {
-			let i = jr(e.collapsedGroups, t);
-			return b`
-          <div class="ha-chat-group">
-            <button
-              type="button"
-              class="ha-chat-group-head"
-              aria-expanded=${!i}
-              @click=${() => e.onToggleGroup?.(t)}
-            >
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                ${i ? "▸" : "▾"} ${t}
-              </span>
-              <span>${r.length}</span>
-            </button>
-            ${i ? C : b`<div class="ha-chat-group-body">${r.map((t) => Nr(t, e, n))}</div>`}
-          </div>
-        `;
-		})}
-    `;
-	} else r = b`${e.sessions.map((t) => Nr(t, e, n))}`;
-	return b`
-    <div class="ha-chat-master-detail ${t ? "show-detail" : ""}">
-      <aside class="ha-chat-sidebar" aria-label=${e.sidebarTitle ?? "Conversations"}>
-        <div class="ha-chat-sidebar-head">
-          <strong style="font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.sidebarTitle ?? "Chats"}</strong>
-          ${e.onNewSession ? b`<button type="button" class="ha-ui-btn" style="padding:4px 10px;font-size:0.76rem;flex-shrink:0" @click=${e.onNewSession}>+ New</button>` : C}
-        </div>
-        ${e.onSearch || e.sidebarFilters ? b`
-              <div class="ha-chat-sidebar-search">
-                ${e.onSearch ? b`
-                      <input
-                        type="search"
-                        .value=${e.searchValue ?? ""}
-                        placeholder=${e.searchPlaceholder ?? "Search chats..."}
-                        @input=${(t) => e.onSearch?.(t.target.value)}
-                      />
-                    ` : C}
-                ${e.sidebarFilters || e.searchMeta ? b`
-                      <div class="ha-chat-sidebar-filters">
-                        <div>${e.sidebarFilters ?? C}</div>
-                        ${e.searchMeta ? b`<span>${e.searchMeta}</span>` : C}
-                      </div>
-                    ` : C}
-              </div>
-            ` : C}
-        <div class="ha-chat-session-list">${r}</div>
-      </aside>
-      <section class="ha-chat-detail">
-        <div class="ha-chat-detail-head">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 180px">
-            ${e.onMobileBack ? b`<button type="button" class="ha-ui-btn ha-chat-back-btn" style="padding:4px 8px;font-size:0.78rem" @click=${e.onMobileBack}>←</button>` : C}
-            <div style="min-width:0">
-              <div style="font-weight:600;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.headerTitle ?? "Select a chat"}</div>
-              ${e.headerSubtitle ? b`<div style="font-size:0.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.headerSubtitle}</div>` : C}
-            </div>
-          </div>
-          ${e.headerActions ? b`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${e.headerActions}</div>` : C}
-        </div>
-        ${e.readOnlyBanner ? b`<div class="ha-chat-readonly-bar">${e.readOnlyBanner}</div>` : C}
-        <div class="ha-chat-detail-body">
-          ${Pr(e.messages, e.emptyTitle ?? "No messages yet", e.emptySubtitle ?? "Send a message or prompt to start.", e.onQuickReply, {
-		loading: e.loadingHistory,
-		hasMore: e.hasMoreHistory,
-		onLoadOlder: e.onLoadOlder
-	})}
-        </div>
-        <div class="ha-chat-detail-foot">
-          ${e.composer.toolbar ? b`<div class="ha-chat-toolbar">${e.composer.toolbar}</div>` : C}
-          ${Ir(e.composer)}
-        </div>
-      </section>
-    </div>
-  `;
-}
-function Ir(e) {
-	return b`
-    <div class="ha-chat-composer">
-      ${e.voiceEnabled && e.onToggleVoice ? b`
-            <button
-              type="button"
-              class="ha-icon-btn ${e.listening ? "active" : ""}"
-              title=${e.listening ? "Stop voice dictation" : "Voice dictation"}
-              aria-label="Voice dictation"
-              @click=${e.onToggleVoice}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/>
-              </svg>
-            </button>
-          ` : C}
-      <textarea
-        class="ha-chat-input"
-        rows="1"
-        .value=${e.value}
-        ?disabled=${!!e.disabled}
-        placeholder=${e.placeholder ?? "Type a message..."}
-        @input=${(t) => e.onInput(t.target.value)}
-        @keydown=${(t) => {
-		t.key === "Enter" && !t.shiftKey && (t.preventDefault(), e.value.trim() && !e.disabled && !e.sending && e.onSend());
-	}}
-      ></textarea>
-      ${e.sending && e.onCancel ? b`
-            <button
-              type="button"
-              class="ha-ui-btn"
-              style="color:var(--neg)"
-              ?disabled=${!!e.cancelling}
-              @click=${e.onCancel}
-            >
-              ${e.cancelling ? "Stopping…" : "Stop"}
-            </button>
-          ` : b`
-            <button
-              type="button"
-              class="ha-ui-btn primary"
-              ?disabled=${!!(e.disabled || e.sending || !e.value.trim())}
-              @click=${e.onSend}
-            >
-              ${e.sending ? "..." : e.sendLabel ?? "Send"}
-            </button>
-          `}
-    </div>
-  `;
-}
-// panel/src/chat-tab.ts
-function Lr(e) {
-	let t = e.instance;
-	if (!t) return U({
-		title: "No Active Instance",
-		subtitle: "Configure Antigravity in Home Assistant Settings first."
-	});
-	let n = e.sessionSearch.trim().toLowerCase(), r = n ? e.sessions.filter((e) => e.title.toLowerCase().includes(n) || (e.subtitle || "").toLowerCase().includes(n) || (e.group || "").toLowerCase().includes(n)) : e.sessions, i = e.sessions.find((t) => t.id === e.activeSessionId), a = e.totalSessions === void 0 ? `${r.length}` : `${r.length} / ${e.totalSessions}`, o = e.onToggleEmpty ? b`
-        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
-          <input
-            type="checkbox"
-            .checked=${!!e.showEmpty}
-            @change=${(t) => e.onToggleEmpty?.(t.target.checked)}
-          />
-          <span>Show empty${e.emptyCount ? ` (${e.emptyCount})` : ""}</span>
-        </label>
-      ` : void 0;
-	return b`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:10px">
-      <div class="row-between">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          ${H(t.name, t.healthy ? "pos" : "neg")}
-          ${e.cliVersion || t.version ? H(`v${e.cliVersion || t.version}`, "accent") : C}
-          ${t.active_account ? H(t.active_account, "neutral") : C}
-        </div>
-        ${e.onToggleCleanup ? b`<button class="ha-btn" @click=${e.onToggleCleanup}>
-              ${e.cleanupOpen ? "Hide Cleanup" : "Cleanup & Archive"}
-            </button>` : C}
-      </div>
-
-      ${e.cleanupOpen ? b`
-            <div class="ha-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px">
-                <input
-                  type="checkbox"
-                  .checked=${!!e.cleanupIngestPgvector}
-                  @change=${(t) => e.onToggleCleanupIngest?.(t.target.checked)}
-                />
-                <span>Index non-spam chats into PG Vector DB before deleting (opt-in)</span>
-              </label>
-              <button class="ha-btn" ?disabled=${e.cleanupBusy} @click=${() => e.onRunCleanup?.(!0)}>
-                Preview (Dry Run)
-              </button>
-              <button class="ha-btn" ?disabled=${e.cleanupBusy} @click=${() => e.onRunCleanup?.(!1)}>
-                Run Cleanup
-              </button>
-              ${e.cleanupResult ? b`<span style="font-size:12px;opacity:0.85">${e.cleanupResult}</span>` : C}
-            </div>
-          ` : C}
-
-      ${Fr({
-		sidebarTitle: `${t.name} · Projects & Chats`,
-		sessions: r,
-		activeSessionId: e.activeSessionId,
-		searchValue: e.sessionSearch,
-		searchPlaceholder: "Search titles, projects, messages…",
-		searchMeta: a,
-		sidebarFilters: o,
-		groupByProject: !0,
-		collapsedGroups: e.collapsedGroups,
-		onToggleGroup: e.onToggleGroup,
-		loading: e.loadingSessions,
-		loadingHistory: e.loadingHistory,
-		onSearch: e.onSearchChange,
-		onSelectSession: e.onSelectSession,
-		onNewSession: e.onNewSession,
-		onMobileBack: e.onMobileBack,
-		onPinSession: e.onPinSession,
-		onRenameSession: e.onRenameSession,
-		onDeleteSession: e.onDeleteSession,
-		urlParamKey: "chat",
-		headerTitle: i?.title ?? `New Chat · ${t.name}`,
-		headerSubtitle: i?.group ? `${i.group}${i.stepCount ? ` · ${i.stepCount} steps` : ""}` : "Direct native Antigravity workspace dispatch",
-		headerActions: b`${H(t.healthy ? "Connected" : "Offline", t.healthy ? "pos" : "neg")}`,
-		readOnlyBanner: e.readOnlyActive ? "Archived CLI conversation (read-only). Start a new chat or send a prompt to continue in a new session." : void 0,
-		messages: e.messages,
-		emptyTitle: `Chat with ${t.name}`,
-		emptySubtitle: "Select an existing project chat on the left or send a prompt to start.",
-		composer: {
-			value: e.draft,
-			placeholder: `Ask ${t.name} to code, inspect HA, or run a task…`,
-			sending: e.sending,
-			sendLabel: "Send",
-			onInput: e.onDraftChange,
-			onSend: e.onSend
-		}
-	})}
-    </div>
-  `;
+function br(e, t, n = Date.now()) {
+	if (!t) return "";
+	let r = Date.parse(t);
+	if (Number.isNaN(r) || r <= n) return "";
+	let i = Math.round((r - n) / 6e4);
+	if (i <= 0) return "";
+	if (i < 60) return `${e} ${i}m`;
+	let a = Math.floor(i / 60);
+	return a < 24 ? `${e} ${a}h ${i % 60}m` : `${e} ${Math.floor(a / 24)}d ${a % 24}h`;
 }
 // panel/src/overview-tab.ts
-function Rr(e, t, n) {
+function xr(e, t, n) {
 	let r = t?.email || e.active_account;
 	if (!r) return b`
       <div class="ha-glass-card">
@@ -9295,7 +8669,7 @@ function Rr(e, t, n) {
         </div>
       </div>
     `;
-	let i = t?.tos_healthy === !1 || e.tos_status === "tos_violation", a = t ? Z(t) : !!e.quota_exhausted, o = !t || X(t), s = t?.gemini_5h_pct ?? t?.quota_pct ?? null, c = t?.gemini_weekly_pct ?? null, l = t?.claude_5h_pct ?? t?.claude_pct ?? null, u = i ? H("ToS Banned", "neg") : a ? H("Exhausted", "warn") : o ? H("Unknown", "neutral") : H("Ready", "pos"), d = t ? Er(t) : "", f = t?.last_checked && t.last_checked > 0 ? Math.max(0, Math.round((Date.now() / 1e3 - Number(t.last_checked)) / 60)) : null;
+	let i = t?.tos_healthy === !1 || e.tos_status === "tos_violation", a = t ? Q(t) : !!e.quota_exhausted, o = !t || _r(t), s = t?.gemini_5h_pct ?? t?.quota_pct ?? null, c = t?.gemini_weekly_pct ?? null, l = t?.claude_5h_pct ?? t?.claude_pct ?? null, u = i ? H("ToS Banned", "neg") : a ? H("Exhausted", "warn") : o ? H("Unknown", "neutral") : H("Ready", "pos"), d = t ? yr(t) : "", f = t?.last_checked && t.last_checked > 0 ? Math.max(0, Math.round((Date.now() / 1e3 - Number(t.last_checked)) / 60)) : null;
 	return b`
     <div class="ha-glass-card">
       <div class="row-between" style="gap:10px">
@@ -9314,24 +8688,24 @@ function Rr(e, t, n) {
           ${d && d !== "Unknown" ? H(d, "accent") : C}
           ${u}
           <button class="ha-ui-btn" style="padding:5px 10px;font-size:0.78rem" @click=${n}>
-            Manage Pool
+            Quota & Pool
           </button>
         </div>
       </div>
-      ${br([
+      ${fr([
 		{
 			label: "Gemini 5h",
 			pct: s,
 			blocked: i,
 			exhausted: !i && s !== null && s <= .01,
-			resetText: Dr("resets in", t?.cooldown_until)
+			resetText: br("resets in", t?.cooldown_until)
 		},
 		{
 			label: "Gemini 7d Weekly",
 			pct: c,
 			blocked: i,
 			exhausted: !i && c !== null && c <= .01,
-			resetText: Dr("resets in", t?.gemini_weekly_reset)
+			resetText: br("resets in", t?.gemini_weekly_reset)
 		},
 		{
 			label: "Claude 5h",
@@ -9343,30 +8717,30 @@ function Rr(e, t, n) {
     </div>
   `;
 }
-function zr(e) {
+function Sr(e) {
 	let t = e.instance;
-	if (!e.loaded) return an(3, 96);
-	if (!t) return U({
+	if (!e.loaded) return W(3, 96);
+	if (!t) return G({
 		title: "No Antigravity Headless Instance",
 		subtitle: "Configure Antigravity Headless in Home Assistant Settings to view health & quotas."
 	});
-	let n = t.active_account_quota ?? t.accounts?.find((e) => e.active || t.active_account && e.email === t.active_account), r = n?.tos_healthy === !1 || t.tos_status === "tos_violation", i = n ? Z(n) : !!t.quota_exhausted, a = t.healthy ? r ? "ToS Issue" : i ? "Exhausted" : "Healthy" : "Unreachable", o = !t.healthy || r ? "neg" : i ? "warn" : "pos", s = t.healthy_accounts ?? t.accounts?.filter((e) => e.status === "ok").length ?? 0, c = t.total_accounts ?? t.accounts?.length ?? 0;
+	let n = t.active_account_quota ?? t.accounts?.find((e) => e.active || t.active_account && e.email === t.active_account), r = n?.tos_healthy === !1 || t.tos_status === "tos_violation", i = n ? Q(n) : !!t.quota_exhausted, a = t.healthy ? r ? "ToS Issue" : i ? "Exhausted" : "Healthy" : "Unreachable", o = !t.healthy || r ? "neg" : i ? "warn" : "pos", s = t.healthy_accounts ?? t.accounts?.filter((e) => e.status === "ok").length ?? 0, c = t.total_accounts ?? t.accounts?.length ?? 0;
 	return b`
     <div class="ha-tab-enter">
-      ${rn({
+      ${U({
 		eyebrow: t.name || "Antigravity Headless",
 		value: t.healthy ? "Online" : "Offline",
 		subtitle: t.active_account ? `Active account: ${t.active_account}` : "No active account reported",
 		badge: H(a, o),
 		actions: b`
-          <button class="ha-ui-btn" @click=${e.onOpenChat}>Open Chat</button>
+          <button class="ha-ui-btn" @click=${e.onOpenChat}>Open Remote</button>
           <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onRefreshQuota(t.entry_id)}>
             Refresh Quota
           </button>
         `
 	})}
 
-      ${Rr(t, n, e.onOpenPool)}
+      ${xr(t, n, e.onOpenPool)}
 
       <div class="ha-kpi-grid">
         <div class="ha-glass-card">
@@ -9435,13 +8809,187 @@ function zr(e) {
     </div>
   `;
 }
+// panel/src/accounts-tab.ts
+function Cr(e) {
+	return typeof e.rank_tier == "number" ? e.rank_tier : e.tos_healthy === !1 ? 4 : _r(e) ? 3 : Q(e) ? 2 : !e.gemini_weekly_reset && !e.weekly_started ? 0 : 1;
+}
+function wr(e) {
+	if (!e.loaded) return W(4, 96);
+	let t = e.instance?.accounts ?? [];
+	if (!t.length) return G({
+		title: "No Accounts in Pool",
+		subtitle: "Add Google accounts to your Antigravity instance to monitor quotas."
+	});
+	let n = t.filter((e) => e.tos_healthy === !1).length, r = t.filter(_r).length, i = t.filter(Q).length, a = t.filter((e) => vr(e) && !e.gemini_weekly_reset && !e.weekly_started).length, o = t.filter(vr).length, s = e.query.trim().toLowerCase(), c = e.sort ?? "priority", l = t.filter((t) => s && !t.email.toLowerCase().includes(s) && !(t.family_group || "").toLowerCase().includes(s) && !(t.tier || "").toLowerCase().includes(s) ? !1 : e.filter === "healthy" ? vr(t) : e.filter === "unstarted7d" ? vr(t) && !t.gemini_weekly_reset && !t.weekly_started : e.filter === "tos" ? t.tos_healthy === !1 : e.filter === "unknown" ? _r(t) : e.filter !== "limited" || Q(t)).slice().sort((e, t) => {
+		if (c === "email") return e.email.localeCompare(t.email);
+		if (c === "quota_desc") return Number(t.quota_pct ?? -1) - Number(e.quota_pct ?? -1);
+		if (c === "tier") return (hr[e.plan_tier ?? "unknown"] ?? 5) - (hr[t.plan_tier ?? "unknown"] ?? 5);
+		if (c === "reset_asc") return (Date.parse(e.available_at || e.gemini_weekly_reset || e.cooldown_until || "") || 2 ** 53 - 1) - (Date.parse(t.available_at || t.gemini_weekly_reset || t.cooldown_until || "") || 2 ** 53 - 1);
+		let n = Cr(e), r = Cr(t);
+		if (n !== r) return n - r;
+		let i = Date.parse(e.gemini_weekly_reset || e.available_at || "") || 2 ** 53 - 1, a = Date.parse(t.gemini_weekly_reset || t.available_at || "") || 2 ** 53 - 1;
+		return i === a ? e.email.localeCompare(t.email) : i - a;
+	});
+	return b`
+    <div class="ha-tab-enter">
+      ${e.embedded ? e.onSortChange ? b`
+              <div class="row-between" style="margin-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--muted)">Showing ${l.length} of ${t.length} accounts</span>
+                <select
+                  aria-label="Sort accounts"
+                  class="ha-ui-btn"
+                  style="padding:5px 10px;font-size:0.8rem"
+                  .value=${c}
+                  @change=${(t) => e.onSortChange?.(t.target.value)}
+                >
+                  <option value="priority">Sort: Smart 7d Priority</option>
+                  <option value="quota_desc">Sort: Quota (High → Low)</option>
+                  <option value="reset_asc">Sort: Next Reset (Soonest)</option>
+                  <option value="tier">Sort: Subscription Tier</option>
+                  <option value="email">Sort: Email (A → Z)</option>
+                </select>
+              </div>
+            ` : C : b`
+            <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:0.96rem">Account Pool (${o}/${t.length} ready)</strong>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${e.onSortChange ? b`
+                      <select
+                        aria-label="Sort accounts"
+                        class="ha-ui-btn"
+                        style="padding:5px 10px;font-size:0.8rem"
+                        .value=${c}
+                        @change=${(t) => e.onSortChange?.(t.target.value)}
+                      >
+                        <option value="priority">Sort: Smart 7d Priority</option>
+                        <option value="quota_desc">Sort: Quota (High → Low)</option>
+                        <option value="reset_asc">Sort: Next Reset (Soonest)</option>
+                        <option value="tier">Sort: Subscription Tier</option>
+                        <option value="email">Sort: Email (A → Z)</option>
+                      </select>
+                    ` : C}
+                ${e.onAddAccount ? b`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.8rem" @click=${e.onAddAccount}>+ Add</button>` : C}
+                <button class="ha-ui-btn primary" style="padding:5px 12px;font-size:0.8rem" ?disabled=${e.busy} @click=${e.onRefresh}>
+                  Refresh
+                </button>
+              </div>
+            </div>
+          `}
+
+      ${Dn({
+		query: e.query,
+		placeholder: "Search email, tier, or family group...",
+		onQueryChange: e.onQueryChange,
+		activeChip: e.filter,
+		onChipChange: (t) => e.onFilterChange(t),
+		chips: [
+			{
+				id: "all",
+				label: "All",
+				count: t.length
+			},
+			{
+				id: "healthy",
+				label: "Available",
+				count: o
+			},
+			{
+				id: "unstarted7d",
+				label: "7d Unstarted",
+				count: a
+			},
+			{
+				id: "limited",
+				label: "Exhausted",
+				count: i
+			},
+			{
+				id: "unknown",
+				label: "Unknown",
+				count: r
+			},
+			{
+				id: "tos",
+				label: "ToS Issue",
+				count: n
+			}
+		]
+	})}
+
+      <div class="pool-grid">
+        ${l.map((t) => {
+		let n = t.tos_healthy === !1, r = Q(t), i = _r(t), a = t.gemini_5h_pct ?? t.quota_pct ?? null, o = t.gemini_weekly_pct ?? null, s = t.claude_5h_pct ?? t.claude_pct ?? null, c = yr(t), l = n ? H(t.tos_status === "family_tos_ban" ? "Family ToS Ban" : "ToS Banned", "neg") : r ? H("Exhausted", "warn") : i ? H("Unknown", "neutral") : !t.gemini_weekly_reset && !t.weekly_started ? H("Ready · 7d Unstarted", "pos") : H("Ready", "pos");
+		return b`
+            <div class=${`ha-glass-card interactive pool-card${t.active ? " is-active" : ""}${n ? " is-banned" : ""}`}>
+              <div class="pool-card-head">
+                <strong class="pool-email" title=${t.email}>${t.email}</strong>
+                <div class="pool-pills">
+                  ${t.active ? H("Active", "accent") : C}
+                  ${c === "Unknown" ? C : H(c, "accent")}
+                  ${t.family_group ? H(t.family_group, "neutral") : C}
+                  ${l}
+                </div>
+              </div>
+              ${fr([
+			{
+				label: "Gemini 5h",
+				pct: a,
+				blocked: n,
+				exhausted: !n && a !== null && a <= .01,
+				resetText: br("in", t.cooldown_until)
+			},
+			{
+				label: "Gemini 7d",
+				pct: o,
+				blocked: n,
+				exhausted: !n && o !== null && o <= .01,
+				resetText: br("in", t.gemini_weekly_reset)
+			},
+			{
+				label: "Claude 5h",
+				pct: s,
+				blocked: n,
+				exhausted: !n && s !== null && s <= .01
+			}
+		])}
+              ${e.onSwitchAccount || e.onLogoutAccount ? b`
+                    <div class="pool-card-actions">
+                      ${e.onSwitchAccount ? b`
+                            <button
+                              class="ha-ui-btn ${t.active ? "" : "primary"}"
+                              style="min-height:32px;padding:4px 12px;font-size:0.76rem"
+                              ?disabled=${!!(t.active || n || e.switchingEmail === t.email)}
+                              @click=${() => e.onSwitchAccount?.(t.email)}
+                            >
+                              ${e.switchingEmail === t.email ? "Switching…" : t.active ? "Active" : "Switch"}
+                            </button>
+                          ` : C}
+                      ${e.onLogoutAccount ? b`
+                            <button
+                              class="ha-ui-btn"
+                              style="min-height:32px;padding:4px 12px;font-size:0.76rem;color:var(--neg)"
+                              ?disabled=${e.switchingEmail === t.email}
+                              @click=${() => e.onLogoutAccount?.(t.email)}
+                            >
+                              Remove
+                            </button>
+                          ` : C}
+                    </div>
+                  ` : C}
+            </div>
+          `;
+	})}
+      </div>
+    </div>
+  `;
+}
 // panel/src/quotanap-tab.ts
-function Br(e) {
-	if (!e.instance) return U({
+function Tr(e) {
+	if (!e.instance) return G({
 		title: "No Active Instance",
 		subtitle: "Select an Antigravity instance first."
 	});
-	if (e.loading && !e.status) return an(4, 96);
+	if (e.loading && !e.status) return W(4, 96);
 	let t = e.status, n = e.usage, r = t?.traffic_light || "green", i = r === "green" ? "pos" : r === "yellow" ? "warn" : r === "red" ? "neg" : "neutral", a = t?.remaining_5h_pct, o = t?.remaining_weekly_pct, s = (n?.top_models ?? []).map((e) => ({
 		label: String(e.name || e.model || "unknown"),
 		value: Number(e.totalTokens || e.output_tokens || e.turns || 0),
@@ -9453,31 +9001,45 @@ function Br(e) {
 	}));
 	return b`
     <div class="ha-tab-enter">
-      ${rn({
+      ${e.embedded ? b`
+            <div class="row-between" style="margin-bottom:10px">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${H(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent")}
+                <span style="font-size:0.8rem;color:var(--muted)">
+                  ${t?.breaker_reason || "Circuit breakers nominal"}
+                </span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
+              </div>
+            </div>
+          ` : b`
+            ${U({
 		eyebrow: `QuotaNap Guardrails · ${e.instance.name}`,
 		value: r.toUpperCase(),
 		subtitle: t?.breaker_reason || "All circuit breakers nominal (local-first polling active)",
 		badge: H(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent"),
 		actions: b`
-          <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
-          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
-        `
+                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
+              `
 	})}
-
-      <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
-        ${An(a ?? 0, a == null ? "5h (—)" : "5h Bucket", i, 76)}
-        ${An(o ?? 0, o == null ? "7d (—)" : "Weekly Pool", (t?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
-        <div style="text-align:center">
-          <div class="ha-hero-eyebrow">Burn Velocity</div>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${t?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-          <div style="font-size:0.75rem;color:var(--muted)">Dynamic Red Floor: ${t?.dynamic_red_floor_pct ?? 10}%</div>
-        </div>
-        <div style="text-align:center">
-          <div class="ha-hero-eyebrow">Session Weekly Burn</div>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${t?.session_weekly_burned_pct ?? 0}%</div>
-          <div style="font-size:0.75rem;color:var(--muted)">Grace turns: ${t?.red_grace_remaining ?? 2}</div>
-        </div>
-      </div>
+            <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
+              ${On(a ?? 0, a == null ? "5h (—)" : "5h Bucket", i, 76)}
+              ${On(o ?? 0, o == null ? "7d (—)" : "Weekly Pool", (t?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Burn Velocity</div>
+                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${t?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div style="font-size:0.75rem;color:var(--muted)">Dynamic Red Floor: ${t?.dynamic_red_floor_pct ?? 10}%</div>
+              </div>
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Session Weekly Burn</div>
+                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${t?.session_weekly_burned_pct ?? 0}%</div>
+                <div style="font-size:0.75rem;color:var(--muted)">Grace turns: ${t?.red_grace_remaining ?? 2}</div>
+              </div>
+            </div>
+          `}
 
       <div class="ha-glass-card">
         <div class="row-between" style="margin-bottom:12px">
@@ -9518,7 +9080,7 @@ function Br(e) {
         ${n?.daily_activity?.length ? b`
               <div style="margin-top:12px">
                 <div class="ha-hero-eyebrow" style="margin-bottom:6px">Activity (Last 14 Days)</div>
-                ${Sr(n.daily_activity)}
+                ${mr(n.daily_activity)}
               </div>
             ` : C}
       </div>
@@ -9526,11 +9088,11 @@ function Br(e) {
       <div class="ha-kpi-grid">
         <div class="ha-glass-card" style="margin:0">
           <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Projects</div>
-          ${xr(c, "No project activity recorded yet.")}
+          ${pr(c, "No project activity recorded yet.")}
         </div>
         <div class="ha-glass-card" style="margin:0">
           <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Models</div>
-          ${xr(s, "No model token stats recorded yet.")}
+          ${pr(s, "No model token stats recorded yet.")}
         </div>
       </div>
 
@@ -9551,14 +9113,198 @@ function Br(e) {
     </div>
   `;
 }
+// panel/src/quota-pool-tab.ts
+function Er(e) {
+	let t = e.instance;
+	if (!e.loaded) return W(4, 96);
+	if (!t) return G({
+		title: "No Active Instance",
+		subtitle: "Configure Antigravity Headless in Home Assistant Settings first."
+	});
+	let n = t.accounts ?? [], r = n.filter(vr).length, i = e.status, a = i?.traffic_light || (r > 0 ? "green" : "yellow"), o = a === "green" ? "pos" : a === "yellow" ? "warn" : a === "red" ? "neg" : "neutral", s = i?.remaining_5h_pct, c = i?.remaining_weekly_pct;
+	return b`
+    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+      ${U({
+		eyebrow: `Quota & Pool · ${t.name}`,
+		value: `${r}/${n.length} ready`,
+		subtitle: i?.breaker_reason || (t.active_account ? `Active: ${t.active_account}` : "Auto-failover pool & QuotaNap guardrails"),
+		badge: H(`Quota ${a.toUpperCase()}`, o),
+		actions: b`
+          ${e.onAddAccount ? b`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onAddAccount}>+ Add Account</button>` : C}
+          <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onQuotaAction("poll")}>Poll</button>
+          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRefreshQuota}>Refresh</button>
+        `
+	})}
+
+      ${s != null || c != null ? b`
+            <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 16px;margin:0">
+              ${On(s ?? 0, s == null ? "5h (—)" : "5h Bucket", o, 68)}
+              ${On(c ?? 0, c == null ? "7d (—)" : "Weekly Pool", (i?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 68)}
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Burn Rate</div>
+                <div style="font-size:1.25rem;font-weight:800;margin-top:2px">${i?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div style="font-size:0.74rem;color:var(--muted)">Floor ${i?.dynamic_red_floor_pct ?? 10}%</div>
+              </div>
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Weekly Burn</div>
+                <div style="font-size:1.25rem;font-weight:800;margin-top:2px">${i?.session_weekly_burned_pct ?? 0}%</div>
+                <div style="font-size:0.74rem;color:var(--muted)">Grace ${i?.red_grace_remaining ?? 2}</div>
+              </div>
+            </div>
+          ` : C}
+
+      <div class="ha-subtabs" role="tablist" aria-label="Quota and Pool sections">
+        <button
+          class="ha-subtab ${e.subTab === "pool" ? "active" : ""}"
+          role="tab"
+          aria-selected=${e.subTab === "pool" ? "true" : "false"}
+          @click=${() => e.onSubTabChange("pool")}
+        >
+          Pool & Accounts (${r}/${n.length})
+        </button>
+        <button
+          class="ha-subtab ${e.subTab === "usage" ? "active" : ""}"
+          role="tab"
+          aria-selected=${e.subTab === "usage" ? "true" : "false"}
+          @click=${() => e.onSubTabChange("usage")}
+        >
+          Guardrails & Usage
+        </button>
+      </div>
+
+      ${e.subTab === "pool" ? wr({
+		instance: t,
+		loaded: e.loaded,
+		embedded: !0,
+		filter: e.filter,
+		sort: e.sort,
+		query: e.query,
+		busy: e.busy,
+		switchingEmail: e.switchingEmail,
+		onFilterChange: e.onFilterChange,
+		onSortChange: e.onSortChange,
+		onQueryChange: e.onQueryChange,
+		onRefresh: e.onRefreshQuota,
+		onAddAccount: e.onAddAccount,
+		onSwitchAccount: e.onSwitchAccount,
+		onLogoutAccount: e.onLogoutAccount
+	}) : Tr({
+		instance: t,
+		embedded: !0,
+		status: e.status,
+		usage: e.usage,
+		loading: e.quotanapLoading,
+		busy: e.busy || e.quotanapLoading,
+		onAction: e.onQuotaAction,
+		onRefreshUsage: e.onRefreshUsage,
+		onExportUsage: e.onExportUsage
+	})}
+    </div>
+  `;
+}
+// panel/src/remote-chat-tab.ts
+var Dr = "https://antigravity.google.com/", Or = "https://antigravity.google/download", kr = "https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity", Ar = "https://antigravity.google/";
+function jr(e) {
+	let t = String(e || "").trim();
+	return t ? "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fantigravity.google.com&Email=" + encodeURIComponent(t) : Dr;
+}
+function Mr(e) {
+	let t = e.instance;
+	if (!t) return G({
+		title: "No Active Instance",
+		subtitle: "Configure Antigravity Headless in Home Assistant Settings first."
+	});
+	let n = String(t.active_account || "").trim(), r = jr(n), i = e.cliVersion || t.version;
+	return b`
+    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+      ${U({
+		eyebrow: `Antigravity Remote · ${t.name}`,
+		value: "Remote Chat",
+		subtitle: n ? `Opens directly with account ${n} pre-selected.` : "Open the official Antigravity Remote web workspace to chat and steer active sessions.",
+		badge: H(t.healthy ? "Instance Online" : "Instance Offline", t.healthy ? "pos" : "neg"),
+		actions: b`
+          <a
+            class="ha-ui-btn primary"
+            href=${r}
+            target="_blank"
+            rel="noopener noreferrer"
+            style="text-decoration:none"
+          >
+            Open Antigravity Remote ↗
+          </a>
+          <button
+            class="ha-ui-btn"
+            @click=${() => e.onCopyUrl?.(r)}
+          >
+            Copy Link
+          </button>
+        `
+	})}
+
+      <div class="ha-glass-card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="row-between">
+          <div>
+            <div class="ha-hero-eyebrow">Active Account & Runtime</div>
+            <div style="font-size:0.95rem;font-weight:700;margin-top:2px">
+              ${n || "No active Google account reported"}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            ${i ? H(`v${i}`, "accent") : C}
+            ${H(t.instance_type, "neutral")}
+          </div>
+        </div>
+        <div style="font-size:0.8rem;color:var(--muted);line-height:1.45">
+          The built-in Home Assistant chat view is currently paused. Use Antigravity Remote in your browser
+          or the native mobile apps for the full real-time experience (diffs, approvals, and live agent steering).
+        </div>
+      </div>
+
+      <div class="pool-grid">
+        <div class="ha-glass-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;margin:0">
+          <div>
+            <div class="ha-hero-eyebrow">Desktop, CLI & Downloads</div>
+            <strong style="display:block;font-size:0.98rem;margin-top:4px">Antigravity Download Hub</strong>
+            <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.4">
+              Installers for Windows, macOS, Linux, and mobile app links.
+            </div>
+          </div>
+          <div>
+            <a class="ha-ui-btn" href=${Or} target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+              Download Page ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="ha-glass-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;margin:0">
+          <div>
+            <div class="ha-hero-eyebrow">Mobile Apps</div>
+            <strong style="display:block;font-size:0.98rem;margin-top:4px">iOS & Android</strong>
+            <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.4">
+              Pair via QR code in <em>Settings → Environments → Enable Remote Control</em>.
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="ha-ui-btn" href=${kr} target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+              Android (Play Store) ↗
+            </a>
+            <a class="ha-ui-btn" href=${Ar} target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+              iOS / iPadOS ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 // panel/src/index.ts
-var Vr = class extends E {
+var Nr = class extends E {
 	constructor(...e) {
-		super(...e), this._tab = "overview", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
+		super(...e), this._tab = "overview", this._quotaSubTab = "pool", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
 			(e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && (e.preventDefault(), this._cmdOpen = !this._cmdOpen, this._cmdQuery = "");
 		}, this._about = {
 			subTab: "overview",
-			readmeSectionId: Y.readmeSections[0]?.id ?? "overview"
+			readmeSectionId: Z.readmeSections[0]?.id ?? "overview"
 		}, this._cfg = { values: {} }, this._quotanapLoading = !1, this._chatDraft = "", this._chatSending = !1, this._messages = [], this._busy = !1, this._msg = "", this._err = "", this._poolFilter = "all", this._poolSort = "priority", this._poolQuery = "";
 	}
 	get _activeInst() {
@@ -9577,7 +9323,7 @@ var Vr = class extends E {
 				savedMsg: ""
 			};
 			try {
-				let t = await _n(this.hass, Y.domain, e);
+				let t = await hn(this.hass, Z.domain, e);
 				this._cfg = {
 					...this._cfg,
 					...t
@@ -9601,7 +9347,7 @@ var Vr = class extends E {
 				savedMsg: ""
 			};
 			try {
-				let n = await vn(this.hass, t, e ?? this._cfg.values);
+				let n = await gn(this.hass, t, e ?? this._cfg.values);
 				if (n.type === "form" || n.type === "menu") {
 					let e = [...this._cfg.stepHistory ?? [], n.step_id || n.type];
 					this._cfg = {
@@ -9609,7 +9355,7 @@ var Vr = class extends E {
 						saving: !1,
 						flow: n,
 						stepHistory: e,
-						values: n.type === "form" ? gn(n) : this._cfg.values
+						values: n.type === "form" ? mn(n) : this._cfg.values
 					};
 				} else this._cfg = {
 					...this._cfg,
@@ -9657,7 +9403,7 @@ var Vr = class extends E {
 				error: ""
 			};
 			try {
-				await bn(this.hass, e), await this._loadConfig(e);
+				await vn(this.hass, e), await this._loadConfig(e);
 			} catch (e) {
 				this._cfg = {
 					...this._cfg,
@@ -9678,7 +9424,7 @@ var Vr = class extends E {
 			issuesError: ""
 		};
 		try {
-			let e = await dn(Y.githubRepo);
+			let e = await ln(Z.githubRepo);
 			this._about = {
 				...this._about,
 				issues: e,
@@ -9694,8 +9440,8 @@ var Vr = class extends E {
 	}
 	connectedCallback() {
 		super.connectedCallback(), this.setAttribute("data-faserf-eco", "ha"), globalThis.window?.addEventListener("keydown", this._onKeyDown);
-		let e = Jt(Y.panelConfig);
-		e.tab === "system" && (this._tab = "system", this._sysTab = e.sysTab, this._preferredEntryId = e.entryId), this._scrollChrome = new Xt(this), this._scrollChrome.attach(), this._silentRefresh = new rr({
+		let e = Jt(Z.panelConfig);
+		e.tab === "system" && (this._tab = "system", this._sysTab = e.sysTab, this._preferredEntryId = e.entryId), this._scrollChrome = new Xt(this), this._scrollChrome.attach(), this._silentRefresh = new tr({
 			intervalMs: 6e4,
 			load: async (e) => {
 				this.hass && await this._load(e);
@@ -9713,7 +9459,7 @@ var Vr = class extends E {
 		if (this.hass) {
 			e || (this._busy = !0), this._err = "";
 			try {
-				this._snap = await this.hass.callWS({ type: "agy_headless/snapshot" }), !this._selectedEntryId && this._snap.instances.length && (this._selectedEntryId = this._snap.instances[0].entry_id), this._tab === "quotanap" && (this._loadQuotaNap("status"), this._loadUsage()), this._tab === "chat" && !this._sessions.length && this._loadSessions();
+				this._snap = await this.hass.callWS({ type: "agy_headless/snapshot" }), !this._selectedEntryId && this._snap.instances.length && (this._selectedEntryId = this._snap.instances[0].entry_id), this._tab === "quotapool" && (this._loadQuotaNap("status"), this._loadUsage());
 			} catch (t) {
 				e || (this._err = `Failed to load snapshot: ${t instanceof Error ? t.message : String(t)}`);
 			} finally {
@@ -10012,7 +9758,7 @@ var Vr = class extends E {
             <button
               class="ha-chip ${this._activeInst?.entry_id === e.entry_id ? "active" : ""}"
               @click=${() => {
-			this._selectedEntryId = e.entry_id, this._tab === "quotanap" && this._loadQuotaNap("status");
+			this._selectedEntryId = e.entry_id, this._tab === "quotapool" && this._loadQuotaNap("status");
 		}}
             >
               ${e.healthy ? "●" : "○"} ${e.name}
@@ -10022,17 +9768,19 @@ var Vr = class extends E {
     `;
 	}
 	_cycleTheme() {
-		let e = er(), t = Zn[(Zn.findIndex((t) => t.id === e) + 1) % Zn.length];
-		t && (tr(t.id, this), this.requestUpdate());
+		let e = Qn(), t = Yn[(Yn.findIndex((t) => t.id === e) + 1) % Yn.length];
+		t && ($n(t.id, this), this.requestUpdate());
 	}
 	_renderOverview() {
-		return zr({
+		return Sr({
 			loaded: !!this._snap,
 			instance: this._activeInst,
 			busy: this._busy,
 			modelsInfo: this._modelsInfo,
 			onOpenChat: () => this._tab = "chat",
-			onOpenPool: () => this._tab = "accounts",
+			onOpenPool: () => {
+				this._tab = "quotapool", this._quotaSubTab = "pool", this._loadQuotaNap("status");
+			},
 			onRefreshQuota: (e) => void this._refreshQuota(e),
 			onSyncModels: () => void this._loadSessions(),
 			onForceUpdate: () => void this._forceUpdateAgy(),
@@ -10062,12 +9810,12 @@ var Vr = class extends E {
                 </div>
                 <p style="margin:8px 0 0;font-size:0.86rem">${e.last_diagnosis.summary || e.last_diagnosis.root_cause || "No details."}</p>
               </div>
-            ` : U({
+            ` : G({
 			title: "No Recent Failure Diagnoses",
 			subtitle: "All recent Antigravity Headless tasks completed without recorded anomalies."
 		})}
       </div>
-    ` : C : an(2, 96);
+    ` : C : W(2, 96);
 	}
 	render() {
 		let e = this._activeInst, t = [
@@ -10079,18 +9827,14 @@ var Vr = class extends E {
 			},
 			{
 				id: "chat",
-				label: "Chat",
+				label: "Remote",
+				shortLabel: "Chat",
 				icon: x`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`
 			},
 			{
-				id: "quotanap",
-				label: "QuotaNap",
+				id: "quotapool",
+				label: "Quota & Pool",
 				shortLabel: "Quota",
-				icon: x`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2zm1 5h-2v6l5 3 1-1.7-4-2.3V7z"/></svg>`
-			},
-			{
-				id: "accounts",
-				label: "Pool",
 				badge: e?.healthy_accounts ?? void 0,
 				icon: x`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`
 			},
@@ -10105,7 +9849,7 @@ var Vr = class extends E {
 				icon: x`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>`
 			}
 		], n = x`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`, r = b`
-      ${e ? b`<span class="pulse-wrap">${Mn(e.healthy, e.healthy ? "Online" : "Offline")}</span>` : C}
+      ${e ? b`<span class="pulse-wrap">${An(e.healthy, e.healthy ? "Online" : "Offline")}</span>` : C}
       <button class="ha-icon-btn" title="Quick Search (Ctrl+K)" aria-label="Command Palette" @click=${() => {
 			this._cmdOpen = !0, this._cmdQuery = "";
 		}}>
@@ -10132,72 +9876,37 @@ var Vr = class extends E {
 		})}
       <div class="ha-content">
         ${this._renderInstanceSwitcher()}
-        ${this._tab === "overview" ? this._renderOverview() : this._tab === "chat" ? Lr({
+        ${this._tab === "overview" ? this._renderOverview() : this._tab === "chat" ? Mr({
 			instance: e,
-			sessions: this._sessions,
-			activeSessionId: this._activeSessionId,
-			sessionSearch: this._sessionSearch,
-			totalSessions: this._sessionsTotal,
-			emptyCount: this._sessionsEmptyCount,
-			showEmpty: this._showEmptySessions,
-			collapsedGroups: this._collapsedGroups,
-			loadingSessions: this._sessionsLoading,
-			loadingHistory: this._historyLoading,
-			readOnlyActive: this._readOnlyActive,
-			onToggleEmpty: (e) => {
-				this._showEmptySessions = e, this._loadSessions();
-			},
-			onToggleGroup: (e) => this._toggleGroup(e),
-			onSearchChange: (e) => this._onSessionSearchChange(e),
-			onSelectSession: (e) => void this._selectSession(e),
-			onNewSession: () => {
-				this._activeSessionId = "", this._readOnlyActive = !1, this._messages = [];
-			},
-			onMobileBack: () => this._activeSessionId = "",
-			onPinSession: (e, t) => void this._sessionAction("pin", e, { pinned: t }),
-			onRenameSession: (e, t) => {
-				let n = globalThis.prompt?.("Rename conversation", t)?.trim();
-				n && n !== t && this._sessionAction("rename", e, { title: n });
-			},
-			onDeleteSession: (e) => void this._sessionAction("delete", e),
-			messages: this._messages,
-			draft: this._chatDraft,
-			sending: this._chatSending,
-			onDraftChange: (e) => this._chatDraft = e,
-			onSend: () => void this._sendPrompt(),
-			cleanupOpen: this._cleanupOpen,
-			cleanupBusy: this._cleanupBusy,
-			cleanupIngestPgvector: this._cleanupIngestPgvector,
-			cleanupResult: this._cleanupResult,
-			onToggleCleanup: () => this._cleanupOpen = !this._cleanupOpen,
-			onToggleCleanupIngest: (e) => this._cleanupIngestPgvector = e,
-			onRunCleanup: (e) => void this._runCleanup(e),
-			cliVersion: e?.version
-		}) : this._tab === "quotanap" ? Br({
-			instance: e,
-			status: this._quotanap,
-			usage: this._usage,
-			loading: this._quotanapLoading,
-			busy: this._busy || this._quotanapLoading,
-			onAction: (e) => void this._loadQuotaNap(e),
-			onRefreshUsage: () => void this._loadUsage(),
-			onExportUsage: () => this._exportUsage()
-		}) : this._tab === "accounts" ? kr({
+			cliVersion: e?.version,
+			onCopyUrl: (e) => {
+				navigator.clipboard?.writeText(e), this._msg = "Remote link copied.";
+			}
+		}) : this._tab === "quotapool" ? Er({
 			instance: e,
 			loaded: !!this._snap,
+			subTab: this._quotaSubTab,
+			onSubTabChange: (e) => {
+				this._quotaSubTab = e, e === "usage" && (this._loadQuotaNap("status"), this._loadUsage());
+			},
+			status: this._quotanap,
+			usage: this._usage,
+			quotanapLoading: this._quotanapLoading,
+			busy: this._busy,
 			filter: this._poolFilter,
 			sort: this._poolSort,
 			query: this._poolQuery,
-			busy: this._busy,
 			switchingEmail: this._switchingEmail,
 			onFilterChange: (e) => this._poolFilter = e,
 			onSortChange: (e) => this._poolSort = e,
 			onQueryChange: (e) => this._poolQuery = e,
-			onRefresh: () => void this._refreshQuota(e?.entry_id),
-			onOpenOverview: () => this._tab = "overview",
+			onRefreshQuota: () => void this._refreshQuota(e?.entry_id),
 			onAddAccount: () => void this._openOAuthModal(),
 			onSwitchAccount: (e) => void this._switchAccount(e),
-			onLogoutAccount: (e) => void this._logoutAccount(e)
+			onLogoutAccount: (e) => void this._logoutAccount(e),
+			onQuotaAction: (e) => void this._loadQuotaNap(e),
+			onRefreshUsage: () => void this._loadUsage(),
+			onExportUsage: () => this._exportUsage()
 		}) : this._tab === "scrum" ? b`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>` : this._tab === "diagnostics" ? this._renderDiagnostics() : b`
                         <div class="ha-subtabs">
                           <button class="ha-subtab ${this._sysTab === "config" ? "active" : ""}" @click=${() => this._openSystem("config")}>
@@ -10207,7 +9916,7 @@ var Vr = class extends E {
                             About & Credits
                           </button>
                         </div>
-                        ${this._sysTab === "config" ? Dn(Y.domain, this._cfg, (e, t) => {
+                        ${this._sysTab === "config" ? Tn(Z.domain, this._cfg, (e, t) => {
 			let n = {
 				...this._cfg.values,
 				[e]: t
@@ -10215,10 +9924,10 @@ var Vr = class extends E {
 			this._cfg = {
 				...this._cfg,
 				values: n,
-				dirty: dr(this._cfg.initialValues, n)
+				dirty: lr(this._cfg.initialValues, n)
 			};
 		}, () => void this._saveConfig(), (e) => void this._loadConfig(e), this, {
-			meta: Y,
+			meta: Z,
 			hass: this.hass,
 			locale: this.hass?.locale?.language?.toLowerCase().startsWith("de") || this.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
 			onToggleInfo: (e) => this._cfg = {
@@ -10245,15 +9954,15 @@ var Vr = class extends E {
 				}, this._openSystem("about");
 			},
 			onReloadEntry: (e) => void this._reloadEntry(e),
-			onNavigateHa: (e) => lr(e),
+			onNavigateHa: (e) => sr(e),
 			onCopyDeepLink: (e) => {
 				navigator.clipboard?.writeText(e);
 			}
-		}) : fn(Y, this._about, (e) => {
+		}) : un(Z, this._about, (e) => {
 			this._about = {
 				...this._about,
 				...e
-			}, ur({
+			}, cr({
 				tab: "system",
 				sysTab: "about",
 				aboutSubTab: this._about.subTab,
@@ -10261,7 +9970,7 @@ var Vr = class extends E {
 			}), e.subTab === "issues" && !this._about.issues && !this._about.issuesLoading && this._loadIssues();
 		}, () => void this._loadIssues(), {
 			locale: this.hass?.locale?.language?.toLowerCase().startsWith("de") || this.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
-			onNavigateHa: (e) => lr(e),
+			onNavigateHa: (e) => sr(e),
 			onCopyText: (e) => {
 				navigator.clipboard?.writeText(e);
 			},
@@ -10270,7 +9979,7 @@ var Vr = class extends E {
                       `}
       </div>
       ${qt(t, this._tab === "system" ? "overview" : this._tab, (e) => {
-			this._tab = e, this._scrollChrome?.reveal(), e === "quotanap" && (this._loadQuotaNap("status"), this._loadUsage()), e === "chat" && this._loadSessions();
+			this._tab = e, this._scrollChrome?.reveal(), e === "quotapool" && (this._loadQuotaNap("status"), this._loadUsage());
 		}, "Antigravity sections", {
 			active: this._tab === "system",
 			label: "Config & About",
@@ -10278,7 +9987,7 @@ var Vr = class extends E {
 				this._scrollChrome?.reveal(), this._openSystem(this._sysTab);
 			}
 		})}
-      ${this._oauthOpen ? sn({
+      ${this._oauthOpen ? an({
 			open: !0,
 			title: "Sign in with Google",
 			onClose: () => this._oauthOpen = !1,
@@ -10309,7 +10018,7 @@ var Vr = class extends E {
               </div>
             `
 		}) : C}
-      ${or({
+      ${ir({
 			open: this._cmdOpen,
 			query: this._cmdQuery,
 			onQuery: (e) => this._cmdQuery = e,
@@ -10323,24 +10032,26 @@ var Vr = class extends E {
 				},
 				{
 					id: "tab-chat",
-					title: "Unified Chat",
+					title: "Remote Chat & App Downloads",
 					group: "Navigate",
 					run: () => {
-						this._tab = "chat", this._loadSessions();
+						this._tab = "chat";
 					}
 				},
 				{
 					id: "tab-accounts",
-					title: "Accounts & Quota Pool",
+					title: "Quota & Pool — Accounts",
 					group: "Navigate",
-					run: () => this._tab = "accounts"
+					run: () => {
+						this._tab = "quotapool", this._quotaSubTab = "pool", this._loadQuotaNap("status");
+					}
 				},
 				{
 					id: "tab-quotanap",
-					title: "QuotaNap & Usage Monitor",
+					title: "Quota & Pool — Guardrails & Usage",
 					group: "Navigate",
 					run: () => {
-						this._tab = "quotanap", this._loadQuotaNap("status"), this._loadUsage();
+						this._tab = "quotapool", this._quotaSubTab = "usage", this._loadQuotaNap("status"), this._loadUsage();
 					}
 				},
 				{
@@ -10375,21 +10086,21 @@ var Vr = class extends E {
 				}
 			]
 		})}
-      ${jn(this._err || this._msg, this._err ? "err" : "ok", void 0, void 0, () => {
+      ${kn(this._err || this._msg, this._err ? "err" : "ok", void 0, void 0, () => {
 			this._err = "", this._msg = "";
 		})}
     `;
 	}
-}, $ = (Vr.styles = [
-	nr,
+}, $ = (Nr.styles = [
+	er,
 	Vt,
 	nn,
-	On,
-	ir,
-	cn,
-	hn,
-	yr,
-	..._r,
+	En,
+	nr,
+	on,
+	pn,
+	dr,
+	...ur,
 	o`
       .pool-grid {
         display: grid;
@@ -10498,6 +10209,6 @@ var Vr = class extends E {
         }
       }
     `
-], Vr);
-q([D({ attribute: !1 })], $.prototype, "hass", void 0), q([O()], $.prototype, "_tab", void 0), q([O()], $.prototype, "_sysTab", void 0), q([O()], $.prototype, "_selectedEntryId", void 0), q([O()], $.prototype, "_sessions", void 0), q([O()], $.prototype, "_activeSessionId", void 0), q([O()], $.prototype, "_sessionSearch", void 0), q([O()], $.prototype, "_sessionsLoading", void 0), q([O()], $.prototype, "_sessionsTotal", void 0), q([O()], $.prototype, "_sessionsEmptyCount", void 0), q([O()], $.prototype, "_showEmptySessions", void 0), q([O()], $.prototype, "_collapsedGroups", void 0), q([O()], $.prototype, "_historyLoading", void 0), q([O()], $.prototype, "_readOnlyActive", void 0), q([O()], $.prototype, "_cleanupOpen", void 0), q([O()], $.prototype, "_cleanupBusy", void 0), q([O()], $.prototype, "_cleanupIngestPgvector", void 0), q([O()], $.prototype, "_cleanupResult", void 0), q([O()], $.prototype, "_usage", void 0), q([O()], $.prototype, "_switchingEmail", void 0), q([O()], $.prototype, "_modelsInfo", void 0), q([O()], $.prototype, "_settingsInfo", void 0), q([O()], $.prototype, "_cmdOpen", void 0), q([O()], $.prototype, "_cmdQuery", void 0), q([O()], $.prototype, "_oauthOpen", void 0), q([O()], $.prototype, "_oauthStatus", void 0), q([O()], $.prototype, "_oauthUrl", void 0), q([O()], $.prototype, "_oauthCode", void 0), q([O()], $.prototype, "_oauthError", void 0), q([O()], $.prototype, "_oauthBusy", void 0), q([O()], $.prototype, "_about", void 0), q([O()], $.prototype, "_cfg", void 0), q([O()], $.prototype, "_snap", void 0), q([O()], $.prototype, "_quotanap", void 0), q([O()], $.prototype, "_quotanapLoading", void 0), q([O()], $.prototype, "_chatDraft", void 0), q([O()], $.prototype, "_chatSending", void 0), q([O()], $.prototype, "_messages", void 0), q([O()], $.prototype, "_busy", void 0), q([O()], $.prototype, "_msg", void 0), q([O()], $.prototype, "_err", void 0), q([O()], $.prototype, "_poolFilter", void 0), q([O()], $.prototype, "_poolSort", void 0), q([O()], $.prototype, "_poolQuery", void 0), q([O()], $.prototype, "_preferredEntryId", void 0), $ = q([ze("agy-headless-panel")], $);
+], Nr);
+Y([D({ attribute: !1 })], $.prototype, "hass", void 0), Y([O()], $.prototype, "_tab", void 0), Y([O()], $.prototype, "_quotaSubTab", void 0), Y([O()], $.prototype, "_sysTab", void 0), Y([O()], $.prototype, "_selectedEntryId", void 0), Y([O()], $.prototype, "_sessions", void 0), Y([O()], $.prototype, "_activeSessionId", void 0), Y([O()], $.prototype, "_sessionSearch", void 0), Y([O()], $.prototype, "_sessionsLoading", void 0), Y([O()], $.prototype, "_sessionsTotal", void 0), Y([O()], $.prototype, "_sessionsEmptyCount", void 0), Y([O()], $.prototype, "_showEmptySessions", void 0), Y([O()], $.prototype, "_collapsedGroups", void 0), Y([O()], $.prototype, "_historyLoading", void 0), Y([O()], $.prototype, "_readOnlyActive", void 0), Y([O()], $.prototype, "_cleanupOpen", void 0), Y([O()], $.prototype, "_cleanupBusy", void 0), Y([O()], $.prototype, "_cleanupIngestPgvector", void 0), Y([O()], $.prototype, "_cleanupResult", void 0), Y([O()], $.prototype, "_usage", void 0), Y([O()], $.prototype, "_switchingEmail", void 0), Y([O()], $.prototype, "_modelsInfo", void 0), Y([O()], $.prototype, "_settingsInfo", void 0), Y([O()], $.prototype, "_cmdOpen", void 0), Y([O()], $.prototype, "_cmdQuery", void 0), Y([O()], $.prototype, "_oauthOpen", void 0), Y([O()], $.prototype, "_oauthStatus", void 0), Y([O()], $.prototype, "_oauthUrl", void 0), Y([O()], $.prototype, "_oauthCode", void 0), Y([O()], $.prototype, "_oauthError", void 0), Y([O()], $.prototype, "_oauthBusy", void 0), Y([O()], $.prototype, "_about", void 0), Y([O()], $.prototype, "_cfg", void 0), Y([O()], $.prototype, "_snap", void 0), Y([O()], $.prototype, "_quotanap", void 0), Y([O()], $.prototype, "_quotanapLoading", void 0), Y([O()], $.prototype, "_chatDraft", void 0), Y([O()], $.prototype, "_chatSending", void 0), Y([O()], $.prototype, "_messages", void 0), Y([O()], $.prototype, "_busy", void 0), Y([O()], $.prototype, "_msg", void 0), Y([O()], $.prototype, "_err", void 0), Y([O()], $.prototype, "_poolFilter", void 0), Y([O()], $.prototype, "_poolSort", void 0), Y([O()], $.prototype, "_poolQuery", void 0), Y([O()], $.prototype, "_preferredEntryId", void 0), $ = Y([ze("agy-headless-panel")], $);
 export { $ as AgyHeadlessPanel };

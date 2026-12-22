@@ -46,13 +46,15 @@ import { navigateToHaPath } from "../../shared/ha-ui/panel-shell/nav";
 import { isFlowDirty } from "../../shared/ha-ui/config-view/api";
 import { haChatStyles } from "../../shared/ha-ui/chat-styles";
 import { haQuotaStatsStyles } from "../../shared/ha-ui/quota-stats";
-import { type PoolFilter, type PoolSort, renderAccountsTab } from "./accounts-tab";
-import { renderChatTab } from "./chat-tab";
+import { type PoolFilter, type PoolSort } from "./accounts-tab";
+import { ENABLE_BUILTIN_CHAT, renderChatTab } from "./chat-tab";
 import { renderOverviewTab } from "./overview-tab";
-import { renderQuotaNapTab, type UsageSummary } from "./quotanap-tab";
+import { renderQuotaPoolTab, type QuotaPoolSubTab } from "./quota-pool-tab";
+import { type UsageSummary } from "./quotanap-tab";
+import { renderRemoteChatTab } from "./remote-chat-tab";
 import type { AgyInstance, AgySnapshot, HassLike, QuotaNapStatus } from "./types";
 
-type TabId = "chat" | "overview" | "quotanap" | "accounts" | "scrum" | "diagnostics" | "system";
+type TabId = "chat" | "overview" | "quotapool" | "scrum" | "diagnostics" | "system";
 
 @customElement("agy-headless-panel")
 export class AgyHeadlessPanel extends LitElement {
@@ -178,6 +180,7 @@ export class AgyHeadlessPanel extends LitElement {
 
   @property({ attribute: false }) public hass?: HassLike;
   @state() private _tab: TabId = "overview";
+  @state() private _quotaSubTab: QuotaPoolSubTab = "pool";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
   @state() private _sessions: HaChatSessionItem[] = [];
@@ -393,11 +396,11 @@ export class AgyHeadlessPanel extends LitElement {
       if (!this._selectedEntryId && this._snap.instances.length) {
         this._selectedEntryId = this._snap.instances[0].entry_id;
       }
-      if (this._tab === "quotanap") {
+      if (this._tab === "quotapool") {
         void this._loadQuotaNap("status");
         void this._loadUsage();
       }
-      if (this._tab === "chat" && !this._sessions.length) void this._loadSessions();
+      if (ENABLE_BUILTIN_CHAT && this._tab === "chat" && !this._sessions.length) void this._loadSessions();
     } catch (err) {
       if (!silent) this._err = `Failed to load snapshot: ${err instanceof Error ? err.message : String(err)}`;
     } finally {
@@ -776,7 +779,7 @@ export class AgyHeadlessPanel extends LitElement {
               class="ha-chip ${this._activeInst?.entry_id === i.entry_id ? "active" : ""}"
               @click=${() => {
                 this._selectedEntryId = i.entry_id;
-                if (this._tab === "quotanap") void this._loadQuotaNap("status");
+                if (this._tab === "quotapool") void this._loadQuotaNap("status");
               }}
             >
               ${i.healthy ? "●" : "○"} ${i.name}
@@ -804,7 +807,11 @@ export class AgyHeadlessPanel extends LitElement {
       busy: this._busy,
       modelsInfo: this._modelsInfo,
       onOpenChat: () => (this._tab = "chat"),
-      onOpenPool: () => (this._tab = "accounts"),
+      onOpenPool: () => {
+        this._tab = "quotapool";
+        this._quotaSubTab = "pool";
+        void this._loadQuotaNap("status");
+      },
       onRefreshQuota: (entryId) => void this._refreshQuota(entryId),
       onSyncModels: () => void this._loadSessions(),
       onForceUpdate: () => void this._forceUpdateAgy(),
@@ -849,11 +856,10 @@ export class AgyHeadlessPanel extends LitElement {
 
   render() {
     const inst = this._activeInst;
-    const tabs: HaNavItem<"overview" | "chat" | "quotanap" | "accounts" | "scrum" | "diagnostics">[] = [
+    const tabs: HaNavItem<"overview" | "chat" | "quotapool" | "scrum" | "diagnostics">[] = [
       { id: "overview", label: "Overview", shortLabel: "Home", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
-      { id: "chat", label: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
-      { id: "quotanap", label: "QuotaNap", shortLabel: "Quota", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2zm1 5h-2v6l5 3 1-1.7-4-2.3V7z"/></svg>` },
-      { id: "accounts", label: "Pool", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
+      { id: "chat", label: "Remote", shortLabel: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
+      { id: "quotapool", label: "Quota & Pool", shortLabel: "Quota", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
       { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
       { id: "diagnostics", label: "Logs", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>` },
     ];
@@ -887,80 +893,91 @@ export class AgyHeadlessPanel extends LitElement {
         ${this._tab === "overview"
           ? this._renderOverview()
           : this._tab === "chat"
-            ? renderChatTab({
-                instance: inst,
-                sessions: this._sessions,
-                activeSessionId: this._activeSessionId,
-                sessionSearch: this._sessionSearch,
-                totalSessions: this._sessionsTotal,
-                emptyCount: this._sessionsEmptyCount,
-                showEmpty: this._showEmptySessions,
-                collapsedGroups: this._collapsedGroups,
-                loadingSessions: this._sessionsLoading,
-                loadingHistory: this._historyLoading,
-                readOnlyActive: this._readOnlyActive,
-                onToggleEmpty: (show) => {
-                  this._showEmptySessions = show;
-                  void this._loadSessions();
-                },
-                onToggleGroup: (g) => this._toggleGroup(g),
-                onSearchChange: (q) => this._onSessionSearchChange(q),
-                onSelectSession: (id) => void this._selectSession(id),
-                onNewSession: () => {
-                  this._activeSessionId = "";
-                  this._readOnlyActive = false;
-                  this._messages = [];
-                },
-                onMobileBack: () => (this._activeSessionId = ""),
-                onPinSession: (id, pinned) => void this._sessionAction("pin", id, { pinned }),
-                onRenameSession: (id, currentTitle) => {
-                  const title = globalThis.prompt?.("Rename conversation", currentTitle)?.trim();
-                  if (title && title !== currentTitle) void this._sessionAction("rename", id, { title });
-                },
-                onDeleteSession: (id) => void this._sessionAction("delete", id),
-                messages: this._messages,
-                draft: this._chatDraft,
-                sending: this._chatSending,
-                onDraftChange: (v) => (this._chatDraft = v),
-                onSend: () => void this._sendPrompt(),
-                cleanupOpen: this._cleanupOpen,
-                cleanupBusy: this._cleanupBusy,
-                cleanupIngestPgvector: this._cleanupIngestPgvector,
-                cleanupResult: this._cleanupResult,
-                onToggleCleanup: () => (this._cleanupOpen = !this._cleanupOpen),
-                onToggleCleanupIngest: (v) => (this._cleanupIngestPgvector = v),
-                onRunCleanup: (dry) => void this._runCleanup(dry),
-                cliVersion: inst?.version,
-              })
-            : this._tab === "quotanap"
-              ? renderQuotaNapTab({
+            ? ENABLE_BUILTIN_CHAT
+              ? renderChatTab({
                   instance: inst,
+                  sessions: this._sessions,
+                  activeSessionId: this._activeSessionId,
+                  sessionSearch: this._sessionSearch,
+                  totalSessions: this._sessionsTotal,
+                  emptyCount: this._sessionsEmptyCount,
+                  showEmpty: this._showEmptySessions,
+                  collapsedGroups: this._collapsedGroups,
+                  loadingSessions: this._sessionsLoading,
+                  loadingHistory: this._historyLoading,
+                  readOnlyActive: this._readOnlyActive,
+                  onToggleEmpty: (show) => {
+                    this._showEmptySessions = show;
+                    void this._loadSessions();
+                  },
+                  onToggleGroup: (g) => this._toggleGroup(g),
+                  onSearchChange: (q) => this._onSessionSearchChange(q),
+                  onSelectSession: (id) => void this._selectSession(id),
+                  onNewSession: () => {
+                    this._activeSessionId = "";
+                    this._readOnlyActive = false;
+                    this._messages = [];
+                  },
+                  onMobileBack: () => (this._activeSessionId = ""),
+                  onPinSession: (id, pinned) => void this._sessionAction("pin", id, { pinned }),
+                  onRenameSession: (id, currentTitle) => {
+                    const title = globalThis.prompt?.("Rename conversation", currentTitle)?.trim();
+                    if (title && title !== currentTitle) void this._sessionAction("rename", id, { title });
+                  },
+                  onDeleteSession: (id) => void this._sessionAction("delete", id),
+                  messages: this._messages,
+                  draft: this._chatDraft,
+                  sending: this._chatSending,
+                  onDraftChange: (v) => (this._chatDraft = v),
+                  onSend: () => void this._sendPrompt(),
+                  cleanupOpen: this._cleanupOpen,
+                  cleanupBusy: this._cleanupBusy,
+                  cleanupIngestPgvector: this._cleanupIngestPgvector,
+                  cleanupResult: this._cleanupResult,
+                  onToggleCleanup: () => (this._cleanupOpen = !this._cleanupOpen),
+                  onToggleCleanupIngest: (v) => (this._cleanupIngestPgvector = v),
+                  onRunCleanup: (dry) => void this._runCleanup(dry),
+                  cliVersion: inst?.version,
+                })
+              : renderRemoteChatTab({
+                  instance: inst,
+                  cliVersion: inst?.version,
+                  onCopyUrl: (url) => {
+                    void navigator.clipboard?.writeText(url);
+                    this._msg = "Remote link copied.";
+                  },
+                })
+            : this._tab === "quotapool"
+              ? renderQuotaPoolTab({
+                  instance: inst,
+                  loaded: Boolean(this._snap),
+                  subTab: this._quotaSubTab,
+                  onSubTabChange: (t) => {
+                    this._quotaSubTab = t;
+                    if (t === "usage") {
+                      void this._loadQuotaNap("status");
+                      void this._loadUsage();
+                    }
+                  },
                   status: this._quotanap,
                   usage: this._usage,
-                  loading: this._quotanapLoading,
-                  busy: this._busy || this._quotanapLoading,
-                  onAction: (a) => void this._loadQuotaNap(a),
+                  quotanapLoading: this._quotanapLoading,
+                  busy: this._busy,
+                  filter: this._poolFilter,
+                  sort: this._poolSort,
+                  query: this._poolQuery,
+                  switchingEmail: this._switchingEmail,
+                  onFilterChange: (f) => (this._poolFilter = f),
+                  onSortChange: (s) => (this._poolSort = s),
+                  onQueryChange: (q) => (this._poolQuery = q),
+                  onRefreshQuota: () => void this._refreshQuota(inst?.entry_id),
+                  onAddAccount: () => void this._openOAuthModal(),
+                  onSwitchAccount: (em) => void this._switchAccount(em),
+                  onLogoutAccount: (em) => void this._logoutAccount(em),
+                  onQuotaAction: (a) => void this._loadQuotaNap(a),
                   onRefreshUsage: () => void this._loadUsage(),
                   onExportUsage: () => this._exportUsage(),
                 })
-              : this._tab === "accounts"
-                ? renderAccountsTab({
-                    instance: inst,
-                    loaded: Boolean(this._snap),
-                    filter: this._poolFilter,
-                    sort: this._poolSort,
-                    query: this._poolQuery,
-                    busy: this._busy,
-                    switchingEmail: this._switchingEmail,
-                    onFilterChange: (f) => (this._poolFilter = f),
-                    onSortChange: (s) => (this._poolSort = s),
-                    onQueryChange: (q) => (this._poolQuery = q),
-                    onRefresh: () => void this._refreshQuota(inst?.entry_id),
-                    onOpenOverview: () => (this._tab = "overview"),
-                    onAddAccount: () => void this._openOAuthModal(),
-                    onSwitchAccount: (em) => void this._switchAccount(em),
-                    onLogoutAccount: (em) => void this._logoutAccount(em),
-                  })
                 : this._tab === "scrum"
                   ? html`<agy-scrum-tab .hass=${this.hass}></agy-scrum-tab>`
                   : this._tab === "diagnostics"
@@ -1033,11 +1050,11 @@ export class AgyHeadlessPanel extends LitElement {
         (id) => {
           this._tab = id;
           this._scrollChrome?.reveal();
-          if (id === "quotanap") {
+          if (id === "quotapool") {
             void this._loadQuotaNap("status");
             void this._loadUsage();
           }
-          if (id === "chat") void this._loadSessions();
+          if (ENABLE_BUILTIN_CHAT && id === "chat") void this._loadSessions();
         },
         "Antigravity sections",
         {
@@ -1093,9 +1110,9 @@ export class AgyHeadlessPanel extends LitElement {
         onClose: () => (this._cmdOpen = false),
         items: [
           { id: "tab-overview", title: "Overview", group: "Navigate", run: () => (this._tab = "overview") },
-          { id: "tab-chat", title: "Unified Chat", group: "Navigate", run: () => { this._tab = "chat"; void this._loadSessions(); } },
-          { id: "tab-accounts", title: "Accounts & Quota Pool", group: "Navigate", run: () => (this._tab = "accounts") },
-          { id: "tab-quotanap", title: "QuotaNap & Usage Monitor", group: "Navigate", run: () => { this._tab = "quotanap"; void this._loadQuotaNap("status"); void this._loadUsage(); } },
+          { id: "tab-chat", title: "Remote Chat & App Downloads", group: "Navigate", run: () => { this._tab = "chat"; if (ENABLE_BUILTIN_CHAT) void this._loadSessions(); } },
+          { id: "tab-accounts", title: "Quota & Pool — Accounts", group: "Navigate", run: () => { this._tab = "quotapool"; this._quotaSubTab = "pool"; void this._loadQuotaNap("status"); } },
+          { id: "tab-quotanap", title: "Quota & Pool — Guardrails & Usage", group: "Navigate", run: () => { this._tab = "quotapool"; this._quotaSubTab = "usage"; void this._loadQuotaNap("status"); void this._loadUsage(); } },
           { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (this._tab = "scrum") },
           { id: "act-refresh", title: "Refresh Account Pool", group: "Action", run: () => void this._refreshQuota(inst?.entry_id) },
           { id: "act-oauth", title: "Add Google Account (OAuth)", group: "Action", run: () => void this._openOAuthModal() },

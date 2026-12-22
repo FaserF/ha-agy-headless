@@ -2,6 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import "./index";
 import type { AgyHeadlessPanel } from "./index";
 import { fmtFutureCountdown, formatAccountReset } from "./quota-utils";
+import { buildAntigravityRemoteUrl } from "./remote-chat-tab";
+
+describe("remote-chat-tab", () => {
+  it("builds AccountChooser remote URL when active account is present", () => {
+    expect(buildAntigravityRemoteUrl("")).toBe("https://antigravity.google.com/");
+    expect(buildAntigravityRemoteUrl("user@example.com")).toBe(
+      "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fantigravity.google.com&Email=user%40example.com",
+    );
+  });
+});
 
 describe("quota-utils", () => {
   it("never outputs 'now' for past reset timestamps", () => {

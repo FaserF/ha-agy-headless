@@ -22,6 +22,7 @@ export type PoolSort = "priority" | "quota_desc" | "reset_asc" | "tier" | "email
 export interface AccountsTabOptions {
   instance?: AgyInstance;
   loaded: boolean;
+  embedded?: boolean;
   filter: PoolFilter;
   sort?: PoolSort;
   query: string;
@@ -106,11 +107,11 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
 
   return html`
     <div class="ha-tab-enter">
-      <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong style="font-size:0.96rem">Account Pool (${okCount}/${accounts.length} ready)</strong>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          ${opts.onSortChange
-            ? html`
+      ${opts.embedded
+        ? opts.onSortChange
+          ? html`
+              <div class="row-between" style="margin-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--muted)">Showing ${filtered.length} of ${accounts.length} accounts</span>
                 <select
                   aria-label="Sort accounts"
                   class="ha-ui-btn"
@@ -124,16 +125,39 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                   <option value="tier">Sort: Subscription Tier</option>
                   <option value="email">Sort: Email (A → Z)</option>
                 </select>
-              `
-            : nothing}
-          ${opts.onAddAccount
-            ? html`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.8rem" @click=${opts.onAddAccount}>+ Add</button>`
-            : nothing}
-          <button class="ha-ui-btn primary" style="padding:5px 12px;font-size:0.8rem" ?disabled=${opts.busy} @click=${opts.onRefresh}>
-            Refresh
-          </button>
-        </div>
-      </div>
+              </div>
+            `
+          : nothing
+        : html`
+            <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:0.96rem">Account Pool (${okCount}/${accounts.length} ready)</strong>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${opts.onSortChange
+                  ? html`
+                      <select
+                        aria-label="Sort accounts"
+                        class="ha-ui-btn"
+                        style="padding:5px 10px;font-size:0.8rem"
+                        .value=${sortMode}
+                        @change=${(e: Event) => opts.onSortChange?.((e.target as HTMLSelectElement).value as PoolSort)}
+                      >
+                        <option value="priority">Sort: Smart 7d Priority</option>
+                        <option value="quota_desc">Sort: Quota (High → Low)</option>
+                        <option value="reset_asc">Sort: Next Reset (Soonest)</option>
+                        <option value="tier">Sort: Subscription Tier</option>
+                        <option value="email">Sort: Email (A → Z)</option>
+                      </select>
+                    `
+                  : nothing}
+                ${opts.onAddAccount
+                  ? html`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.8rem" @click=${opts.onAddAccount}>+ Add</button>`
+                  : nothing}
+                <button class="ha-ui-btn primary" style="padding:5px 12px;font-size:0.8rem" ?disabled=${opts.busy} @click=${opts.onRefresh}>
+                  Refresh
+                </button>
+              </div>
+            </div>
+          `}
 
       ${renderSearchFilterBar({
         query: opts.query,

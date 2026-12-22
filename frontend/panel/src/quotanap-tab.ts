@@ -16,6 +16,7 @@ export type { UsageSummary };
 
 export interface QuotaNapTabOptions {
   instance?: AgyInstance;
+  embedded?: boolean;
   status?: QuotaNapStatus;
   usage?: UsageSummary | null;
   loading: boolean;
@@ -56,34 +57,53 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
 
   return html`
     <div class="ha-tab-enter">
-      ${renderHeroCard({
-        eyebrow: `QuotaNap Guardrails · ${opts.instance.name}`,
-        value: light.toUpperCase(),
-        subtitle: s?.breaker_reason || "All circuit breakers nominal (local-first polling active)",
-        badge: renderStatusPill(
-          s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
-          s?.is_carbon_model ? "warn" : "accent",
-        ),
-        actions: html`
-          <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onAction("poll")}>Poll Now</button>
-          <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
-        `,
-      })}
-
-      <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
-        ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 76)}
-        ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
-        <div style="text-align:center">
-          <div class="ha-hero-eyebrow">Burn Velocity</div>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-          <div style="font-size:0.75rem;color:var(--muted)">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
-        </div>
-        <div style="text-align:center">
-          <div class="ha-hero-eyebrow">Session Weekly Burn</div>
-          <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.session_weekly_burned_pct ?? 0}%</div>
-          <div style="font-size:0.75rem;color:var(--muted)">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
-        </div>
-      </div>
+      ${opts.embedded
+        ? html`
+            <div class="row-between" style="margin-bottom:10px">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${renderStatusPill(
+                  s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
+                  s?.is_carbon_model ? "warn" : "accent",
+                )}
+                <span style="font-size:0.8rem;color:var(--muted)">
+                  ${s?.breaker_reason || "Circuit breakers nominal"}
+                </span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
+              </div>
+            </div>
+          `
+        : html`
+            ${renderHeroCard({
+              eyebrow: `QuotaNap Guardrails · ${opts.instance.name}`,
+              value: light.toUpperCase(),
+              subtitle: s?.breaker_reason || "All circuit breakers nominal (local-first polling active)",
+              badge: renderStatusPill(
+                s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
+                s?.is_carbon_model ? "warn" : "accent",
+              ),
+              actions: html`
+                <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
+              `,
+            })}
+            <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
+              ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 76)}
+              ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Burn Velocity</div>
+                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div style="font-size:0.75rem;color:var(--muted)">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
+              </div>
+              <div style="text-align:center">
+                <div class="ha-hero-eyebrow">Session Weekly Burn</div>
+                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.session_weekly_burned_pct ?? 0}%</div>
+                <div style="font-size:0.75rem;color:var(--muted)">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
+              </div>
+            </div>
+          `}
 
       <div class="ha-glass-card">
         <div class="row-between" style="margin-bottom:12px">

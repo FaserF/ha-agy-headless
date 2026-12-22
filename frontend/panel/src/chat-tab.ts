@@ -8,6 +8,12 @@ import {
 import { renderChatMasterDetail } from "../../shared/ha-ui/chat";
 import type { AgyInstance } from "./types";
 
+/**
+ * Built-in chat UI is paused in favor of the Antigravity Remote Launcher.
+ * Flip to `true` to re-enable the native chat view.
+ */
+export const ENABLE_BUILTIN_CHAT = false;
+
 export interface ChatTabOptions {
   instance?: AgyInstance;
   sessions: ReadonlyArray<HaChatSessionItem>;

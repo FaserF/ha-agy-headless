@@ -84,7 +84,7 @@ function renderActiveAccountQuotaCard(
           ${tierLabel && tierLabel !== "Unknown" ? renderStatusPill(tierLabel, "accent") : nothing}
           ${statusPill}
           <button class="ha-ui-btn" style="padding:5px 10px;font-size:0.78rem" @click=${onOpenPool}>
-            Manage Pool
+            Quota & Pool
           </button>
         </div>
       </div>
@@ -149,7 +149,7 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
         subtitle: inst.active_account ? `Active account: ${inst.active_account}` : "No active account reported",
         badge: renderStatusPill(badgeLabel, tone),
         actions: html`
-          <button class="ha-ui-btn" @click=${opts.onOpenChat}>Open Chat</button>
+          <button class="ha-ui-btn" @click=${opts.onOpenChat}>Open Remote</button>
           <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onRefreshQuota(inst.entry_id)}>
             Refresh Quota
           </button>
