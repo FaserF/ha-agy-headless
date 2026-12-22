@@ -1,0 +1,38 @@
+line_limit:
+  exclude:
+  - path: custom_components/agy_headless/static/panel/agy-headless-panel.js
+    reason: legacy pre-v8 file pending modular split
+  - path: frontend/panel/src/index.ts
+    reason: legacy pre-v8 file pending modular split
+  - path: scripts/fleet_template_sync.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/client.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/services.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/ws_api.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/coordinator.py
+    reason: legacy pre-v8 file pending modular split
+  - path: scripts/template_sync_lib.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/config_flow_introspection.py
+    reason: legacy pre-v8 file pending modular split
+  - path: frontend/shared/ha-ui/overview-view.ts
+    reason: legacy pre-v8 file pending modular split
+  - path: frontend/shared/ha-ui/chat.ts
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/config_flow_helpers.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/config_flow.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/config_flow_base.py
+    reason: legacy pre-v8 file pending modular split
+  - path: frontend/shared/ha-ui/panel-shell/styles.ts
+    reason: legacy pre-v8 file pending modular split
+  - path: README.md
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/cache.py
+    reason: legacy pre-v8 file pending modular split
+  - path: custom_components/agy_headless/sensor.py
+    reason: legacy pre-v8 file pending modular split
