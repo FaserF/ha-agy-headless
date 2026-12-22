@@ -1,15 +1,13 @@
 import { html, nothing, type TemplateResult } from "lit";
 import {
+  renderActivitySparkBars,
   renderEmptyState,
   renderHeroCard,
   renderProgressRing,
   renderSkeletonCards,
+  renderStatBreakdownList,
   renderStatusPill,
 } from "@faserf/ha-ui";
-import {
-  renderActivitySparkBars,
-  renderStatBreakdownList,
-} from "../../shared/ha-ui/quota-stats";
 import type { AgyInstance, QuotaNapStatus, UsageSummary } from "./types";
 
 export type { UsageSummary };

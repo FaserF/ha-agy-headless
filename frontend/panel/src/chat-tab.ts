@@ -2,10 +2,10 @@ import { html, nothing, type TemplateResult } from "lit";
 import {
   type HaChatMessage,
   type HaChatSessionItem,
+  renderChatMasterDetail,
   renderEmptyState,
   renderStatusPill,
 } from "@faserf/ha-ui";
-import { renderChatMasterDetail } from "../../shared/ha-ui/chat";
 import type { AgyInstance } from "./types";
 
 /**

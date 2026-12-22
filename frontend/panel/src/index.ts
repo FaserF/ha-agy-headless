@@ -37,15 +37,15 @@ import {
   renderStatusPill,
   renderThemeSwitcher,
   renderToast,
+  haChatStyles,
+  haQuotaStatsStyles,
+  isFlowDirty,
+  navigateToHaPath,
   ScrollChromeController,
   SilentRefreshController,
   submitIntegrationOptionsFlow,
+  syncPanelUrl,
 } from "@faserf/ha-ui";
-import { syncPanelUrl } from "../../shared/ha-panel-shell";
-import { navigateToHaPath } from "../../shared/ha-ui/panel-shell/nav";
-import { isFlowDirty } from "../../shared/ha-ui/config-view/api";
-import { haChatStyles } from "../../shared/ha-ui/chat-styles";
-import { haQuotaStatsStyles } from "../../shared/ha-ui/quota-stats";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
 import { ENABLE_BUILTIN_CHAT, renderChatTab } from "./chat-tab";
 import { renderOverviewTab } from "./overview-tab";

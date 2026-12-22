@@ -1,11 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
 import {
+  renderDualQuotaBars,
   renderEmptyState,
   renderHeroCard,
   renderSkeletonCards,
   renderStatusPill,
 } from "@faserf/ha-ui";
-import { renderDualQuotaBars } from "../../shared/ha-ui/quota-stats";
 import {
   fmtFutureCountdown,
   formatTierLabel,
