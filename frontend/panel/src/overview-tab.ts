@@ -1,7 +1,13 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { renderEmptyState, renderHeroCard, renderSkeletonCards, renderStatusPill } from "@faserf/ha-ui";
 import {
-  formatAccountReset,
+  renderEmptyState,
+  renderHeroCard,
+  renderSkeletonCards,
+  renderStatusPill,
+} from "@faserf/ha-ui";
+import { renderDualQuotaBars } from "../../shared/ha-ui/quota-stats";
+import {
+  fmtFutureCountdown,
   formatTierLabel,
   isExhaustedAccount,
   isUnknownAccount,
@@ -44,9 +50,9 @@ function renderActiveAccountQuotaCard(
   const tosBanned = activeAcc?.tos_healthy === false || inst.tos_status === "tos_violation";
   const exhausted = activeAcc ? isExhaustedAccount(activeAcc) : Boolean(inst.quota_exhausted);
   const unknown = activeAcc ? isUnknownAccount(activeAcc) : true;
-  const hasPct = activeAcc?.quota_pct !== null && activeAcc?.quota_pct !== undefined;
-  const pct = tosBanned || exhausted ? 0 : hasPct ? Math.max(0, Math.min(100, Number(activeAcc!.quota_pct))) : 0;
-  const fillCls = tosBanned || exhausted || (hasPct && pct < 15) ? "neg" : hasPct && pct < 40 ? "warn" : "";
+  const g5 = activeAcc?.gemini_5h_pct ?? activeAcc?.quota_pct ?? null;
+  const gw = activeAcc?.gemini_weekly_pct ?? null;
+  const c5 = activeAcc?.claude_5h_pct ?? activeAcc?.claude_pct ?? null;
   const statusPill = tosBanned
     ? renderStatusPill("ToS Banned", "neg")
     : exhausted
@@ -55,13 +61,18 @@ function renderActiveAccountQuotaCard(
         ? renderStatusPill("Unknown", "neutral")
         : renderStatusPill("Ready", "pos");
   const tierLabel = activeAcc ? formatTierLabel(activeAcc) : "";
-  const resetText = activeAcc ? formatAccountReset(activeAcc) : "";
+  const ageMin =
+    activeAcc?.last_checked && activeAcc.last_checked > 0
+      ? Math.max(0, Math.round((Date.now() / 1000 - Number(activeAcc.last_checked)) / 60))
+      : null;
 
   return html`
     <div class="ha-glass-card">
       <div class="row-between" style="gap:10px">
         <div style="min-width:0;flex:1 1 180px">
-          <div class="ha-hero-eyebrow">Active Account Quota</div>
+          <div class="ha-hero-eyebrow">
+            Active Account Quota${ageMin !== null ? ` · checked ${ageMin}m ago` : ""}
+          </div>
           <div
             style="font-size:0.95rem;font-weight:700;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
             title=${email}
@@ -77,24 +88,28 @@ function renderActiveAccountQuotaCard(
           </button>
         </div>
       </div>
-      <div class="quota-track" aria-label="Active account remaining quota ${hasPct || exhausted || tosBanned ? pct : 0}%">
-        <div class="quota-fill ${fillCls}" style="width:${hasPct || exhausted || tosBanned ? pct : 0}%"></div>
-      </div>
-      <div class="row-between" style="margin-top:8px;font-size:0.8rem;color:var(--muted)">
-        <span>
-          Gemini:
-          <strong style="color:var(--primary-text-color)">
-            ${hasPct || exhausted || tosBanned ? `${pct.toFixed(0)}%` : "—"}
-          </strong>
-          ${activeAcc?.gemini_weekly_pct !== null && activeAcc?.gemini_weekly_pct !== undefined
-            ? ` (7d: ${tosBanned || exhausted ? 0 : Number(activeAcc.gemini_weekly_pct).toFixed(0)}%)`
-            : ""}
-          ${activeAcc?.claude_pct !== null && activeAcc?.claude_pct !== undefined
-            ? ` · Claude: ${tosBanned ? 0 : Number(activeAcc.claude_pct).toFixed(0)}%`
-            : ""}
-        </span>
-        ${resetText ? html`<span>${resetText}</span>` : nothing}
-      </div>
+      ${renderDualQuotaBars([
+        {
+          label: "Gemini 5h",
+          pct: g5,
+          blocked: tosBanned,
+          exhausted: !tosBanned && g5 !== null && g5 <= 0.01,
+          resetText: fmtFutureCountdown("resets in", activeAcc?.cooldown_until),
+        },
+        {
+          label: "Gemini 7d Weekly",
+          pct: gw,
+          blocked: tosBanned,
+          exhausted: !tosBanned && gw !== null && gw <= 0.01,
+          resetText: fmtFutureCountdown("resets in", activeAcc?.gemini_weekly_reset),
+        },
+        {
+          label: "Claude 5h",
+          pct: c5,
+          blocked: tosBanned,
+          exhausted: !tosBanned && c5 !== null && c5 <= 0.01,
+        },
+      ])}
     </div>
   `;
 }

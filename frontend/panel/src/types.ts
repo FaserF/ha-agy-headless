@@ -12,6 +12,7 @@ export interface AccountQuota {
   status?: string;
   rank_tier?: number;
   weekly_started?: boolean;
+  gemini_5h_pct?: number | null;
   gemini_weekly_pct?: number | null;
   gemini_weekly_reset?: string | null;
   available_at?: string | null;
@@ -19,6 +20,8 @@ export interface AccountQuota {
   five_hour_budget_usd?: number | null;
   quota_pct?: number | null;
   claude_pct?: number | null;
+  claude_5h_pct?: number | null;
+  claude_weekly_pct?: number | null;
   rate_limited?: boolean;
   tos_healthy?: boolean;
   tos_status?: string;
@@ -52,6 +55,31 @@ export interface AgyInstance {
 
 export interface AgySnapshot {
   instances: AgyInstance[];
+}
+
+export interface UsageSummary {
+  available?: boolean;
+  data_source?: string;
+  tps?: number | null;
+  ttft_ms?: number | null;
+  cache_hit_rate_pct?: number | null;
+  context_usage_pct?: number | null;
+  today_tokens?: number;
+  today_cost_usd?: number;
+  output_tokens?: number;
+  cached_tokens?: number;
+  total_conversations?: number;
+  total_sessions?: number;
+  empty_conversations?: number;
+  total_steps?: number;
+  total_projects?: number;
+  days_active?: number;
+  longest_streak_days?: number;
+  tool_calls_total?: number;
+  errors_total?: number;
+  top_models?: Array<{ name?: string; model?: string; turns?: number; totalTokens?: number; output_tokens?: number }>;
+  top_projects?: Array<{ name?: string; project?: string; count?: number; totalTokens?: number }>;
+  daily_activity?: Array<{ date: string; label: string; value: number }>;
 }
 
 export interface QuotaNapStatus {

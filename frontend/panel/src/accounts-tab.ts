@@ -1,8 +1,14 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { renderEmptyState, renderSearchFilterBar, renderSkeletonCards, renderStatusPill } from "@faserf/ha-ui";
+import {
+  renderEmptyState,
+  renderSearchFilterBar,
+  renderSkeletonCards,
+  renderStatusPill,
+} from "@faserf/ha-ui";
+import { renderDualQuotaBars } from "../../shared/ha-ui/quota-stats";
 import {
   TIER_ORDER,
-  formatAccountReset,
+  fmtFutureCountdown,
   formatTierLabel,
   isExhaustedAccount,
   isHealthyAccount,
@@ -101,7 +107,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
   return html`
     <div class="ha-tab-enter">
       <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong style="font-size:0.96rem">Account Pool</strong>
+        <strong style="font-size:0.96rem">Account Pool (${okCount}/${accounts.length} ready)</strong>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           ${opts.onSortChange
             ? html`
@@ -150,9 +156,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
           const tosBanned = acc.tos_healthy === false;
           const exhausted = isExhaustedAccount(acc);
           const isUnknown = isUnknownAccount(acc);
-          const hasPct = acc.quota_pct !== null && acc.quota_pct !== undefined;
-          const pct = tosBanned || exhausted ? 0 : hasPct ? Math.max(0, Math.min(100, Number(acc.quota_pct))) : 0;
-          const fillCls = tosBanned || exhausted || (hasPct && pct < 15) ? "neg" : hasPct && pct < 40 ? "warn" : "";
+          const g5 = acc.gemini_5h_pct ?? acc.quota_pct ?? null;
+          const gw = acc.gemini_weekly_pct ?? null;
+          const c5 = acc.claude_5h_pct ?? acc.claude_pct ?? null;
           const tierLabel = formatTierLabel(acc);
           const statusPill = tosBanned
             ? renderStatusPill(acc.tos_status === "family_tos_ban" ? "Family ToS Ban" : "ToS Banned", "neg")
@@ -163,7 +169,6 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                 : !acc.gemini_weekly_reset && !acc.weekly_started
                   ? renderStatusPill("Ready · 7d Unstarted", "pos")
                   : renderStatusPill("Ready", "pos");
-          const resetText = formatAccountReset(acc);
           const cardCls = `ha-glass-card interactive pool-card${acc.active ? " is-active" : ""}${tosBanned ? " is-banned" : ""}`;
           return html`
             <div class=${cardCls}>
@@ -176,21 +181,28 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                   ${statusPill}
                 </div>
               </div>
-              <div class="quota-track" aria-label="Remaining quota ${hasPct || exhausted || tosBanned ? pct : 0}%">
-                <div class="quota-fill ${fillCls}" style="width:${hasPct || exhausted || tosBanned ? pct : 0}%"></div>
-              </div>
-              <div class="row-between" style="margin-top:8px;font-size:0.78rem;color:var(--muted)">
-                <span>
-                  Gemini: ${hasPct || exhausted || tosBanned ? `${pct.toFixed(0)}%` : "—"}
-                  ${acc.gemini_weekly_pct !== null && acc.gemini_weekly_pct !== undefined
-                    ? ` (7d: ${tosBanned || exhausted ? 0 : Number(acc.gemini_weekly_pct).toFixed(0)}%)`
-                    : ""}
-                  ${acc.claude_pct !== null && acc.claude_pct !== undefined
-                    ? ` · Claude: ${tosBanned ? 0 : Number(acc.claude_pct).toFixed(0)}%`
-                    : ""}
-                </span>
-                ${resetText ? html`<span>${resetText}</span>` : nothing}
-              </div>
+              ${renderDualQuotaBars([
+                {
+                  label: "Gemini 5h",
+                  pct: g5,
+                  blocked: tosBanned,
+                  exhausted: !tosBanned && g5 !== null && g5 <= 0.01,
+                  resetText: fmtFutureCountdown("in", acc.cooldown_until),
+                },
+                {
+                  label: "Gemini 7d",
+                  pct: gw,
+                  blocked: tosBanned,
+                  exhausted: !tosBanned && gw !== null && gw <= 0.01,
+                  resetText: fmtFutureCountdown("in", acc.gemini_weekly_reset),
+                },
+                {
+                  label: "Claude 5h",
+                  pct: c5,
+                  blocked: tosBanned,
+                  exhausted: !tosBanned && c5 !== null && c5 <= 0.01,
+                },
+              ])}
               ${opts.onSwitchAccount || opts.onLogoutAccount
                 ? html`
                     <div class="pool-card-actions">

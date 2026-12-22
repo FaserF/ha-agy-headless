@@ -1,0 +1,290 @@
+"""WebSocket commands for Scrum, QuotaNap, OAuth, usage stats, and account ops."""
+
+from __future__ import annotations
+
+from typing import Any, cast
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant
+
+from .ws_chat import _resolve_rt
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/scrum_state",
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_scrum_state(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return live Scrum board state and discovered repositories."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(
+            msg["id"],
+            {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"},
+        )
+        return
+    try:
+        scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
+        repos = await rt.client.async_scrum_request("GET", "api/repos")
+        connection.send_result(msg["id"], {**scrum, "repos": repos.get("repos", [])})
+    except Exception as err:
+        connection.send_result(
+            msg["id"],
+            {"ok": False, "offline": True, "tasks": [], "repos": [], "error": str(err)},
+        )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/scrum_action",
+            vol.Required("method"): vol.In(["GET", "POST", "PATCH", "DELETE"]),
+            vol.Required("path"): str,
+            vol.Optional("payload"): dict,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_scrum_action(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Proxy a Scrum/Subtask/PreFilter/Settings action to the add-on."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
+        return
+    try:
+        res = await rt.client.async_scrum_request(
+            msg["method"], msg["path"], payload=msg.get("payload")
+        )
+        connection.send_result(msg["id"], res)
+    except Exception as err:
+        connection.send_error(msg["id"], "scrum_error", str(err))
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/quotanap_action",
+            vol.Required("action"): vol.In(["status", "checkpoint", "poll", "resume", "handoff"]),
+            vol.Optional("entry_id"): str,
+            vol.Optional("payload"): dict,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_quotanap_action(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Proxy QuotaNap status/checkpoint/poll/resume/handoff calls to the instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "offline": True, "error": "no_instance"})
+        return
+    action = msg["action"]
+    method = "GET" if action in ("status", "handoff") else "POST"
+    try:
+        res = await rt.client.async_scrum_request(
+            method, f"api/quotanap/{action}", payload=msg.get("payload")
+        )
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"data": res})}
+        )
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/oauth_login",
+            vol.Required("action"): vol.In(["start", "status", "cancel", "code"]),
+            vol.Optional("entry_id"): str,
+            vol.Optional("code"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_oauth_login(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Drive Google OAuth sign-in natively from the HA panel (no iframe)."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    action = str(msg["action"])
+    try:
+        if action == "code":
+            res = await rt.client.async_scrum_request(
+                "POST", "api/accounts/login/code", payload={"code": str(msg.get("code") or "")}
+            )
+        else:
+            res = await rt.client.async_scrum_request(
+                "POST", "api/accounts/login", payload={"action": action}
+            )
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/usage",
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_usage(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Fetch local-first Usage & CLI DB stats from the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(
+            msg["id"], {"ok": False, "summary": {"available": False}, "sessions": []}
+        )
+        return
+    try:
+        summary = await rt.client.async_scrum_request("GET", "api/usage/summary")
+    except Exception:
+        summary = {"available": False}
+    try:
+        sessions = await rt.client.async_scrum_request("GET", "api/usage/sessions")
+    except Exception:
+        sessions = {"sessions": []}
+    connection.send_result(
+        msg["id"],
+        {
+            "ok": True,
+            "summary": summary if isinstance(summary, dict) else {"available": False},
+            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else []) or [],
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/update_settings",
+            vol.Optional("entry_id"): str,
+            vol.Optional("updates"): dict,
+            vol.Optional("action"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_update_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Update Antigravity settings or trigger CLI update on the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    try:
+        if msg.get("action") == "force_update":
+            res = await rt.client.async_scrum_request("POST", "update-cli", payload={})
+        else:
+            res = await rt.client.async_scrum_request(
+                "POST", "api/settings", payload={"updates": msg.get("updates") or {}}
+            )
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/switch_account",
+            vol.Required("account"): str,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_switch_account(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Manually switch the active Google account on the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    email = str(msg["account"]).strip()
+    try:
+        res = await rt.client.async_scrum_request(
+            "POST", "api/accounts/switch", payload={"account": email}
+        )
+        await rt.quota_coordinator.async_force_refresh()
+        connection.send_result(
+            msg["id"],
+            {"ok": True, **(res if isinstance(res, dict) else {"active_account": email})},
+        )
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/logout_account",
+            vol.Required("account"): str,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_logout_account(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remove a Google account from the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    email = str(msg["account"]).strip()
+    try:
+        res = await rt.client.async_scrum_request(
+            "POST", "api/accounts/logout", payload={"account": email}
+        )
+        await rt.quota_coordinator.async_force_refresh()
+        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})

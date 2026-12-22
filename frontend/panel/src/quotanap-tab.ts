@@ -6,17 +6,13 @@ import {
   renderSkeletonCards,
   renderStatusPill,
 } from "@faserf/ha-ui";
-import type { AgyInstance, QuotaNapStatus } from "./types";
+import {
+  renderActivitySparkBars,
+  renderStatBreakdownList,
+} from "../../shared/ha-ui/quota-stats";
+import type { AgyInstance, QuotaNapStatus, UsageSummary } from "./types";
 
-export interface UsageSummary {
-  available?: boolean;
-  tps?: number | null;
-  ttft_ms?: number | null;
-  cache_hit_rate_pct?: number | null;
-  context_usage_pct?: number | null;
-  today_tokens?: number;
-  today_cost_usd?: number;
-}
+export type { UsageSummary };
 
 export interface QuotaNapTabOptions {
   instance?: AgyInstance;
@@ -42,6 +38,22 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
   const rem5 = s?.remaining_5h_pct;
   const remW = s?.remaining_weekly_pct;
 
+  const topModels = (u?.top_models ?? []).map((m) => ({
+    label: String(m.name || m.model || "unknown"),
+    value: Number(m.totalTokens || m.output_tokens || m.turns || 0),
+    valueText: m.totalTokens
+      ? `${Number(m.totalTokens).toLocaleString()} tok`
+      : m.turns
+        ? `${Number(m.turns)} turns`
+        : String(m.output_tokens ?? 0),
+  }));
+
+  const topProjects = (u?.top_projects ?? []).map((p) => ({
+    label: String(p.name || p.project || "CLI Project"),
+    value: Number(p.count || p.totalTokens || 0),
+    valueText: p.count ? `${Number(p.count)} chats` : `${Number(p.totalTokens || 0).toLocaleString()} tok`,
+  }));
+
   return html`
     <div class="ha-tab-enter">
       ${renderHeroCard({
@@ -59,8 +71,8 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       })}
 
       <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
-        ${renderProgressRing(rem5 ?? 0, rem5 != null ? `5h Bucket` : "5h (—)", tone, 76)}
-        ${renderProgressRing(remW ?? 0, remW != null ? `Weekly Pool` : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
+        ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 76)}
+        ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
         <div style="text-align:center">
           <div class="ha-hero-eyebrow">Burn Velocity</div>
           <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
@@ -76,8 +88,11 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       <div class="ha-glass-card">
         <div class="row-between" style="margin-bottom:12px">
           <div>
-            <div class="ha-hero-eyebrow">Usage & Speed Monitor</div>
-            <strong style="font-size:0.95rem">Local-first telemetry (antigravity-usage-monitor)</strong>
+            <div class="ha-hero-eyebrow">Usage & CLI Statistics</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px">
+              <strong style="font-size:0.95rem">Local-first telemetry</strong>
+              ${u?.data_source ? renderStatusPill(u.data_source, "accent") : nothing}
+            </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${opts.onRefreshUsage
@@ -88,23 +103,46 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
               : nothing}
           </div>
         </div>
-        <div class="ha-kpi-grid" style="margin-bottom:0">
+        <div class="ha-kpi-grid" style="margin-bottom:10px">
           <div class="ha-glass-card" style="margin:0">
-            <div class="ha-hero-eyebrow">Speed (TPS)</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "—"}</div>
+            <div class="ha-hero-eyebrow">Conversations</div>
+            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.total_sessions != null ? u.total_sessions.toLocaleString() : "—"}</div>
+            <div style="font-size:0.72rem;color:var(--muted)">${u?.total_conversations != null ? `${u.total_conversations} total in DB` : "Local DB"}</div>
           </div>
           <div class="ha-glass-card" style="margin:0">
-            <div class="ha-hero-eyebrow">TTFT</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.ttft_ms != null ? `${Math.round(Number(u.ttft_ms))} ms` : "—"}</div>
+            <div class="ha-hero-eyebrow">Total Steps</div>
+            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.total_steps != null ? u.total_steps.toLocaleString() : "—"}</div>
+            <div style="font-size:0.72rem;color:var(--muted)">${u?.total_projects != null ? `${u.total_projects} projects` : ""}</div>
+          </div>
+          <div class="ha-glass-card" style="margin:0">
+            <div class="ha-hero-eyebrow">Active Days</div>
+            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.days_active != null ? u.days_active : "—"}</div>
+            <div style="font-size:0.72rem;color:var(--muted)">${u?.longest_streak_days != null ? `Best streak: ${u.longest_streak_days}d` : ""}</div>
           </div>
           <div class="ha-glass-card" style="margin:0">
             <div class="ha-hero-eyebrow">Cache Hit</div>
             <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.cache_hit_rate_pct != null ? `${Number(u.cache_hit_rate_pct).toFixed(1)}%` : "—"}</div>
+            <div style="font-size:0.72rem;color:var(--muted)">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "Speed n/a"}</div>
           </div>
-          <div class="ha-glass-card" style="margin:0">
-            <div class="ha-hero-eyebrow">Today Tokens</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.today_tokens != null ? Number(u.today_tokens).toLocaleString() : "—"}</div>
-          </div>
+        </div>
+        ${u?.daily_activity?.length
+          ? html`
+              <div style="margin-top:12px">
+                <div class="ha-hero-eyebrow" style="margin-bottom:6px">Activity (Last 14 Days)</div>
+                ${renderActivitySparkBars(u.daily_activity)}
+              </div>
+            `
+          : nothing}
+      </div>
+
+      <div class="ha-kpi-grid">
+        <div class="ha-glass-card" style="margin:0">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Projects</div>
+          ${renderStatBreakdownList(topProjects, "No project activity recorded yet.")}
+        </div>
+        <div class="ha-glass-card" style="margin:0">
+          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Models</div>
+          ${renderStatBreakdownList(topModels, "No model token stats recorded yet.")}
         </div>
       </div>
 

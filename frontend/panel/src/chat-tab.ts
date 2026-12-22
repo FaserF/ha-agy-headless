@@ -2,10 +2,10 @@ import { html, nothing, type TemplateResult } from "lit";
 import {
   type HaChatMessage,
   type HaChatSessionItem,
-  renderChatMasterDetail,
   renderEmptyState,
   renderStatusPill,
 } from "@faserf/ha-ui";
+import { renderChatMasterDetail } from "../../shared/ha-ui/chat";
 import type { AgyInstance } from "./types";
 
 export interface ChatTabOptions {
@@ -13,10 +13,22 @@ export interface ChatTabOptions {
   sessions: ReadonlyArray<HaChatSessionItem>;
   activeSessionId: string;
   sessionSearch: string;
+  totalSessions?: number;
+  emptyCount?: number;
+  showEmpty?: boolean;
+  collapsedGroups?: ReadonlySet<string>;
   loadingSessions?: boolean;
+  loadingHistory?: boolean;
+  readOnlyActive?: boolean;
+  onToggleEmpty?: (show: boolean) => void;
+  onToggleGroup?: (group: string) => void;
   onSearchChange: (q: string) => void;
   onSelectSession: (id: string) => void;
   onNewSession: () => void;
+  onMobileBack?: () => void;
+  onPinSession?: (id: string, pinned: boolean) => void;
+  onRenameSession?: (id: string, currentTitle: string) => void;
+  onDeleteSession?: (id: string) => void;
   messages: HaChatMessage[];
   draft: string;
   sending: boolean;
@@ -36,11 +48,31 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
   const q = opts.sessionSearch.trim().toLowerCase();
   const filteredSessions = q
     ? opts.sessions.filter(
-        (s) => s.title.toLowerCase().includes(q) || (s.subtitle || "").toLowerCase().includes(q),
+        (s) =>
+          s.title.toLowerCase().includes(q) ||
+          (s.subtitle || "").toLowerCase().includes(q) ||
+          (s.group || "").toLowerCase().includes(q),
       )
     : opts.sessions;
 
   const activeSession = opts.sessions.find((s) => s.id === opts.activeSessionId);
+  const searchMeta =
+    opts.totalSessions !== undefined
+      ? `${filteredSessions.length} / ${opts.totalSessions}`
+      : `${filteredSessions.length}`;
+
+  const sidebarFilters = opts.onToggleEmpty
+    ? html`
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+          <input
+            type="checkbox"
+            .checked=${Boolean(opts.showEmpty)}
+            @change=${(e: Event) => opts.onToggleEmpty?.((e.target as HTMLInputElement).checked)}
+          />
+          <span>Show empty${opts.emptyCount ? ` (${opts.emptyCount})` : ""}</span>
+        </label>
+      `
+    : undefined;
 
   return html`
     <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:10px">
@@ -55,21 +87,37 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
       </div>
 
       ${renderChatMasterDetail({
-        sidebarTitle: `${inst.name} · Chats`,
+        sidebarTitle: `${inst.name} · Projects & Chats`,
         sessions: filteredSessions,
         activeSessionId: opts.activeSessionId,
         searchValue: opts.sessionSearch,
+        searchPlaceholder: "Search titles, projects, messages…",
+        searchMeta,
+        sidebarFilters,
+        groupByProject: true,
+        collapsedGroups: opts.collapsedGroups,
+        onToggleGroup: opts.onToggleGroup,
         loading: opts.loadingSessions,
+        loadingHistory: opts.loadingHistory,
         onSearch: opts.onSearchChange,
         onSelectSession: opts.onSelectSession,
         onNewSession: opts.onNewSession,
+        onMobileBack: opts.onMobileBack,
+        onPinSession: opts.onPinSession,
+        onRenameSession: opts.onRenameSession,
+        onDeleteSession: opts.onDeleteSession,
         urlParamKey: "chat",
         headerTitle: activeSession?.title ?? `New Chat · ${inst.name}`,
-        headerSubtitle: activeSession?.subtitle ?? "Direct native Antigravity workspace dispatch",
+        headerSubtitle: activeSession?.group
+          ? `${activeSession.group}${activeSession.stepCount ? ` · ${activeSession.stepCount} steps` : ""}`
+          : "Direct native Antigravity workspace dispatch",
         headerActions: html`${renderStatusPill(inst.healthy ? "Connected" : "Offline", inst.healthy ? "pos" : "neg")}`,
+        readOnlyBanner: opts.readOnlyActive
+          ? "Archived CLI conversation (read-only). Start a new chat or send a prompt to continue in a new session."
+          : undefined,
         messages: opts.messages,
         emptyTitle: `Chat with ${inst.name}`,
-        emptySubtitle: "Select a conversation or send a prompt to start immediately.",
+        emptySubtitle: "Select an existing project chat on the left or send a prompt to start.",
         composer: {
           value: opts.draft,
           placeholder: `Ask ${inst.name} to code, inspect HA, or run a task…`,

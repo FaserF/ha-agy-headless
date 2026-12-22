@@ -17,16 +17,13 @@ import {
   type HaNavItem,
   fetchOpenGitHubIssues,
   haAboutStyles,
-  haChatStyles,
   haCommandPaletteStyles,
   haConfigStyles,
   haControlStyles,
   haPanelShellStyles,
   haUiPrimitiveStyles,
   haUiTokens,
-  isFlowDirty,
   loadIntegrationOptionsFlow,
-  navigateToHaPath,
   renderAboutView,
   renderCommandPalette,
   renderConfigView,
@@ -43,8 +40,12 @@ import {
   ScrollChromeController,
   SilentRefreshController,
   submitIntegrationOptionsFlow,
-  syncPanelUrl,
 } from "@faserf/ha-ui";
+import { syncPanelUrl } from "../../shared/ha-panel-shell";
+import { navigateToHaPath } from "../../shared/ha-ui/panel-shell/nav";
+import { isFlowDirty } from "../../shared/ha-ui/config-view/api";
+import { haChatStyles } from "../../shared/ha-ui/chat-styles";
+import { haQuotaStatsStyles } from "../../shared/ha-ui/quota-stats";
 import { type PoolFilter, type PoolSort, renderAccountsTab } from "./accounts-tab";
 import { renderChatTab } from "./chat-tab";
 import { renderOverviewTab } from "./overview-tab";
@@ -63,6 +64,7 @@ export class AgyHeadlessPanel extends LitElement {
     haCommandPaletteStyles,
     haAboutStyles,
     haConfigStyles,
+    haQuotaStatsStyles,
     ...haChatStyles,
     css`
       .pool-grid {
@@ -182,6 +184,13 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _activeSessionId = "";
   @state() private _sessionSearch = "";
   @state() private _sessionsLoading = false;
+  @state() private _sessionsTotal = 0;
+  @state() private _sessionsEmptyCount = 0;
+  @state() private _showEmptySessions = false;
+  @state() private _collapsedGroups: Set<string> = new Set();
+  @state() private _historyLoading = false;
+  @state() private _readOnlyActive = false;
+  private _searchTimer?: number;
   @state() private _usage: UsageSummary | null = null;
   @state() private _switchingEmail = "";
   @state() private _modelsInfo: Record<string, unknown> = {};
@@ -361,26 +370,38 @@ export class AgyHeadlessPanel extends LitElement {
     }
   }
 
-  private async _loadSessions(): Promise<void> {
+  private async _loadSessions(queryOverride?: string): Promise<void> {
     const inst = this._activeInst;
     if (!this.hass || !inst) return;
     this._sessionsLoading = true;
     try {
+      const q = (queryOverride ?? this._sessionSearch).trim();
       const res = await this.hass.callWS<{
         ok?: boolean;
         sessions?: Array<Record<string, unknown>>;
+        total?: number;
+        empty_count?: number;
         models?: Record<string, unknown>;
         settings?: Record<string, unknown>;
       }>({
         type: "agy_headless/sessions",
         entry_id: inst.entry_id,
+        include_empty: this._showEmptySessions,
+        limit: 200,
+        ...(q ? { q } : {}),
       });
       const list = Array.isArray(res?.sessions) ? res.sessions : [];
+      this._sessionsTotal = Number(res?.total ?? list.length);
+      this._sessionsEmptyCount = Number(res?.empty_count ?? 0);
       this._sessions = list.map((s, idx) => ({
         id: String(s.id || s.session_id || s.sessionId || `s-${idx}`),
         title: String(s.title || s.name || `Chat ${idx + 1}`),
-        subtitle: String(s.summary || s.cwd || s.project || ""),
-        meta: s.updated_at ? String(s.updated_at).slice(11, 16) : undefined,
+        subtitle: String(s.subtitle || s.summary || s.cwd || s.project || ""),
+        group: String(s.group || s.project || "CLI Project"),
+        stepCount: typeof s.step_count === "number" ? s.step_count : undefined,
+        readOnly: Boolean(s.read_only),
+        source: s.source ? String(s.source) : undefined,
+        meta: s.updated_at ? String(s.updated_at).slice(5, 16).replace("T", " ") : undefined,
         pinned: Boolean(s.pinned),
       }));
       if (res?.models) this._modelsInfo = res.models;
@@ -389,6 +410,77 @@ export class AgyHeadlessPanel extends LitElement {
       this._sessions = [];
     } finally {
       this._sessionsLoading = false;
+    }
+  }
+
+  private async _selectSession(id: string): Promise<void> {
+    this._activeSessionId = id;
+    const inst = this._activeInst;
+    if (!this.hass || !inst || !id) {
+      this._messages = [];
+      this._readOnlyActive = false;
+      return;
+    }
+    const meta = this._sessions.find((s) => s.id === id);
+    this._readOnlyActive = Boolean(meta?.readOnly);
+    this._historyLoading = true;
+    this._messages = [];
+    try {
+      const res = await this.hass.callWS<{
+        ok?: boolean;
+        read_only?: boolean;
+        messages?: HaChatMessage[];
+      }>({
+        type: "agy_headless/session_history",
+        entry_id: inst.entry_id,
+        session_id: id,
+        limit: 200,
+      });
+      this._readOnlyActive = Boolean(res?.read_only ?? meta?.readOnly);
+      this._messages = Array.isArray(res?.messages) ? res.messages : [];
+    } catch (err) {
+      this._err = `Failed to load chat history: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._historyLoading = false;
+    }
+  }
+
+  private _onSessionSearchChange(q: string): void {
+    this._sessionSearch = q;
+    if (this._searchTimer) globalThis.clearTimeout(this._searchTimer);
+    this._searchTimer = globalThis.setTimeout(() => void this._loadSessions(q), 250) as unknown as number;
+  }
+
+  private _toggleGroup(group: string): void {
+    const next = new Set(this._collapsedGroups);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    this._collapsedGroups = next;
+  }
+
+  private async _sessionAction(action: "pin" | "rename" | "delete", sessionId: string, extra?: { pinned?: boolean; title?: string }): Promise<void> {
+    const inst = this._activeInst;
+    if (!this.hass || !inst) return;
+    if (action === "delete" && !globalThis.confirm?.("Delete this conversation?")) return;
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({
+        type: "agy_headless/session_action",
+        entry_id: inst.entry_id,
+        action,
+        session_id: sessionId,
+        ...extra,
+      });
+      if (res?.ok) {
+        if (action === "delete" && this._activeSessionId === sessionId) {
+          this._activeSessionId = "";
+          this._messages = [];
+        }
+        await this._loadSessions();
+      } else {
+        this._err = res?.error || `Session ${action} failed.`;
+      }
+    } catch (err) {
+      this._err = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -765,13 +857,32 @@ export class AgyHeadlessPanel extends LitElement {
                 sessions: this._sessions,
                 activeSessionId: this._activeSessionId,
                 sessionSearch: this._sessionSearch,
+                totalSessions: this._sessionsTotal,
+                emptyCount: this._sessionsEmptyCount,
+                showEmpty: this._showEmptySessions,
+                collapsedGroups: this._collapsedGroups,
                 loadingSessions: this._sessionsLoading,
-                onSearchChange: (q) => (this._sessionSearch = q),
-                onSelectSession: (id) => (this._activeSessionId = id),
+                loadingHistory: this._historyLoading,
+                readOnlyActive: this._readOnlyActive,
+                onToggleEmpty: (show) => {
+                  this._showEmptySessions = show;
+                  void this._loadSessions();
+                },
+                onToggleGroup: (g) => this._toggleGroup(g),
+                onSearchChange: (q) => this._onSessionSearchChange(q),
+                onSelectSession: (id) => void this._selectSession(id),
                 onNewSession: () => {
                   this._activeSessionId = "";
+                  this._readOnlyActive = false;
                   this._messages = [];
                 },
+                onMobileBack: () => (this._activeSessionId = ""),
+                onPinSession: (id, pinned) => void this._sessionAction("pin", id, { pinned }),
+                onRenameSession: (id, currentTitle) => {
+                  const title = globalThis.prompt?.("Rename conversation", currentTitle)?.trim();
+                  if (title && title !== currentTitle) void this._sessionAction("rename", id, { title });
+                },
+                onDeleteSession: (id) => void this._sessionAction("delete", id),
                 messages: this._messages,
                 draft: this._chatDraft,
                 sending: this._chatSending,
