@@ -714,6 +714,28 @@ async def async_register_services(hass: HomeAssistant) -> None:
             ),
         ),
     )
+    async def _handle_cleanup_sessions(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        payload: dict[str, Any] = {
+            "dry_run": bool(call.data.get("dry_run", True)),
+            "older_than_days": max(0, int(call.data.get("older_than_days", 7))),
+            "delete_spam": bool(call.data.get("delete_spam", True)),
+            "delete_archived_repos": bool(call.data.get("delete_archived_repos", True)),
+            "include_desktop_store": bool(call.data.get("include_desktop_store", True)),
+            "ingest_to_pgvector": bool(call.data.get("ingest_to_pgvector", False)),
+            "require_ingest_success": bool(call.data.get("require_ingest_success", True)),
+        }
+        if call.data.get("archived_repos") is not None:
+            payload["archived_repos"] = [str(r) for r in call.data["archived_repos"]]
+        if call.data.get("active_repos") is not None:
+            payload["active_repos"] = [str(r) for r in call.data["active_repos"]]
+        results: dict[str, Any] = {}
+        for eid, rt in _iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_scrum_request(
+                "POST", "api/sessions/cleanup", payload=payload
+            )
+        return {"ok": True, "results": results}
+
     hass.services.async_register(
         DOMAIN,
         "cleanup_ha_chats",
@@ -728,6 +750,31 @@ async def async_register_services(hass: HomeAssistant) -> None:
                     vol.Optional("keep", default=2): vol.All(
                         vol.Coerce(int), vol.Range(min=0, max=20)
                     ),
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "cleanup_sessions",
+        _handle_cleanup_sessions,
+        supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("dry_run", default=True): cv.boolean,
+                    vol.Optional("older_than_days", default=7): vol.All(
+                        vol.Coerce(int), vol.Range(min=0, max=365)
+                    ),
+                    vol.Optional("delete_spam", default=True): cv.boolean,
+                    vol.Optional("delete_archived_repos", default=True): cv.boolean,
+                    vol.Optional("archived_repos"): vol.All(cv.ensure_list, [cv.string]),
+                    vol.Optional("active_repos"): vol.All(cv.ensure_list, [cv.string]),
+                    vol.Optional("include_desktop_store", default=True): cv.boolean,
+                    vol.Optional("ingest_to_pgvector", default=False): cv.boolean,
+                    vol.Optional("require_ingest_success", default=True): cv.boolean,
                 }
             ),
         ),

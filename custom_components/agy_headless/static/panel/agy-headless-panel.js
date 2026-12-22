@@ -9216,7 +9216,30 @@ function Lr(e) {
           ${e.cliVersion || t.version ? H(`v${e.cliVersion || t.version}`, "accent") : C}
           ${t.active_account ? H(t.active_account, "neutral") : C}
         </div>
+        ${e.onToggleCleanup ? b`<button class="ha-btn" @click=${e.onToggleCleanup}>
+              ${e.cleanupOpen ? "Hide Cleanup" : "Cleanup & Archive"}
+            </button>` : C}
       </div>
+
+      ${e.cleanupOpen ? b`
+            <div class="ha-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px">
+                <input
+                  type="checkbox"
+                  .checked=${!!e.cleanupIngestPgvector}
+                  @change=${(t) => e.onToggleCleanupIngest?.(t.target.checked)}
+                />
+                <span>Index non-spam chats into PG Vector DB before deleting (opt-in)</span>
+              </label>
+              <button class="ha-btn" ?disabled=${e.cleanupBusy} @click=${() => e.onRunCleanup?.(!0)}>
+                Preview (Dry Run)
+              </button>
+              <button class="ha-btn" ?disabled=${e.cleanupBusy} @click=${() => e.onRunCleanup?.(!1)}>
+                Run Cleanup
+              </button>
+              ${e.cleanupResult ? b`<span style="font-size:12px;opacity:0.85">${e.cleanupResult}</span>` : C}
+            </div>
+          ` : C}
 
       ${Fr({
 		sidebarTitle: `${t.name} · Projects & Chats`,
@@ -9531,7 +9554,7 @@ function Br(e) {
 // panel/src/index.ts
 var Vr = class extends E {
 	constructor(...e) {
-		super(...e), this._tab = "overview", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
+		super(...e), this._tab = "overview", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
 			(e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && (e.preventDefault(), this._cmdOpen = !this._cmdOpen, this._cmdQuery = "");
 		}, this._about = {
 			subTab: "overview",
@@ -9600,6 +9623,29 @@ var Vr = class extends E {
 					saving: !1,
 					error: e instanceof Error ? e.message : String(e)
 				};
+			}
+		}
+	}
+	async _runCleanup(e) {
+		if (this.hass && this._selectedEntryId) {
+			this._cleanupBusy = !0, this._cleanupResult = e ? "Previewing…" : "Cleaning…";
+			try {
+				let t = await this.hass.callWS({
+					type: "agy_headless/cleanup_sessions",
+					entry_id: this._selectedEntryId,
+					dry_run: e,
+					older_than_days: 7,
+					delete_spam: !0,
+					delete_archived_repos: !0,
+					include_desktop_store: !0,
+					ingest_to_pgvector: this._cleanupIngestPgvector,
+					require_ingest_success: !0
+				}), n = Number(t?.matched ?? 0), r = Number(t?.deleted ?? 0), i = Number(t?.ingested ?? 0), a = t?.by_reason ?? {};
+				this._cleanupResult = e ? `Preview: ${n} matched (spam=${a.spam ?? 0}, >7d=${a.expired ?? 0}, archived=${a.archived_repo ?? 0})` : `Deleted ${r} (ingested=${i}, spam=${a.spam ?? 0}, >7d=${a.expired ?? 0}, archived=${a.archived_repo ?? 0})`, e || this._loadSessions();
+			} catch (e) {
+				this._cleanupResult = `Error: ${e instanceof Error ? e.message : String(e)}`;
+			} finally {
+				this._cleanupBusy = !1;
 			}
 		}
 	}
@@ -10119,6 +10165,13 @@ var Vr = class extends E {
 			sending: this._chatSending,
 			onDraftChange: (e) => this._chatDraft = e,
 			onSend: () => void this._sendPrompt(),
+			cleanupOpen: this._cleanupOpen,
+			cleanupBusy: this._cleanupBusy,
+			cleanupIngestPgvector: this._cleanupIngestPgvector,
+			cleanupResult: this._cleanupResult,
+			onToggleCleanup: () => this._cleanupOpen = !this._cleanupOpen,
+			onToggleCleanupIngest: (e) => this._cleanupIngestPgvector = e,
+			onRunCleanup: (e) => void this._runCleanup(e),
 			cliVersion: e?.version
 		}) : this._tab === "quotanap" ? Br({
 			instance: e,
@@ -10446,5 +10499,5 @@ var Vr = class extends E {
       }
     `
 ], Vr);
-q([D({ attribute: !1 })], $.prototype, "hass", void 0), q([O()], $.prototype, "_tab", void 0), q([O()], $.prototype, "_sysTab", void 0), q([O()], $.prototype, "_selectedEntryId", void 0), q([O()], $.prototype, "_sessions", void 0), q([O()], $.prototype, "_activeSessionId", void 0), q([O()], $.prototype, "_sessionSearch", void 0), q([O()], $.prototype, "_sessionsLoading", void 0), q([O()], $.prototype, "_sessionsTotal", void 0), q([O()], $.prototype, "_sessionsEmptyCount", void 0), q([O()], $.prototype, "_showEmptySessions", void 0), q([O()], $.prototype, "_collapsedGroups", void 0), q([O()], $.prototype, "_historyLoading", void 0), q([O()], $.prototype, "_readOnlyActive", void 0), q([O()], $.prototype, "_usage", void 0), q([O()], $.prototype, "_switchingEmail", void 0), q([O()], $.prototype, "_modelsInfo", void 0), q([O()], $.prototype, "_settingsInfo", void 0), q([O()], $.prototype, "_cmdOpen", void 0), q([O()], $.prototype, "_cmdQuery", void 0), q([O()], $.prototype, "_oauthOpen", void 0), q([O()], $.prototype, "_oauthStatus", void 0), q([O()], $.prototype, "_oauthUrl", void 0), q([O()], $.prototype, "_oauthCode", void 0), q([O()], $.prototype, "_oauthError", void 0), q([O()], $.prototype, "_oauthBusy", void 0), q([O()], $.prototype, "_about", void 0), q([O()], $.prototype, "_cfg", void 0), q([O()], $.prototype, "_snap", void 0), q([O()], $.prototype, "_quotanap", void 0), q([O()], $.prototype, "_quotanapLoading", void 0), q([O()], $.prototype, "_chatDraft", void 0), q([O()], $.prototype, "_chatSending", void 0), q([O()], $.prototype, "_messages", void 0), q([O()], $.prototype, "_busy", void 0), q([O()], $.prototype, "_msg", void 0), q([O()], $.prototype, "_err", void 0), q([O()], $.prototype, "_poolFilter", void 0), q([O()], $.prototype, "_poolSort", void 0), q([O()], $.prototype, "_poolQuery", void 0), q([O()], $.prototype, "_preferredEntryId", void 0), $ = q([ze("agy-headless-panel")], $);
+q([D({ attribute: !1 })], $.prototype, "hass", void 0), q([O()], $.prototype, "_tab", void 0), q([O()], $.prototype, "_sysTab", void 0), q([O()], $.prototype, "_selectedEntryId", void 0), q([O()], $.prototype, "_sessions", void 0), q([O()], $.prototype, "_activeSessionId", void 0), q([O()], $.prototype, "_sessionSearch", void 0), q([O()], $.prototype, "_sessionsLoading", void 0), q([O()], $.prototype, "_sessionsTotal", void 0), q([O()], $.prototype, "_sessionsEmptyCount", void 0), q([O()], $.prototype, "_showEmptySessions", void 0), q([O()], $.prototype, "_collapsedGroups", void 0), q([O()], $.prototype, "_historyLoading", void 0), q([O()], $.prototype, "_readOnlyActive", void 0), q([O()], $.prototype, "_cleanupOpen", void 0), q([O()], $.prototype, "_cleanupBusy", void 0), q([O()], $.prototype, "_cleanupIngestPgvector", void 0), q([O()], $.prototype, "_cleanupResult", void 0), q([O()], $.prototype, "_usage", void 0), q([O()], $.prototype, "_switchingEmail", void 0), q([O()], $.prototype, "_modelsInfo", void 0), q([O()], $.prototype, "_settingsInfo", void 0), q([O()], $.prototype, "_cmdOpen", void 0), q([O()], $.prototype, "_cmdQuery", void 0), q([O()], $.prototype, "_oauthOpen", void 0), q([O()], $.prototype, "_oauthStatus", void 0), q([O()], $.prototype, "_oauthUrl", void 0), q([O()], $.prototype, "_oauthCode", void 0), q([O()], $.prototype, "_oauthError", void 0), q([O()], $.prototype, "_oauthBusy", void 0), q([O()], $.prototype, "_about", void 0), q([O()], $.prototype, "_cfg", void 0), q([O()], $.prototype, "_snap", void 0), q([O()], $.prototype, "_quotanap", void 0), q([O()], $.prototype, "_quotanapLoading", void 0), q([O()], $.prototype, "_chatDraft", void 0), q([O()], $.prototype, "_chatSending", void 0), q([O()], $.prototype, "_messages", void 0), q([O()], $.prototype, "_busy", void 0), q([O()], $.prototype, "_msg", void 0), q([O()], $.prototype, "_err", void 0), q([O()], $.prototype, "_poolFilter", void 0), q([O()], $.prototype, "_poolSort", void 0), q([O()], $.prototype, "_poolQuery", void 0), q([O()], $.prototype, "_preferredEntryId", void 0), $ = q([ze("agy-headless-panel")], $);
 export { $ as AgyHeadlessPanel };

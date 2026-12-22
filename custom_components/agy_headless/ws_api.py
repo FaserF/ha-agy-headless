@@ -11,7 +11,13 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
-from .ws_chat import ws_send_prompt, ws_session_action, ws_session_history, ws_sessions
+from .ws_chat import (
+    ws_cleanup_sessions,
+    ws_send_prompt,
+    ws_session_action,
+    ws_session_history,
+    ws_sessions,
+)
 from .ws_quota import (
     ws_logout_account,
     ws_oauth_login,
@@ -306,6 +312,7 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_sessions,
         ws_session_history,
         ws_session_action,
+        ws_cleanup_sessions,
         ws_send_prompt,
         ws_oauth_login,
         ws_usage,

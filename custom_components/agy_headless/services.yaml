@@ -357,3 +357,49 @@ cleanup_ha_chats:
         number:
           min: 0
           max: 20
+
+cleanup_sessions:
+  name: Cleanup Sessions & Archive
+  description: Clean expired (>7d), spam/ping, and archived-repo conversations with opt-in pgvector archiving before deletion.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    dry_run:
+      name: Dry Run (Preview Only)
+      default: true
+      selector:
+        boolean:
+    older_than_days:
+      name: Older Than Days
+      default: 7
+      selector:
+        number:
+          min: 0
+          max: 365
+    delete_spam:
+      name: Delete Spam / Ping Chats
+      default: true
+      selector:
+        boolean:
+    delete_archived_repos:
+      name: Delete Archived / Deleted Repo Projects
+      default: true
+      selector:
+        boolean:
+    include_desktop_store:
+      name: Include Desktop Store
+      default: true
+      selector:
+        boolean:
+    ingest_to_pgvector:
+      name: Index Into PG Vector DB Before Deletion (Opt-In)
+      default: false
+      selector:
+        boolean:
+    require_ingest_success:
+      name: Skip Delete If Vector Ingest Fails
+      default: true
+      selector:
+        boolean:

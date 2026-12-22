@@ -190,6 +190,10 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _collapsedGroups: Set<string> = new Set();
   @state() private _historyLoading = false;
   @state() private _readOnlyActive = false;
+  @state() private _cleanupOpen = false;
+  @state() private _cleanupBusy = false;
+  @state() private _cleanupIngestPgvector = false;
+  @state() private _cleanupResult = "";
   private _searchTimer?: number;
   @state() private _usage: UsageSummary | null = null;
   @state() private _switchingEmail = "";
@@ -282,6 +286,37 @@ export class AgyHeadlessPanel extends LitElement {
       }
     } catch (err) {
       this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  private async _runCleanup(dryRun: boolean): Promise<void> {
+    if (!this.hass || !this._selectedEntryId) return;
+    this._cleanupBusy = true;
+    this._cleanupResult = dryRun ? "Previewing…" : "Cleaning…";
+    try {
+      const res = await this.hass.callWS<Record<string, unknown>>({
+        type: "agy_headless/cleanup_sessions",
+        entry_id: this._selectedEntryId,
+        dry_run: dryRun,
+        older_than_days: 7,
+        delete_spam: true,
+        delete_archived_repos: true,
+        include_desktop_store: true,
+        ingest_to_pgvector: this._cleanupIngestPgvector,
+        require_ingest_success: true,
+      });
+      const matched = Number(res?.matched ?? 0);
+      const deleted = Number(res?.deleted ?? 0);
+      const ingested = Number(res?.ingested ?? 0);
+      const by = (res?.by_reason ?? {}) as Record<string, number>;
+      this._cleanupResult = dryRun
+        ? `Preview: ${matched} matched (spam=${by.spam ?? 0}, >7d=${by.expired ?? 0}, archived=${by.archived_repo ?? 0})`
+        : `Deleted ${deleted} (ingested=${ingested}, spam=${by.spam ?? 0}, >7d=${by.expired ?? 0}, archived=${by.archived_repo ?? 0})`;
+      if (!dryRun) void this._loadSessions();
+    } catch (err) {
+      this._cleanupResult = `Error: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._cleanupBusy = false;
     }
   }
 
@@ -888,6 +923,13 @@ export class AgyHeadlessPanel extends LitElement {
                 sending: this._chatSending,
                 onDraftChange: (v) => (this._chatDraft = v),
                 onSend: () => void this._sendPrompt(),
+                cleanupOpen: this._cleanupOpen,
+                cleanupBusy: this._cleanupBusy,
+                cleanupIngestPgvector: this._cleanupIngestPgvector,
+                cleanupResult: this._cleanupResult,
+                onToggleCleanup: () => (this._cleanupOpen = !this._cleanupOpen),
+                onToggleCleanupIngest: (v) => (this._cleanupIngestPgvector = v),
+                onRunCleanup: (dry) => void this._runCleanup(dry),
                 cliVersion: inst?.version,
               })
             : this._tab === "quotanap"

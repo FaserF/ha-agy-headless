@@ -247,3 +247,57 @@ async def ws_send_prompt(
         )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/cleanup_sessions",
+            vol.Optional("entry_id"): str,
+            vol.Optional("dry_run", default=True): bool,
+            vol.Optional("older_than_days", default=7): int,
+            vol.Optional("delete_spam", default=True): bool,
+            vol.Optional("delete_archived_repos", default=True): bool,
+            vol.Optional("archived_repos"): list,
+            vol.Optional("active_repos"): list,
+            vol.Optional("include_desktop_store", default=True): bool,
+            vol.Optional("ingest_to_pgvector", default=False): bool,
+            vol.Optional("require_ingest_success", default=True): bool,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_cleanup_sessions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Preview or run cleanup of expired, spam, and archived-repo conversations."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    payload: dict[str, Any] = {
+        "dry_run": bool(msg.get("dry_run", True)),
+        "older_than_days": max(0, int(msg.get("older_than_days", 7))),
+        "delete_spam": bool(msg.get("delete_spam", True)),
+        "delete_archived_repos": bool(msg.get("delete_archived_repos", True)),
+        "include_desktop_store": bool(msg.get("include_desktop_store", True)),
+        "ingest_to_pgvector": bool(msg.get("ingest_to_pgvector", False)),
+        "require_ingest_success": bool(msg.get("require_ingest_success", True)),
+    }
+    if msg.get("archived_repos") is not None:
+        payload["archived_repos"] = [str(r) for r in msg["archived_repos"]]
+    if msg.get("active_repos") is not None:
+        payload["active_repos"] = [str(r) for r in msg["active_repos"]]
+    try:
+        res = await rt.client.async_scrum_request(
+            "POST", "api/sessions/cleanup", payload=payload
+        )
+        connection.send_result(
+            msg["id"],
+            res if isinstance(res, dict) else {"ok": False, "error": "invalid_response"},
+        )
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})

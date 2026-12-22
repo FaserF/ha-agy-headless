@@ -35,6 +35,13 @@ export interface ChatTabOptions {
   onDraftChange: (v: string) => void;
   onSend: () => void;
   cliVersion?: string;
+  cleanupOpen?: boolean;
+  cleanupBusy?: boolean;
+  cleanupIngestPgvector?: boolean;
+  cleanupResult?: string;
+  onToggleCleanup?: () => void;
+  onToggleCleanupIngest?: (v: boolean) => void;
+  onRunCleanup?: (dryRun: boolean) => void;
 }
 
 export function renderChatTab(opts: ChatTabOptions): TemplateResult {
@@ -84,7 +91,36 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
             : nothing}
           ${inst.active_account ? renderStatusPill(inst.active_account, "neutral") : nothing}
         </div>
+        ${opts.onToggleCleanup
+          ? html`<button class="ha-btn" @click=${opts.onToggleCleanup}>
+              ${opts.cleanupOpen ? "Hide Cleanup" : "Cleanup & Archive"}
+            </button>`
+          : nothing}
       </div>
+
+      ${opts.cleanupOpen
+        ? html`
+            <div class="ha-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px">
+                <input
+                  type="checkbox"
+                  .checked=${Boolean(opts.cleanupIngestPgvector)}
+                  @change=${(e: Event) => opts.onToggleCleanupIngest?.((e.target as HTMLInputElement).checked)}
+                />
+                <span>Index non-spam chats into PG Vector DB before deleting (opt-in)</span>
+              </label>
+              <button class="ha-btn" ?disabled=${opts.cleanupBusy} @click=${() => opts.onRunCleanup?.(true)}>
+                Preview (Dry Run)
+              </button>
+              <button class="ha-btn" ?disabled=${opts.cleanupBusy} @click=${() => opts.onRunCleanup?.(false)}>
+                Run Cleanup
+              </button>
+              ${opts.cleanupResult
+                ? html`<span style="font-size:12px;opacity:0.85">${opts.cleanupResult}</span>`
+                : nothing}
+            </div>
+          `
+        : nothing}
 
       ${renderChatMasterDetail({
         sidebarTitle: `${inst.name} · Projects & Chats`,
