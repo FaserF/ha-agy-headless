@@ -44,9 +44,7 @@ def _load_panel_module(
 
     frontend_mod = types.ModuleType("homeassistant.components.frontend")
 
-    def _remove_panel(
-        hass: Any, url_path: str, warn_if_unknown: bool = True
-    ) -> None:
+    def _remove_panel(hass: Any, url_path: str, warn_if_unknown: bool = True) -> None:
         del warn_if_unknown
         hass.data.get("frontend_panels", {}).pop(url_path, None)
         registered.pop(url_path, None)

@@ -271,9 +271,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_ws_api(hass)
     async_register_node_views(hass)
     if hasattr(hass, "http"):
-        entry.async_on_unload(
-            await async_setup_panel(hass, entry_id=entry.entry_id)
-        )
+        entry.async_on_unload(await async_setup_panel(hass, entry_id=entry.entry_id))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if {**entry.data, **entry.options}.get("auto_sync_integrations", True):
         entry.async_create_background_task(
