@@ -37,6 +37,14 @@
           "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
           "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel"
         }
+      },
+      "zeroconf_confirm": {
+        "title": "Discovered Antigravity Node: {name}",
+        "description": "Connect to **{name}** at `{url}`. Cluster sync is disabled by default for auto-discovered devices and can be enabled anytime in the Admin tab.",
+        "data": {
+          "name": "Node Name",
+          "cluster_enabled": "Enable Cluster Participation"
+        }
       }
     },
     "error": {
