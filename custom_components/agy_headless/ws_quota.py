@@ -8,6 +8,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
+from .scrum_cache import async_cached_scrum_get
 from .ws_chat import _resolve_rt
 
 
@@ -31,7 +32,13 @@ async def ws_scrum_state(
     if rt is None:
         connection.send_result(
             msg["id"],
-            {"ok": False, "offline": True, "tasks": [], "repos": [], "error": "no_instance"},
+            {
+                "ok": False,
+                "offline": True,
+                "tasks": [],
+                "repos": [],
+                "error": "no_instance",
+            },
         )
         return
     try:
@@ -82,7 +89,9 @@ async def ws_scrum_action(
         Any,
         {
             vol.Required("type"): "agy_headless/quotanap_action",
-            vol.Required("action"): vol.In(["status", "checkpoint", "poll", "resume", "handoff"]),
+            vol.Required("action"): vol.In(
+                ["status", "checkpoint", "poll", "resume", "handoff"]
+            ),
             vol.Optional("entry_id"): str,
             vol.Optional("payload"): dict,
         },
@@ -97,7 +106,9 @@ async def ws_quotanap_action(
     """Proxy QuotaNap status/checkpoint/poll/resume/handoff calls to the instance."""
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
-        connection.send_result(msg["id"], {"ok": False, "offline": True, "error": "no_instance"})
+        connection.send_result(
+            msg["id"], {"ok": False, "offline": True, "error": "no_instance"}
+        )
         return
     action = msg["action"]
     method = "GET" if action in ("status", "handoff") else "POST"
@@ -138,13 +149,17 @@ async def ws_oauth_login(
     try:
         if action == "code":
             res = await rt.client.async_scrum_request(
-                "POST", "api/accounts/login/code", payload={"code": str(msg.get("code") or "")}
+                "POST",
+                "api/accounts/login/code",
+                payload={"code": str(msg.get("code") or "")},
             )
         else:
             res = await rt.client.async_scrum_request(
                 "POST", "api/accounts/login", payload={"action": action}
             )
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -172,11 +187,11 @@ async def ws_usage(
         )
         return
     try:
-        summary = await rt.client.async_scrum_request("GET", "api/usage/summary")
+        summary = await async_cached_scrum_get(rt.client, "api/usage/summary")
     except Exception:
         summary = {"available": False}
     try:
-        sessions = await rt.client.async_scrum_request("GET", "api/usage/sessions")
+        sessions = await async_cached_scrum_get(rt.client, "api/usage/sessions")
     except Exception:
         sessions = {"sessions": []}
     connection.send_result(
@@ -184,7 +199,8 @@ async def ws_usage(
         {
             "ok": True,
             "summary": summary if isinstance(summary, dict) else {"available": False},
-            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else []) or [],
+            "sessions": (sessions.get("sessions") if isinstance(sessions, dict) else [])
+            or [],
         },
     )
 
@@ -218,7 +234,9 @@ async def ws_update_settings(
             res = await rt.client.async_scrum_request(
                 "POST", "api/settings", payload={"updates": msg.get("updates") or {}}
             )
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 
@@ -252,7 +270,10 @@ async def ws_switch_account(
         await rt.quota_coordinator.async_force_refresh()
         connection.send_result(
             msg["id"],
-            {"ok": True, **(res if isinstance(res, dict) else {"active_account": email})},
+            {
+                "ok": True,
+                **(res if isinstance(res, dict) else {"active_account": email}),
+            },
         )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
@@ -285,7 +306,9 @@ async def ws_logout_account(
             "POST", "api/accounts/logout", payload={"account": email}
         )
         await rt.quota_coordinator.async_force_refresh()
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
+        )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 

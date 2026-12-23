@@ -13,7 +13,7 @@ import inspect
 import logging
 from collections.abc import Callable, Coroutine
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 try:
     import probatio as vol
@@ -60,9 +60,19 @@ for _sym in _cf_helpers.__all__:
 
 _LOGGER = logging.getLogger(__name__)
 type NextStep = Callable[[], Any]
-_OPTIONS_FLOW_BASE = getattr(
-    config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow
-)
+if TYPE_CHECKING:
+    from .config_flow_helpers import build_password_selector as build_password_selector
+    from .config_flow_helpers import build_url_selector as build_url_selector
+    from .config_flow_helpers import (
+        discover_companion_entries as discover_companion_entries,
+    )
+
+    class _OPTIONS_FLOW_BASE(config_entries.OptionsFlow):
+        pass
+else:
+    _OPTIONS_FLOW_BASE = getattr(
+        config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow
+    )
 
 
 async def _finish(task: asyncio.Task[NextStep]) -> NextStep:

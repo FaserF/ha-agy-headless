@@ -10,6 +10,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .scrum_cache import async_cached_scrum_get
 
 
 def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
@@ -75,10 +76,13 @@ async def ws_sessions(
     except Exception:
         sessions_payload = {}
 
-    raw_sessions: list[Any] = (
+    raw_sessions_val = (
         sessions_payload.get("sessions")
         if isinstance(sessions_payload.get("sessions"), list)
         else []
+    )
+    raw_sessions: list[Any] = (
+        raw_sessions_val if isinstance(raw_sessions_val, list) else []
     )
     if not raw_sessions:
         try:
@@ -102,7 +106,7 @@ async def ws_sessions(
         projects = []
 
     try:
-        models = await rt.client.async_scrum_request("GET", "api/models")
+        models = await async_cached_scrum_get(rt.client, "api/models")
     except Exception:
         models = {}
     try:
@@ -196,11 +200,15 @@ async def ws_session_action(
             res = await rt.client.async_scrum_request("DELETE", f"api/sessions/{sid}")
         elif action == "pin":
             res = await rt.client.async_scrum_request(
-                "PATCH", f"api/sessions/{sid}", payload={"pinned": bool(msg.get("pinned"))}
+                "PATCH",
+                f"api/sessions/{sid}",
+                payload={"pinned": bool(msg.get("pinned"))},
             )
         else:
             res = await rt.client.async_scrum_request(
-                "PATCH", f"api/sessions/{sid}", payload={"title": str(msg.get("title") or "")}
+                "PATCH",
+                f"api/sessions/{sid}",
+                payload={"title": str(msg.get("title") or "")},
             )
         connection.send_result(
             msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
@@ -297,7 +305,9 @@ async def ws_cleanup_sessions(
         )
         connection.send_result(
             msg["id"],
-            res if isinstance(res, dict) else {"ok": False, "error": "invalid_response"},
+            res
+            if isinstance(res, dict)
+            else {"ok": False, "error": "invalid_response"},
         )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
