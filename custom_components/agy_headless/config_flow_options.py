@@ -266,8 +266,8 @@ class AgyHeadlessOptionsFlow(BaseOptionsFlow):
             step_id="integrations",
             data_schema=cast(Any, schema),
             description_placeholders={
-                "mcphub_detected": discovered[CONF_MCPHUB_URL] or "Not detected",
-                "paseo_detected": discovered[CONF_PASEO_URL] or "Not detected",
+                "mcphub_detected": str(discovered[CONF_MCPHUB_URL] or "Not detected"),
+                "paseo_detected": str(discovered[CONF_PASEO_URL] or "Not detected"),
             },
         )
 

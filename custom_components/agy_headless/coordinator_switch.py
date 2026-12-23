@@ -220,7 +220,10 @@ class AutoSwitchMixin:
                 is_fixable=True,
                 severity=_ir.IssueSeverity.WARNING,
                 translation_key="reauth_required",
-                translation_placeholders={"node": self._node_name, "error": str(err)},
+                translation_placeholders={
+                    "node": str(self._node_name or ""),
+                    "error": str(err),
+                },
                 data={"entry_id": self._entry_id},
             )
             _LOGGER.warning(

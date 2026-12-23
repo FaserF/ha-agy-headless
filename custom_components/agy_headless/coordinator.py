@@ -37,8 +37,8 @@ from .exceptions import (
 
 _LOGGER = logging.getLogger(__name__)
 
-from .coordinator_health import AgyHealthCoordinator
-from .coordinator_switch import AutoSwitchMixin
+from .coordinator_health import AgyHealthCoordinator  # noqa: E402
+from .coordinator_switch import AutoSwitchMixin  # noqa: E402
 
 
 class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]):
@@ -241,7 +241,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 is_fixable=True,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="reauth_required",
-                translation_placeholders={"node": self._node_name},
+                translation_placeholders={"node": str(self._node_name or "")},
                 data={"entry_id": self._entry_id},
             )
         elif tos_status == "ok":

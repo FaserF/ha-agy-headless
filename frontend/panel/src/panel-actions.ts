@@ -98,8 +98,6 @@ export async function loadIssues(host: any): Promise<void> {
   }
 }
 
-@state() private _preferredEntryId?: string;
-
 export async function loadSnapshot(host: any, silent = false): Promise<void> {
   if (!host.hass) return;
   if (!silent) host._busy = true;
