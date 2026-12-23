@@ -84,6 +84,15 @@
           "settings": "Polling, Intervalle & Endpunkte",
           "integrations": "Companion-Sync (MCPHub & Paseo)",
           "accounts": "Google-Konten verwalten (Anmelden / Abmelden)"
+        },
+        "sections": {
+          "github_api": {
+            "name": "GitHub API (Optional)",
+            "description": "Optionaler GitHub-API-Token für höhere Limits (5.000 Anfr./h). Wenn HA Sentinel installiert und mit GitHub verbunden ist, wird es automatisch genutzt.",
+            "data": {
+              "github_token": "GitHub Personal Access Token (optionales Override)"
+            }
+          }
         }
       },
       "settings": {
