@@ -39,7 +39,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 🏗️ Architecture Overview
 
-Universal Home Assistant integration for Antigravity Headless add-on and remote instances (`v0.1.0`)
+Universal Home Assistant integration for Antigravity Headless add-on and remote instances (`v0.2.0`)
 
 - **Type:** `ha-integration`
 - **Repository:** `https://github.com/FaserF/ha-agy-headless`
@@ -74,6 +74,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | `fallback_provider` | `config:user, options:settings` | `string/auto` | Fallback Provider Name |
 | `allow_free_accounts` | `config:user, options:settings` | `string/auto` | Allow Free-Tier Accounts for Auto-Switch |
 | `free_tier_scan_interval` | `config:user, options:settings` | `string/auto` | Free-Tier Re-Check Interval (seconds, default 7d) |
+| `cluster_enabled` | `config:zeroconf_confirm, options` | `boolean` | Include node in cluster token sync & rebalance (`false` by default for auto-discovered LAN/Android nodes) |
 | `oauth_json` | `config:reauth_confirm` | `string/auto` | OAuth Token JSON (optional) |
 | `privacy_accepted` | `config:privacy` | `string/auto` | I understand and accept this data processing |
 | `sentinel_issues_opt_in` | `config:privacy` | `string/auto` | Optional: Share redacted error & diagnostic reports via HA Sentinel |
@@ -87,6 +88,12 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | `paseo_api_key` | `options:integrations` | `option` | Paseo API Key |
 | `login_oauth_json` | `options:accounts` | `option` | Sign In via OAuth Token JSON (optional) |
 | `logout_account` | `options:accounts` | `option` | Log Out Google Account |
+
+## 🎛️ Fleet Admin Control Center & Auto-Discovery (`v0.2.0`)
+
+- **Admin Tab**: Centralized sidebar tab to select any node, rename `AGY_REMOTE_NAME` (synced to HA config entry title), force live quota checks, switch accounts, toggle `cluster_enabled`, edit AGY CLI `settings.json`, manage plugins/skills, and add/toggle/remove MCP servers.
+- **Zeroconf / mDNS Auto-Discovery**: Automatically discovers `_agy-headless._tcp.local.` nodes (e.g., Android 17+ AVF devices) on the local LAN and connects them with **Cluster Participation disabled by default**.
+- **Remote Headless Update Entity**: `AgyHeadlessUpdateEntity` supports `INSTALL | PROGRESS | RELEASE_NOTES` for triggering remote OTA/bundle updates on non-addon nodes alongside `AgyCliUpdateEntity`.
 
 ## 🔌 Services & Endpoints
 

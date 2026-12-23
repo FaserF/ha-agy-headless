@@ -36,7 +36,7 @@ async def test_zeroconf_discovery_defaults_cluster_disabled() -> None:
     flow._abort_if_unique_id_configured = MagicMock()
 
     info = types.SimpleNamespace(
-        host="192.168.1.50",
+        host="192.0.2.50",
         port=7681,
         properties={
             "node": "pixel",
@@ -48,7 +48,7 @@ async def test_zeroconf_discovery_defaults_cluster_disabled() -> None:
     assert form["type"] == "form"
     assert form["step_id"] == "zeroconf_confirm"
     assert flow._zeroconf_data[CONF_CLUSTER_ENABLED] is False
-    assert flow._zeroconf_data[CONF_STATUS_URL] == "http://192.168.1.50:7681/status"
+    assert flow._zeroconf_data[CONF_STATUS_URL] == "http://192.0.2.50:7681/status"
 
     created = await flow.async_step_zeroconf_confirm({"name": "Pixel Android"})
     assert created["type"] == "create_entry"

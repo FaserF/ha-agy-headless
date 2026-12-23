@@ -103,10 +103,7 @@ def _ensure_ha_stubs() -> None:
     coord_mod.CoordinatorEntity = CoordinatorEntity  # type: ignore[attr-defined]
     coord_mod.DataUpdateCoordinator = DataUpdateCoordinator  # type: ignore[attr-defined]
     coord_mod.UpdateFailed = UpdateFailed  # type: ignore[attr-defined]
-
-    sys.modules["homeassistant.helpers.issue_registry"] = _pkg(
-        "homeassistant.helpers.issue_registry"
-    )
+    sys.modules["homeassistant.helpers.issue_registry"] = _pkg("homeassistant.helpers.issue_registry")
     sys.modules["homeassistant.helpers.storage"] = _pkg("homeassistant.helpers.storage")
     sys.modules["homeassistant.helpers.storage"].Store = MagicMock  # type: ignore[attr-defined]
 
