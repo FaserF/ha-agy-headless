@@ -5,3 +5,7 @@ line_limit:
       reason: "Auto-generated design token stylesheet synced from FaserF/repo-template."
     - path: custom_components/agy_headless/static/panel/agy-headless-panel.js
       reason: "Compiled frontend bundle."
+    - path: "custom_components/agy_headless/config_flow_base.py"
+      reason: "Synced canonical HA ConfigFlow template from repo-template (547 lines)"
+    - path: "custom_components/agy_headless/config_flow_helpers.py"
+      reason: "Synced canonical HA ConfigFlow template from repo-template (504 lines)"
