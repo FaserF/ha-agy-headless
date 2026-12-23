@@ -58,6 +58,48 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
+_COMPACT_USAGE_KEYS = (
+    "total_tokens",
+    "input_tokens",
+    "output_tokens",
+    "cached_tokens",
+    "total_cost_usd",
+    "cost_usd",
+    "usd",
+    "requests",
+    "sessions",
+    "days",
+)
+
+
+def _compact_usage_bucket(obj: Any) -> dict[str, Any]:
+    if not isinstance(obj, dict):
+        return {}
+    return {
+        k: obj[k]
+        for k in _COMPACT_USAGE_KEYS
+        if k in obj and isinstance(obj[k], (int, float, str, bool))
+    }
+
+
+def _trim_top_items(items: Any, limit: int = 5) -> list[Any]:
+    if not isinstance(items, list):
+        return []
+    out: list[Any] = []
+    for item in items[:limit]:
+        if isinstance(item, dict):
+            out.append(
+                {
+                    str(k): v
+                    for k, v in item.items()
+                    if isinstance(v, (int, float, str, bool))
+                }
+            )
+        elif isinstance(item, (int, float, str, bool)):
+            out.append(item)
+    return out
+
+
 class AgyHeadlessSensor(
     CoordinatorEntity[AgyHealthCoordinator | AgyQuotaCoordinator], SensorEntity
 ):
@@ -225,6 +267,7 @@ class AgyHeadlessSensor(
                 )
             }
         if self.entity_description.key == "cost_today_usd":
+            accounts_usage = data.get("accounts_usage")
             return {
                 "cost_30d_usd": data.get("cost_30d_usd")
                 if data.get("cost_30d_usd") is not None
@@ -234,18 +277,30 @@ class AgyHeadlessSensor(
                     if data.get("cost_session_quota_pct") is not None
                     else 0.0
                 ),
-                "accounts_usage": data.get("accounts_usage") or {},
-                "usage_7d": data.get("usage_7d") or {},
-                "usage_30d": data.get("usage_30d") or {},
-                "top_models": data.get("top_models") or [],
-                "top_projects": data.get("top_projects") or [],
+                "accounts_usage_count": (
+                    len(accounts_usage) if isinstance(accounts_usage, dict) else 0
+                ),
+                "usage_7d": _compact_usage_bucket(data.get("usage_7d")),
+                "usage_30d": _compact_usage_bucket(data.get("usage_30d")),
+                "top_models": _trim_top_items(data.get("top_models"), 5),
+                "top_projects": _trim_top_items(data.get("top_projects"), 5),
             }
         if self.entity_description.key == "today_tokens":
+            raw_sub = data.get("subagent_stats")
+            subagent_stats = (
+                {
+                    str(k): v
+                    for k, v in raw_sub.items()
+                    if isinstance(v, (int, float, str, bool))
+                }
+                if isinstance(raw_sub, dict)
+                else {}
+            )
             return {
-                "usage_7d": data.get("usage_7d") or {},
-                "usage_30d": data.get("usage_30d") or {},
-                "top_models": data.get("top_models") or [],
-                "top_projects": data.get("top_projects") or [],
-                "subagent_stats": data.get("subagent_stats") or {},
+                "usage_7d": _compact_usage_bucket(data.get("usage_7d")),
+                "usage_30d": _compact_usage_bucket(data.get("usage_30d")),
+                "top_models": _trim_top_items(data.get("top_models"), 5),
+                "top_projects": _trim_top_items(data.get("top_projects"), 5),
+                "subagent_stats": subagent_stats,
             }
         return None

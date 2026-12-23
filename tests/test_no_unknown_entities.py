@@ -224,7 +224,7 @@ def test_sensors_and_attributes_never_unknown_on_sparse_payload() -> None:
     assert by_key["cost_today_usd"].extra_state_attributes == {
         "cost_30d_usd": 0.0,
         "cost_session_quota_pct": 0.0,
-        "accounts_usage": {},
+        "accounts_usage_count": 0,
         "usage_7d": {},
         "usage_30d": {},
         "top_models": [],

@@ -14,33 +14,57 @@ ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headl
 
 
 def _load_ws_node() -> Any:
-    sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
-    comp_mod = sys.modules.setdefault(
-        "homeassistant.components", types.ModuleType("homeassistant.components")
-    )
-    http_mod = types.ModuleType("homeassistant.components.http")
-    http_mod.HomeAssistantView = object  # type: ignore[attr-defined]
-    sys.modules["homeassistant.components.http"] = http_mod
-    comp_mod.http = http_mod  # type: ignore[attr-defined]
+    saved = {
+        k: sys.modules.get(k)
+        for k in (
+            "homeassistant",
+            "homeassistant.components",
+            "homeassistant.components.http",
+            "homeassistant.core",
+        )
+    }
+    try:
+        sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
+        comp_mod = sys.modules.setdefault(
+            "homeassistant.components", types.ModuleType("homeassistant.components")
+        )
+        orig_comp_http = getattr(comp_mod, "http", None)
+        http_mod = types.ModuleType("homeassistant.components.http")
+        http_mod.HomeAssistantView = object  # type: ignore[attr-defined]
+        sys.modules["homeassistant.components.http"] = http_mod
+        comp_mod.http = http_mod  # type: ignore[attr-defined]
 
-    core_mod = types.ModuleType("homeassistant.core")
-    core_mod.HomeAssistant = object  # type: ignore[attr-defined]
-    sys.modules["homeassistant.core"] = core_mod
+        core_mod = types.ModuleType("homeassistant.core")
+        core_mod.HomeAssistant = object  # type: ignore[attr-defined]
+        sys.modules["homeassistant.core"] = core_mod
 
-    pkg_name = "custom_components.agy_headless"
-    if pkg_name not in sys.modules:
-        pkg = types.ModuleType(pkg_name)
-        pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
-        sys.modules[pkg_name] = pkg
+        pkg_name = "custom_components.agy_headless"
+        if pkg_name not in sys.modules:
+            pkg = types.ModuleType(pkg_name)
+            pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
+            sys.modules[pkg_name] = pkg
 
-    spec = importlib.util.spec_from_file_location(
-        f"{pkg_name}.ws_node", ROOT / "ws_node.py"
-    )
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+        spec = importlib.util.spec_from_file_location(
+            f"{pkg_name}.ws_node", ROOT / "ws_node.py"
+        )
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        for k, orig in saved.items():
+            if orig is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = orig
+        comp_mod = sys.modules.get("homeassistant.components")
+        if comp_mod is not None:
+            if orig_comp_http is None:
+                if hasattr(comp_mod, "http"):
+                    delattr(comp_mod, "http")
+            else:
+                comp_mod.http = orig_comp_http  # type: ignore[attr-defined]
 
 
 def _load_module(name: str, path: Path):
