@@ -53,7 +53,10 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data = await self.client.async_get_health()
         except AgyHeadlessError as err:
             err_str = str(err).lower()
-            if any(k in err_str for k in ("connection", "timeout", "unreachable", "refused")):
+            if any(
+                k in err_str
+                for k in ("connection", "timeout", "unreachable", "refused")
+            ):
                 raise UpdateFailedUnreachable(str(err)) from err
             raise UpdateFailed(str(err)) from err
         self._emit_proactive_events(data)
