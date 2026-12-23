@@ -138,6 +138,17 @@
           "invalid_oauth_json": "Ungueltiges OAuth-JSON. Stelle sicher, dass es gueltiges JSON mit 'id_token_email' ist."
         }
       }
+    },
+    "restart_required": {
+      "title": "Neustart erforderlich für Update von {domain}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Home Assistant neu starten",
+            "description": "{domain} wurde auf {version} aktualisiert. Bestätige, um Home Assistant jetzt neu zu starten."
+          }
+        }
+      }
     }
   }
 }

@@ -27,6 +27,7 @@ from .const import (
     INSTANCE_TYPE_ADDON,
 )
 from .coordinator import AgyHealthCoordinator
+from .self_update_base import async_setup_self_update
 from .update_base import (
     FaserFUpdateEntityMixin,
     extract_release_summary,
@@ -52,6 +53,7 @@ async def async_setup_entry(
     if runtime.instance_type != INSTANCE_TYPE_ADDON:
         entities.append(AgyHeadlessUpdateEntity(runtime, entry.entry_id))
     async_add_entities(entities)
+    await async_setup_self_update(hass, entry, async_add_entities)
 
 
 class AgyCliUpdateEntity(
