@@ -41,6 +41,7 @@ agy-headless-android.sh --ha-url "https://your-ha-instance.example" --cluster-to
 `sleeping_idle` is modeled as a **healthy standby** state (not `unavailable`). Incoming tasks are queued until the node reconnects.
 
 ## Node CLIs
+
 - `agy-ctl join --ha-url <URL> --cluster-token <TOKEN> [--node-id <ID>] [--dry-run]` — persist config (`0600`), verify HA `/health`, report `online`, and write `/mnt/shared/Download/.agy-bootstrap/status.json`.
 - `agy-ctl check-update [--auto-install] [--dry-run]` — universal non-blocking `agy` CLI update check (also runs automatically at startup across HA Add-on, Docker, and Android unless `check_update_on_start: false`).
 - `agy-ctl status --json` | `agy-ctl backup [--quick]` | `agy-ctl restore` | `agy-ctl wake hold 30m` | `agy-ctl sleep` | `agy-ctl update`.
@@ -48,6 +49,7 @@ agy-headless-android.sh --ha-url "https://your-ha-instance.example" --cluster-to
 - Home Assistant service: `agy_headless.wake_node` (optional `notify.mobile_app_<device>` launches `com.android.virtualization.terminal` via `command_activity`).
 
 ## Opt-Out Toggles & Power Saving
+
 | Option / Env Var | Default | Purpose |
 | :--- | :--- | :--- |
 | `auto_start_on_boot` / `AGY_AUTO_START_ON_BOOT` | `true` | Auto-start services on Debian boot & Terminal launch (`--no-auto-start`) |
