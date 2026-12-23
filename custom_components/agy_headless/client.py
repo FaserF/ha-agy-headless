@@ -281,7 +281,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                         )
                     try:
                         data = await resp.json()
-                    except aiohttp.ContentTypeError, ValueError:
+                    except (aiohttp.ContentTypeError, ValueError):
                         data = {}
                     err_msg = ""
                     if isinstance(data, dict):

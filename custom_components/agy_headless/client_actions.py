@@ -176,7 +176,7 @@ class AgyHeadlessActionsMixin:
                         return {}
                     data = await resp.json()
                     return data if isinstance(data, dict) else {}
-        except aiohttp.ClientError, TimeoutError:
+        except (aiohttp.ClientError, TimeoutError):
             return {}
 
     async def async_get_github_release_notes(
@@ -229,7 +229,7 @@ class AgyHeadlessActionsMixin:
                         else None
                     )
                     return clean_body, clean_tag, new_etag, None
-        except aiohttp.ClientError, TimeoutError:
+        except (aiohttp.ClientError, TimeoutError):
             return None, None, etag, None
 
     async def async_get_latest_headless_version(self, config_url: str) -> str | None:
@@ -241,7 +241,7 @@ class AgyHeadlessActionsMixin:
                     if resp.status >= 400:
                         return None
                     text = await resp.text()
-        except aiohttp.ClientError, TimeoutError:
+        except (aiohttp.ClientError, TimeoutError):
             return None
         match = re.search(r'^version:\s*["\']?([^"\'\s]+)["\']?', text, re.MULTILINE)
         return match.group(1).strip() if match else None

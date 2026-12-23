@@ -90,7 +90,7 @@ def _discover_companion_integrations(hass: Any) -> dict[str, Any]:
     }
 
 
-from .config_flow_options import (
+from .config_flow_options import (  # noqa: E402
     AgyHeadlessOptionsFlow,
     _clamp_settings,
     _options_schema,

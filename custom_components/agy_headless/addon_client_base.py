@@ -153,7 +153,7 @@ class AddonHttpClient:
                         return {}
                     data = await resp.json(content_type=None)
                     return data if isinstance(data, dict) else {"data": data}
-            except AddonAuthError, AddonRateLimitError:
+            except (AddonAuthError, AddonRateLimitError):
                 raise
             except (aiohttp.ClientError, TimeoutError) as err:
                 last_exc = err
