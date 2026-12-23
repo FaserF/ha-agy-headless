@@ -11,6 +11,7 @@ Run `agy-headless` **directly and natively** inside Android 17's AVF CrosVM/pKVM
 ## Quick Start
 
 ### Option A — Autonomous ADB Onboarding (from workstation)
+
 ```bash
 bash android/adb-onboard.sh \
   --serial <DEVICE_SERIAL> \
@@ -18,13 +19,17 @@ bash android/adb-onboard.sh \
   --cluster-token "<AGY_CLUSTER_TOKEN>" \
   --node-id "pixel-node"
 ```
+
 This checks battery safety (`>= 15%` or charging), pushes `agy-headless-android.sh` + `.sha256`, verifies checksums, runs host phantom-process & Doze tuning, stages `/sdcard/Download/.agy-bootstrap/bootstrap.env` + `run-guest.sh`, and launches `com.android.virtualization.terminal/.new2.ui.MainActivity`.
 
 ### Option B — Inside AVF Debian Terminal
+
 ```bash
 bash /mnt/shared/Download/.agy-bootstrap/run-guest.sh
 ```
+
 Or directly from a GitHub Release artifact:
+
 ```bash
 agy-headless-android.sh --ha-url "https://your-ha-instance.example" --cluster-token "<AGY_CLUSTER_TOKEN>" < /dev/null
 ```
