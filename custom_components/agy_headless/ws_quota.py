@@ -343,3 +343,68 @@ async def ws_cluster_rebalance(
 
     res = await async_rebalance_cluster(hass)
     connection.send_result(msg["id"], res)
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/quota_overview",
+            vol.Optional("entry_id"): str,
+            vol.Optional("provider", default="all"): str,
+            vol.Optional("status", default="all"): str,
+            vol.Optional("node", default=""): str,
+            vol.Optional("q", default=""): str,
+            vol.Optional("sort", default="priority"): str,
+            vol.Optional("events_limit", default=30): int,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_quota_overview(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return filterable central account quota/health overview and switch/re-auth events."""
+    from urllib.parse import urlencode
+
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(
+            msg["id"],
+            {
+                "ok": False,
+                "counts": {},
+                "accounts": [],
+                "events": [],
+                "error": "no_instance",
+            },
+        )
+        return
+    qs = urlencode(
+        {
+            "provider": str(msg.get("provider") or "all"),
+            "status": str(msg.get("status") or "all"),
+            "node": str(msg.get("node") or ""),
+            "q": str(msg.get("q") or ""),
+            "sort": str(msg.get("sort") or "priority"),
+            "events_limit": int(msg.get("events_limit") or 30),
+        }
+    )
+    try:
+        res = await rt.client.async_scrum_request(
+            "GET", f"api/usage/accounts/overview?{qs}"
+        )
+        connection.send_result(msg["id"], res)
+    except Exception as err:
+        connection.send_result(
+            msg["id"],
+            {
+                "ok": False,
+                "counts": {},
+                "accounts": [],
+                "events": [],
+                "error": str(err),
+            },
+        )

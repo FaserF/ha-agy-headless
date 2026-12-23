@@ -24,6 +24,7 @@ from .ws_quota import (
     ws_cluster_sync_tokens,
     ws_logout_account,
     ws_oauth_login,
+    ws_quota_overview,
     ws_quotanap_action,
     ws_scrum_action,
     ws_scrum_state,
@@ -348,6 +349,7 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_logout_account,
         ws_cluster_sync_tokens,
         ws_cluster_rebalance,
+        ws_quota_overview,
     ):
         websocket_api.async_register_command(hass, cmd)
     hass.data[f"{DOMAIN}_ws_registered"] = True

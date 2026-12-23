@@ -9,6 +9,11 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+try:
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:
+    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment]
+
 from .client import AgyHeadlessClient
 from .const import (
     DEFAULT_HEALTH_SCAN_INTERVAL,
@@ -40,11 +45,16 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_diagnosis_id: str | None = None
         self._last_task_summary: str | None = None
         self._last_routine_triggered_at: str | None = None
+        self._last_switch_event_id: str | None = None
+        self._last_reauth_event_id: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             data = await self.client.async_get_health()
         except AgyHeadlessError as err:
+            err_str = str(err).lower()
+            if any(k in err_str for k in ("connection", "timeout", "unreachable", "refused")):
+                raise UpdateFailedUnreachable(str(err)) from err
             raise UpdateFailed(str(err)) from err
         self._emit_proactive_events(data)
         return data
@@ -76,3 +86,21 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     f"{DOMAIN}_routine_triggered", {"triggered_at": rtn_ts}
                 )
             self._last_routine_triggered_at = rtn_ts
+        sw = data.get("last_account_switch")
+        if (
+            isinstance(sw, dict)
+            and sw.get("event_id")
+            and sw.get("event_id") != self._last_switch_event_id
+        ):
+            if self._last_switch_event_id is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_account_switched", dict(sw))
+            self._last_switch_event_id = str(sw["event_id"])
+        auth = data.get("last_auth_issue")
+        if (
+            isinstance(auth, dict)
+            and auth.get("event_id")
+            and auth.get("event_id") != self._last_reauth_event_id
+        ):
+            if self._last_reauth_event_id is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_reauth_required", dict(auth))
+            self._last_reauth_event_id = str(auth["event_id"])
