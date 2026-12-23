@@ -1,3 +1,6 @@
+import repoMeta from "virtual:ha-repo-meta";
+import { ENABLE_BUILTIN_CHAT } from "./chat-tab";
+import type { AgySnapshot, HassLike } from "./types";
 import {
   extractFlowValues,
   fetchOpenGitHubIssues,
@@ -6,7 +9,7 @@ import {
   submitIntegrationOptionsFlow,
 } from "@faserf/ha-ui";
 
-export async function loadConfig(host: any, entryId?: string): Promise<void> {
+export async function loadConfig(host: { hass?: HassLike; [key: string]: any }, entryId?: string): Promise<void> {
   if (!host.hass) return;
   host._cfg = { ...host._cfg, loading: true, error: "", savedMsg: "" };
   try {
@@ -17,7 +20,7 @@ export async function loadConfig(host: any, entryId?: string): Promise<void> {
   }
 }
 
-export async function saveConfig(host: any, overrideValues?: Record<string, unknown>): Promise<void> {
+export async function saveConfig(host: { hass?: HassLike; [key: string]: any }, overrideValues?: Record<string, unknown>): Promise<void> {
   const flowId = host._cfg.flow?.flow_id;
   if (!host.hass || !flowId) return;
   host._cfg = { ...host._cfg, saving: true, error: "", savedMsg: "" };
@@ -44,7 +47,7 @@ export async function saveConfig(host: any, overrideValues?: Record<string, unkn
   }
 }
 
-export async function runCleanup(host: any, dryRun: boolean): Promise<void> {
+export async function runCleanup(host: { hass?: HassLike; [key: string]: any }, dryRun: boolean): Promise<void> {
   if (!host.hass || !host._selectedEntryId) return;
   host._cleanupBusy = true;
   host._cleanupResult = dryRun ? "Previewing…" : "Cleaning…";
@@ -75,7 +78,7 @@ export async function runCleanup(host: any, dryRun: boolean): Promise<void> {
   }
 }
 
-export async function reloadEntry(host: any, entryId: string): Promise<void> {
+export async function reloadEntry(host: { hass?: HassLike; [key: string]: any }, entryId: string): Promise<void> {
   if (!host.hass) return;
   host._cfg = { ...host._cfg, reloadingEntry: true, error: "" };
   try {
@@ -88,7 +91,7 @@ export async function reloadEntry(host: any, entryId: string): Promise<void> {
   }
 }
 
-export async function loadIssues(host: any): Promise<void> {
+export async function loadIssues(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   host._about = { ...host._about, issuesLoading: true, issuesError: "" };
   try {
     const issues = await fetchOpenGitHubIssues(repoMeta.githubRepo);
@@ -98,7 +101,7 @@ export async function loadIssues(host: any): Promise<void> {
   }
 }
 
-export async function loadSnapshot(host: any, silent = false): Promise<void> {
+export async function loadSnapshot(host: { hass?: HassLike; [key: string]: any }, silent = false): Promise<void> {
   if (!host.hass) return;
   if (!silent) host._busy = true;
   host._err = "";
@@ -119,7 +122,7 @@ export async function loadSnapshot(host: any, silent = false): Promise<void> {
   }
 }
 
-export async function clusterSyncTokens(host: any): Promise<void> {
+export async function clusterSyncTokens(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   if (!host.hass) return;
   host._busy = true;
   host._err = "";
@@ -142,7 +145,7 @@ export async function clusterSyncTokens(host: any): Promise<void> {
   }
 }
 
-export async function clusterRebalance(host: any): Promise<void> {
+export async function clusterRebalance(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   if (!host.hass) return;
   host._busy = true;
   host._err = "";
@@ -165,7 +168,7 @@ export async function clusterRebalance(host: any): Promise<void> {
   }
 }
 
-export async function clusterSwitchNode(host: any, entryId: string): Promise<void> {
+export async function clusterSwitchNode(host: { hass?: HassLike; [key: string]: any }, entryId: string): Promise<void> {
   if (!host.hass) return;
   host._busy = true;
   host._err = "";
