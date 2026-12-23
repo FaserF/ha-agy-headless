@@ -91,7 +91,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 🎛️ Fleet Admin Control Center & Auto-Discovery (`v0.2.0`)
 
-- **Admin Tab**: Centralized sidebar tab to select any node, rename `AGY_REMOTE_NAME` (synced to HA config entry title), force live quota checks, switch accounts, toggle `cluster_enabled`, edit AGY CLI `settings.json`, manage plugins/skills, and add/toggle/remove MCP servers.
+- **Admin Tab**: Centralized sidebar tab to select any node, rename `AGY_REMOTE_NAME` (synced to HA config entry title), force live quota checks, switch accounts, toggle `cluster_enabled` and **Primary Cluster Server** (`is_primary_node`: highest priority for the sole ready account & highest-value tier `Ultra > Pro > Pro Trial > Plus > Free`), edit AGY CLI `settings.json`, manage plugins/skills, and add/toggle/remove MCP servers.
 - **Zeroconf / mDNS Auto-Discovery**: Automatically discovers `_agy-headless._tcp.local.` nodes (e.g., Android 17+ AVF devices) on the local LAN and connects them with **Cluster Participation disabled by default**.
 - **Remote Headless Update Entity**: `AgyHeadlessUpdateEntity` supports `INSTALL | PROGRESS | RELEASE_NOTES` for triggering remote OTA/bundle updates on non-addon nodes alongside `AgyCliUpdateEntity`.
 

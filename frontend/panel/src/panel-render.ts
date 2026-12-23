@@ -293,6 +293,7 @@ export function renderPanel(host: any) {
                       onRenameDraft: (v) => (host._adminRenameDraft = v),
                       onRenameSave: () => void host._renameNode(inst?.entry_id),
                       onToggleCluster: (en) => void host._saveAdminSettings({ cluster_enabled: en }, inst?.entry_id),
+                      onTogglePrimary: (en) => void host._saveAdminSettings({ is_primary_node: en }, inst?.entry_id),
                       onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
                       onSwitchAccount: (em) => void host._switchAccount(em),
                       onSyncCluster: () => void host._clusterSyncTokens(),

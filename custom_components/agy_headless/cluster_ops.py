@@ -8,8 +8,17 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
 from .exceptions import AgyHeadlessError
+
+
+def _entry_flag(hass: HomeAssistant, entry_id: str, key: str, default: bool) -> bool:
+    entries = getattr(hass, "config_entries", None)
+    entry = entries.async_get_entry(entry_id) if entries is not None else None
+    if entry is None:
+        return default
+    return bool((entry.options or {}).get(key, (entry.data or {}).get(key, default)))
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +40,13 @@ async def async_sync_cluster_tokens(hass: HomeAssistant) -> dict[str, Any]:
 
     for entry_id, rt in _iter_runtimes(hass):
         node_name = getattr(rt.device_info, "name", None) or entry_id
+        if not _entry_flag(hass, entry_id, CONF_CLUSTER_ENABLED, True):
+            results[entry_id] = {
+                "ok": True,
+                "node": node_name,
+                "skipped": "cluster_disabled",
+            }
+            continue
         try:
             sync_res = await rt.client.async_cluster_sync()
             acc_res = await rt.client.async_cluster_accounts_sync()
@@ -70,11 +86,26 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
     switched: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
 
-    # Sort busy nodes first so idle nodes move off colliding accounts rather than interrupting running work.
+    # Sort Primary Server first (0), then busy non-primary (1), then idle non-primary (2).
+    active_runtimes = [
+        (eid, rt)
+        for eid, rt in runtimes
+        if _entry_flag(hass, eid, CONF_CLUSTER_ENABLED, True)
+    ]
+    primary_ids = {
+        eid
+        for eid, _rt in active_runtimes
+        if _entry_flag(hass, eid, CONF_IS_PRIMARY_NODE, False)
+    }
+    has_primary = bool(primary_ids)
     ordered = sorted(
-        runtimes,
+        active_runtimes,
         key=lambda item: (
-            0 if bool((item[1].health_coordinator.data or {}).get("running")) else 1
+            0
+            if item[0] in primary_ids
+            else 1
+            if bool((item[1].health_coordinator.data or {}).get("running"))
+            else 2
         ),
     )
     claimed_accounts: set[str] = set()
@@ -82,6 +113,7 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
 
     for entry_id, rt in ordered:
         node_name = getattr(rt.device_info, "name", None) or entry_id
+        is_primary = entry_id in primary_ids
         qc = getattr(rt, "quota_coordinator", None)
         if qc is None or not getattr(
             rt.health_coordinator, "last_update_success", False
@@ -95,10 +127,12 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
         is_busy = bool((rt.health_coordinator.data or {}).get("running"))
 
         if (
-            is_busy
+            not is_primary
+            and is_busy
             and cur
             and not qdata.get("quota_exhausted")
             and qdata.get("tos_healthy", True)
+            and cur.lower() not in claimed_accounts
         ):
             claimed_accounts.add(cur.lower())
             claimed_families |= {s.lower() for s in pool.family_siblings(cur)}
@@ -110,24 +144,41 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
             }
             continue
 
-        # Try unused account & unused family first, then fall back to last healthy survivor.
-        target = (
-            pool.best_switch_candidate(
+        paid_only = not getattr(qc, "_allow_free_accounts", True)
+        if is_primary:
+            target = pool.best_switch_candidate(
+                paid_only=paid_only,
+                allowed_emails=allowed,
+                prefer_highest_tier=True,
+            )
+            shared_survivor = False
+        else:
+            target = pool.best_switch_candidate(
                 exclude_emails=claimed_accounts | claimed_families,
-                paid_only=not getattr(qc, "_allow_free_accounts", True),
+                paid_only=paid_only,
                 allowed_emails=allowed,
-            )
-            or pool.best_switch_candidate(
+                prefer_lower_tier=has_primary,
+            ) or pool.best_switch_candidate(
                 exclude_emails=claimed_accounts,
-                paid_only=not getattr(qc, "_allow_free_accounts", True),
+                paid_only=paid_only,
                 allowed_emails=allowed,
+                prefer_lower_tier=has_primary,
             )
-            or pool.best_switch_candidate(
-                paid_only=not getattr(qc, "_allow_free_accounts", True),
-                allowed_emails=allowed,
-            )
-        )
-        shared_survivor = bool(target and target.lower() in claimed_accounts)
+            if not target and has_primary:
+                results[entry_id] = {
+                    "ok": True,
+                    "node": node_name,
+                    "switched": False,
+                    "reason": "reserved_for_primary",
+                    "reserved_for_primary": True,
+                }
+                continue
+            if not target:
+                target = pool.best_switch_candidate(
+                    paid_only=paid_only,
+                    allowed_emails=allowed,
+                )
+            shared_survivor = bool(target and target.lower() in claimed_accounts)
         if not target:
             results[entry_id] = {
                 "ok": False,

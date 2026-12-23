@@ -10981,7 +10981,7 @@ Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_
 var ry = {
 	name: "Antigravity Headless",
 	domain: "agy_headless",
-	version: "0.2.0",
+	version: "0.1.0",
 	githubRepo: "",
 	documentation: "https://faserf.github.io/ha-agy-headless/",
 	issueTracker: "https://github.com/FaserF/ha-agy-headless/issues",
@@ -11011,7 +11011,7 @@ var ry = {
 		{
 			id: "architecture-overview",
 			title: "🏗️ Architecture Overview",
-			html: "<p>Universal Home Assistant integration for Antigravity Headless add-on and remote instances (<code>v0.1.0</code>)</p>\n<ul>\n<li><strong>Type:</strong> <code>ha-integration</code></li>\n<li><strong>Repository:</strong> <code>https://github.com/FaserF/ha-agy-headless</code></li>\n<li><strong>HA Domain:</strong> <code>agy_headless</code> (<code>local_polling</code>)</li>\n</ul>"
+			html: "<p>Universal Home Assistant integration for Antigravity Headless add-on and remote instances (<code>v0.2.0</code>)</p>\n<ul>\n<li><strong>Type:</strong> <code>ha-integration</code></li>\n<li><strong>Repository:</strong> <code>https://github.com/FaserF/ha-agy-headless</code></li>\n<li><strong>HA Domain:</strong> <code>agy_headless</code> (<code>local_polling</code>)</li>\n</ul>"
 		},
 		{
 			id: "prerequisites",
@@ -11026,7 +11026,12 @@ var ry = {
 		{
 			id: "configuration",
 			title: "⚙️ Configuration",
-			html: "<p>| Key | Scope | Type | Description |</p>\n<p>| :--- | :--- | :--- | :--- |</p>\n<p>| <code>name</code> | <code>config:user</code> | <code>string/auto</code> | Instance Name |</p>\n<p>| <code>instance_type</code> | <code>config:user</code> | <code>string/auto</code> | Instance Type (addon or remote) |</p>\n<p>| <code>addon_slug</code> | <code>config:user</code> | <code>string/auto</code> | Supervisor Add-on Slug |</p>\n<p>| <code>status_url</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Remote Status URL (optional for add-on) |</p>\n<p>| <code>api_token</code> | <code>config:user, config:reauth_confirm, options:settings</code> | <code>string/auto</code> | Bearer API Token (optional) |</p>\n<p>| <code>enable_quota_probe</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Enable Quota &amp; ToS Monitoring |</p>\n<p>| <code>health_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Local Health Scan Interval (seconds, min 30) |</p>\n<p>| <code>quota_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Local Status &amp; Quota Scan Interval (seconds, min 30) |</p>\n<p>| <code>refresh_cooldown</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Manual Refresh Cooldown (seconds, min 15) |</p>\n<p>| <code>negative_cache_seconds</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Negative Error Backoff Cache (seconds) |</p>\n<p>| <code>jitter_seconds</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Random Polling Jitter (seconds) |</p>\n<p>| <code>fallback_provider</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Fallback Provider Name |</p>\n<p>| <code>allow_free_accounts</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Allow Free-Tier Accounts for Auto-Switch |</p>\n<p>| <code>free_tier_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Free-Tier Re-Check Interval (seconds, default 7d) |</p>\n<p>| <code>oauth_json</code> | <code>config:reauth_confirm</code> | <code>string/auto</code> | OAuth Token JSON (optional) |</p>\n<p>| <code>privacy_accepted</code> | <code>config:privacy</code> | <code>string/auto</code> | I understand and accept this data processing |</p>\n<p>| <code>sentinel_issues_opt_in</code> | <code>config:privacy</code> | <code>string/auto</code> | Optional: Share redacted error &amp; diagnostic reports via HA Sentinel |</p>\n<p>| <code>sentinel_analytics_opt_in</code> | <code>config:privacy</code> | <code>string/auto</code> | Optional: Share anonymous usage counters via HA Sentinel |</p>\n<p>| <code>auto_sync_integrations</code> | <code>options:integrations</code> | <code>option</code> | Auto-Sync Companion Configs on Startup |</p>\n<p>| <code>mcphub_enabled</code> | <code>options:integrations</code> | <code>option</code> | Enable ha-mcphub Sync |</p>\n<p>| <code>mcphub_url</code> | <code>options:integrations</code> | <code>option</code> | MCPHub API URL |</p>\n<p>| <code>REDACTED_SECRET_19787</code> | <code>options:integrations</code> | <code>option</code> | MCPHub API Key |</p>\n<p>| <code>paseo_enabled</code> | <code>options:integrations</code> | <code>option</code> | Enable Paseo Add-on Sync |</p>\n<p>| <code>paseo_url</code> | <code>options:integrations</code> | <code>option</code> | Paseo API URL |</p>\n<p>| <code>paseo_api_key</code> | <code>options:integrations</code> | <code>option</code> | Paseo API Key |</p>\n<p>| <code>login_oauth_json</code> | <code>options:accounts</code> | <code>option</code> | Sign In via OAuth Token JSON (optional) |</p>\n<p>| <code>logout_account</code> | <code>options:accounts</code> | <code>option</code> | Log Out Google Account |</p>"
+			html: "<p>| Key | Scope | Type | Description |</p>\n<p>| :--- | :--- | :--- | :--- |</p>\n<p>| <code>name</code> | <code>config:user</code> | <code>string/auto</code> | Instance Name |</p>\n<p>| <code>instance_type</code> | <code>config:user</code> | <code>string/auto</code> | Instance Type (addon or remote) |</p>\n<p>| <code>addon_slug</code> | <code>config:user</code> | <code>string/auto</code> | Supervisor Add-on Slug |</p>\n<p>| <code>status_url</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Remote Status URL (optional for add-on) |</p>\n<p>| <code>api_token</code> | <code>config:user, config:reauth_confirm, options:settings</code> | <code>string/auto</code> | Bearer API Token (optional) |</p>\n<p>| <code>enable_quota_probe</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Enable Quota &amp; ToS Monitoring |</p>\n<p>| <code>health_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Local Health Scan Interval (seconds, min 30) |</p>\n<p>| <code>quota_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Local Status &amp; Quota Scan Interval (seconds, min 30) |</p>\n<p>| <code>refresh_cooldown</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Manual Refresh Cooldown (seconds, min 15) |</p>\n<p>| <code>negative_cache_seconds</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Negative Error Backoff Cache (seconds) |</p>\n<p>| <code>jitter_seconds</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Random Polling Jitter (seconds) |</p>\n<p>| <code>fallback_provider</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Fallback Provider Name |</p>\n<p>| <code>allow_free_accounts</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Allow Free-Tier Accounts for Auto-Switch |</p>\n<p>| <code>free_tier_scan_interval</code> | <code>config:user, options:settings</code> | <code>string/auto</code> | Free-Tier Re-Check Interval (seconds, default 7d) |</p>\n<p>| <code>cluster_enabled</code> | <code>config:zeroconf_confirm, options</code> | <code>boolean</code> | Include node in cluster token sync &amp; rebalance (<code>false</code> by default for auto-discovered LAN/Android nodes) |</p>\n<p>| <code>oauth_json</code> | <code>config:reauth_confirm</code> | <code>string/auto</code> | OAuth Token JSON (optional) |</p>\n<p>| <code>privacy_accepted</code> | <code>config:privacy</code> | <code>string/auto</code> | I understand and accept this data processing |</p>\n<p>| <code>sentinel_issues_opt_in</code> | <code>config:privacy</code> | <code>string/auto</code> | Optional: Share redacted error &amp; diagnostic reports via HA Sentinel |</p>\n<p>| <code>sentinel_analytics_opt_in</code> | <code>config:privacy</code> | <code>string/auto</code> | Optional: Share anonymous usage counters via HA Sentinel |</p>\n<p>| <code>auto_sync_integrations</code> | <code>options:integrations</code> | <code>option</code> | Auto-Sync Companion Configs on Startup |</p>\n<p>| <code>mcphub_enabled</code> | <code>options:integrations</code> | <code>option</code> | Enable ha-mcphub Sync |</p>\n<p>| <code>mcphub_url</code> | <code>options:integrations</code> | <code>option</code> | MCPHub API URL |</p>\n<p>| <code>REDACTED_SECRET_19787</code> | <code>options:integrations</code> | <code>option</code> | MCPHub API Key |</p>\n<p>| <code>paseo_enabled</code> | <code>options:integrations</code> | <code>option</code> | Enable Paseo Add-on Sync |</p>\n<p>| <code>paseo_url</code> | <code>options:integrations</code> | <code>option</code> | Paseo API URL |</p>\n<p>| <code>paseo_api_key</code> | <code>options:integrations</code> | <code>option</code> | Paseo API Key |</p>\n<p>| <code>login_oauth_json</code> | <code>options:accounts</code> | <code>option</code> | Sign In via OAuth Token JSON (optional) |</p>\n<p>| <code>logout_account</code> | <code>options:accounts</code> | <code>option</code> | Log Out Google Account |</p>"
+		},
+		{
+			id: "fleet-admin-control-center-auto-discovery-v0-2-0",
+			title: "🎛️ Fleet Admin Control Center & Auto-Discovery (`v0.2.0`)",
+			html: "<ul>\n<li><strong>Admin Tab</strong>: Centralized sidebar tab to select any node, rename <code>AGY_REMOTE_NAME</code> (synced to HA config entry title), force live quota checks, switch accounts, toggle <code>cluster_enabled</code> and <strong>Primary Cluster Server</strong> (<code>is_primary_node</code>: highest priority for the sole ready account &amp; highest-value tier <code>Ultra &gt; Pro &gt; Pro Trial &gt; Plus &gt; Free</code>), edit AGY CLI <code>settings.json</code>, manage plugins/skills, and add/toggle/remove MCP servers.</li>\n<li><strong>Zeroconf / mDNS Auto-Discovery</strong>: Automatically discovers <code>_agy-headless._tcp.local.</code> nodes (e.g., Android 17+ AVF devices) on the local LAN and connects them with <strong>Cluster Participation disabled by default</strong>.</li>\n<li><strong>Remote Headless Update Entity</strong>: <code>AgyHeadlessUpdateEntity</code> supports <code>INSTALL | PROGRESS | RELEASE_NOTES</code> for triggering remote OTA/bundle updates on non-addon nodes alongside <code>AgyCliUpdateEntity</code>.</li>\n</ul>"
 		},
 		{
 			id: "services-endpoints",
@@ -11221,6 +11226,7 @@ function iy(e) {
 		title: String(e.title || ""),
 		remote_name: String(e.remote_name || e.title || ""),
 		cluster_enabled: !!(e.cluster_enabled ?? r.cluster_enabled ?? !0),
+		is_primary_node: !!(e.is_primary_node ?? !1),
 		version: String(t.version || ""),
 		active_account: String(t.active_account || ""),
 		agy: n,
@@ -11561,6 +11567,21 @@ function t2(e) {
               ${n?.cluster_enabled === !1 ? "Disabled" : "Enabled"}
             </button>
           </div>
+          ${e.onTogglePrimary ? w`
+                <div class="row-between" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border)">
+                  <div>
+                    <div style="font-size:0.86rem;font-weight:600">Primary Cluster Server</div>
+                    <div class="ha-hero-sub" style="font-size:0.76rem">Highest priority for sole ready account & top tier (Ultra &gt; Pro &gt; Trial &gt; Plus &gt; Free)</div>
+                  </div>
+                  <button
+                    class="ha-ui-btn ${n?.is_primary_node ? "primary" : ""}"
+                    ?disabled=${o}
+                    @click=${() => e.onTogglePrimary(!n?.is_primary_node)}
+                  >
+                    ${n?.is_primary_node ? "★ Primary" : "Set Primary"}
+                  </button>
+                </div>
+              ` : E}
         </div>
 
         <div class="ha-glass-card">
@@ -11830,6 +11851,7 @@ function u2(e) {
                 <div class="row-between">
                   <strong class="pool-email">${t.name}</strong>
                   <div class="pool-pills">
+                    ${t.is_primary_node ? I("★ Primary", "accent") : E}
                     ${I(t.healthy ? "Online" : "Offline", t.healthy ? "pos" : "neg")}
                     ${I(t.busy ? "Busy" : "Idle", t.busy ? "warn" : "neutral")}
                     ${t.version ? I(`v${t.version}`, "accent") : E}
@@ -12779,6 +12801,7 @@ function o4(e) {
 		onRenameDraft: (t) => e._adminRenameDraft = t,
 		onRenameSave: () => void e._renameNode(t?.entry_id),
 		onToggleCluster: (n) => void e._saveAdminSettings({ cluster_enabled: n }, t?.entry_id),
+		onTogglePrimary: (n) => void e._saveAdminSettings({ is_primary_node: n }, t?.entry_id),
 		onForceQuota: (t) => void e._forceQuotaProbe(t),
 		onSwitchAccount: (t) => void e._switchAccount(t),
 		onSyncCluster: () => void e._clusterSyncTokens(),

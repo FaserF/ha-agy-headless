@@ -126,6 +126,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                 <div class="row-between">
                   <strong class="pool-email">${inst.name}</strong>
                   <div class="pool-pills">
+                    ${inst.is_primary_node ? renderStatusPill("★ Primary", "accent") : nothing}
                     ${renderStatusPill(inst.healthy ? "Online" : "Offline", inst.healthy ? "pos" : "neg")}
                     ${renderStatusPill(inst.busy ? "Busy" : "Idle", inst.busy ? "warn" : "neutral")}
                     ${inst.version ? renderStatusPill(`v${inst.version}`, "accent") : nothing}

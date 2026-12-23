@@ -67,6 +67,7 @@ CONF_HA_CHAT_MAX_KEEP = "ha_chat_max_keep"
 CONF_HA_CHAT_ROTATE_AFTER_MESSAGES = "ha_chat_rotate_after_messages"
 CONF_HA_CHAT_AUTO_CLEANUP = "ha_chat_auto_cleanup"
 CONF_CLUSTER_ENABLED = "cluster_enabled"
+CONF_IS_PRIMARY_NODE = "is_primary_node"
 
 DEFAULT_HA_CHAT_PROJECT_NAME = "Home Assistant Chats"
 DEFAULT_HA_CHAT_MAX_KEEP = 2

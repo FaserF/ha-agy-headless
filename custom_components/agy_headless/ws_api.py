@@ -11,7 +11,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .cluster_ops import build_fleet_summary
-from .const import DOMAIN
+from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
 from .ws_admin import async_register_admin_ws
 from .ws_chat import (
     ws_cleanup_sessions,
@@ -285,6 +285,12 @@ def ws_snapshot(
             if eff_exhausted
             else quota.get("tos_status") or health.get("tos_status") or "ok"
         )
+        cfg_entries = getattr(hass, "config_entries", None)
+        cfg_entry = (
+            cfg_entries.async_get_entry(entry_id) if cfg_entries is not None else None
+        )
+        entry_opts = (cfg_entry.options if cfg_entry else {}) or {}
+        entry_data = (cfg_entry.data if cfg_entry else {}) or {}
         instances.append(
             {
                 "entry_id": entry_id,
@@ -292,6 +298,18 @@ def ws_snapshot(
                 "instance_type": inst_type,
                 "ingress_url": ingress_url,
                 "healthy": bool(rt.health_coordinator.last_update_success),
+                "cluster_enabled": bool(
+                    entry_opts.get(
+                        CONF_CLUSTER_ENABLED,
+                        entry_data.get(CONF_CLUSTER_ENABLED, True),
+                    )
+                ),
+                "is_primary_node": bool(
+                    entry_opts.get(
+                        CONF_IS_PRIMARY_NODE,
+                        entry_data.get(CONF_IS_PRIMARY_NODE, False),
+                    )
+                ),
                 "version": health.get("version"),
                 "active_account": active_em,
                 "active_account_quota": active_account_quota,

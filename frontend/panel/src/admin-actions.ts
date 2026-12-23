@@ -19,6 +19,7 @@ function normalizeSettings(raw: Record<string, any>) {
     title: String(raw.title || ""),
     remote_name: String(raw.remote_name || raw.title || ""),
     cluster_enabled: Boolean(raw.cluster_enabled ?? addon.cluster_enabled ?? true),
+    is_primary_node: Boolean(raw.is_primary_node ?? false),
     version: String(inner.version || ""),
     active_account: String(inner.active_account || ""),
     agy,

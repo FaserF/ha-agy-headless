@@ -22,6 +22,7 @@ export interface AdminTabOptions {
   onRenameDraft: (v: string) => void;
   onRenameSave: () => void;
   onToggleCluster: (enabled: boolean) => void;
+  onTogglePrimary?: (enabled: boolean) => void;
   onForceQuota: (entryId: string) => void;
   onSwitchAccount: (email: string) => void;
   onSyncCluster: () => void;
@@ -114,6 +115,23 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
               ${st?.cluster_enabled === false ? "Disabled" : "Enabled"}
             </button>
           </div>
+          ${opts.onTogglePrimary
+            ? html`
+                <div class="row-between" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border)">
+                  <div>
+                    <div style="font-size:0.86rem;font-weight:600">Primary Cluster Server</div>
+                    <div class="ha-hero-sub" style="font-size:0.76rem">Highest priority for sole ready account & top tier (Ultra &gt; Pro &gt; Trial &gt; Plus &gt; Free)</div>
+                  </div>
+                  <button
+                    class="ha-ui-btn ${st?.is_primary_node ? "primary" : ""}"
+                    ?disabled=${disabled}
+                    @click=${() => opts.onTogglePrimary!(!st?.is_primary_node)}
+                  >
+                    ${st?.is_primary_node ? "★ Primary" : "Set Primary"}
+                  </button>
+                </div>
+              `
+            : nothing}
         </div>
 
         <div class="ha-glass-card">

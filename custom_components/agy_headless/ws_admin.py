@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CLUSTER_ENABLED, DOMAIN
+from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
 from .exceptions import AgyHeadlessError
 
 
@@ -53,6 +53,12 @@ async def ws_node_settings_get(
             (entry.data if entry else {}).get(CONF_CLUSTER_ENABLED, True),
         )
     )
+    is_primary_node = bool(
+        (entry.options if entry else {}).get(
+            CONF_IS_PRIMARY_NODE,
+            (entry.data if entry else {}).get(CONF_IS_PRIMARY_NODE, False),
+        )
+    )
     connection.send_result(
         msg["id"],
         {
@@ -60,6 +66,7 @@ async def ws_node_settings_get(
             "entry_id": entry_id,
             "title": entry.title if entry else entry_id,
             "cluster_enabled": cluster_enabled,
+            "is_primary_node": is_primary_node,
             **(res if isinstance(res, dict) else {}),
         },
     )
@@ -89,13 +96,31 @@ async def ws_node_settings_set(
         connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
         return
     entry = hass.config_entries.async_get_entry(entry_id)
-    if "cluster_enabled" in patch and entry is not None:
-        new_opts = {
-            **entry.options,
-            CONF_CLUSTER_ENABLED: bool(patch["cluster_enabled"]),
-        }
+    if entry is not None and ("cluster_enabled" in patch or "is_primary_node" in patch):
+        new_opts = dict(entry.options or {})
+        if "cluster_enabled" in patch:
+            new_opts[CONF_CLUSTER_ENABLED] = bool(patch["cluster_enabled"])
+        if "is_primary_node" in patch:
+            enable_primary = bool(patch["is_primary_node"])
+            new_opts[CONF_IS_PRIMARY_NODE] = enable_primary
+            if enable_primary:
+                for other_id in list(hass.data.get(DOMAIN, {})):
+                    if str(other_id).startswith("_") or other_id == entry_id:
+                        continue
+                    other = hass.config_entries.async_get_entry(str(other_id))
+                    if other is not None and (other.options or {}).get(
+                        CONF_IS_PRIMARY_NODE
+                    ):
+                        hass.config_entries.async_update_entry(
+                            other,
+                            options={**other.options, CONF_IS_PRIMARY_NODE: False},
+                        )
         hass.config_entries.async_update_entry(entry, options=new_opts)
-    remote_patch = {k: v for k, v in patch.items() if k != "cluster_enabled"}
+    remote_patch = {
+        k: v
+        for k, v in patch.items()
+        if k not in ("cluster_enabled", "is_primary_node")
+    }
     if not remote_patch:
         connection.send_result(
             msg["id"], {"ok": True, "entry_id": entry_id, "result": {"ok": True}}

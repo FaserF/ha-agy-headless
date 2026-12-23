@@ -83,6 +83,20 @@ class QuotaCache:
         }
 
 
+def plan_tier_rank(plan_tier: Any = None, subscription: Any = None) -> int:
+    """Rank account tiers: Free (0) < Plus (1) < Pro Trial (2) < Pro (3) < Ultra (4)."""
+    raw = f"{plan_tier or ''} {subscription or ''}".strip().lower()
+    if "ultra" in raw:
+        return 4
+    if "trial" in raw:
+        return 2
+    if "pro" in raw:
+        return 3
+    if "plus" in raw:
+        return 1
+    return 0
+
+
 class AccountPoolCache:
     """Fleet-wide shared account quota & ToS cache across all HA entries."""
 
@@ -348,8 +362,10 @@ class AccountPoolCache:
         assigned_emails: set[str] | None = None,
         paid_only: bool = True,
         allowed_emails: set[str] | None = None,
+        prefer_highest_tier: bool = False,
+        prefer_lower_tier: bool = False,
     ) -> str | None:
-        """Select highest-quota healthy account, rejecting ToS-banned, exhausted, and (by default) free accounts."""
+        """Select highest-quota healthy account, with optional Primary Server tier priority."""
         excluded = {e.lower() for e in (exclude_emails or set()) if e}
         assigned = {e.lower() for e in (assigned_emails or set()) if e}
         allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
@@ -375,18 +391,7 @@ class AccountPoolCache:
             rem_pct = rem * 100.0 if rem <= 1.0 else rem
             if g_rem is not None and rem_pct <= 5.0:
                 continue
-            pt_val = str(
-                info.get("plan_tier") or info.get("subscription") or ""
-            ).lower()
-            tier_rank = (
-                3
-                if "ultra" in pt_val
-                else 1
-                if "trial" in pt_val
-                else 2
-                if "pro" in pt_val
-                else 0
-            )
+            tier_rank = plan_tier_rank(info.get("plan_tier"), info.get("subscription"))
             unassigned_rank = 0 if email.lower() in assigned else 1
             known_quota_rank = 1 if g_rem is not None else 0
             candidates.append(
@@ -394,9 +399,18 @@ class AccountPoolCache:
             )
         if not candidates:
             return None
-        candidates.sort(
-            key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True
-        )
+        if prefer_highest_tier:
+            candidates.sort(
+                key=lambda item: (item[3], item[1], item[2], item[0]), reverse=True
+            )
+        elif prefer_lower_tier:
+            candidates.sort(
+                key=lambda item: (item[0], -item[3], item[1], item[2]), reverse=True
+            )
+        else:
+            candidates.sort(
+                key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True
+            )
         return candidates[0][4]
 
     def next_ready_account(
