@@ -210,12 +210,15 @@ class AutoSwitchMixin:
                 error=str(err),
                 shared_last_survivor=shared_survivor,
             )
-            ir.async_create_issue(
+            from . import coordinator as _coord_mod
+
+            _ir = _coord_mod.ir
+            _ir.async_create_issue(
                 self.hass,
                 DOMAIN,
                 f"reauth_{self._entry_id}",
                 is_fixable=True,
-                severity=ir.IssueSeverity.WARNING,
+                severity=_ir.IssueSeverity.WARNING,
                 translation_key="reauth_required",
                 translation_placeholders={"node": self._node_name, "error": str(err)},
                 data={"entry_id": self._entry_id},

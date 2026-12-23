@@ -87,7 +87,18 @@ def _load_coordinator_modules():
         sys.modules["homeassistant.helpers.storage"] = ha_storage
         sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
 
-        for mod_name in ("const", "exceptions", "cache", "client", "coordinator"):
+        for mod_name in (
+            "const",
+            "exceptions",
+            "cache_release",
+            "cache",
+            "client_quota",
+            "client_actions",
+            "client",
+            "coordinator_health",
+            "coordinator_switch",
+            "coordinator",
+        ):
             spec = importlib.util.spec_from_file_location(
                 f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
             )
