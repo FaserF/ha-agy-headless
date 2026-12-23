@@ -33,7 +33,9 @@ def _load_ws_node() -> Any:
         pkg.__path__ = [str(ROOT)]  # type: ignore[attr-defined]
         sys.modules[pkg_name] = pkg
 
-    spec = importlib.util.spec_from_file_location(f"{pkg_name}.ws_node", ROOT / "ws_node.py")
+    spec = importlib.util.spec_from_file_location(
+        f"{pkg_name}.ws_node", ROOT / "ws_node.py"
+    )
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
@@ -56,7 +58,12 @@ def test_sleeping_idle_is_healthy_standby() -> None:
     rec = ws_node.record_node_state(
         hass,
         "pixel-10-pro",
-        {"state": "sleeping_idle", "battery_pct": 19, "charging": False, "dirty_repos": 1},
+        {
+            "state": "sleeping_idle",
+            "battery_pct": 19,
+            "charging": False,
+            "dirty_repos": 1,
+        },
     )
     assert rec["state"] == "sleeping_idle"
     assert rec["healthy"] is True
@@ -90,14 +97,23 @@ def test_heartbeat_mutex_release_all_locks(tmp_path: Path) -> None:
 
 
 def test_zero_docker_guard_detects_violations_and_passes_artifact() -> None:
-    guard_path = HASSIO_ADDONS_ROOT / "antigravity-headless" / "scripts" / "check_zero_docker_android.py"
+    guard_path = (
+        HASSIO_ADDONS_ROOT
+        / "antigravity-headless"
+        / "scripts"
+        / "check_zero_docker_android.py"
+    )
     if not guard_path.is_file():
         return
     guard = _load_module("zero_docker_guard_test", guard_path)
     assert guard.scan_text("apt-get install -y docker.io\n", "bad.sh")
     assert guard.scan_text("podman run alpine\n", "bad2.sh")
-    assert not guard.scan_text("# never use docker\necho ok\n__AGY_PAYLOAD_BELOW__\ndocker run", "ok.sh")
-    artifact = HASSIO_ADDONS_ROOT / "antigravity-headless" / "dist" / "agy-headless-android.sh"
+    assert not guard.scan_text(
+        "# never use docker\necho ok\n__AGY_PAYLOAD_BELOW__\ndocker run", "ok.sh"
+    )
+    artifact = (
+        HASSIO_ADDONS_ROOT / "antigravity-headless" / "dist" / "agy-headless-android.sh"
+    )
     if artifact.is_file():
         assert guard.scan_path(artifact) == []
 
@@ -105,7 +121,13 @@ def test_zero_docker_guard_detects_violations_and_passes_artifact() -> None:
 def test_watchdog_power_save_and_thermal_profile() -> None:
     from importlib.machinery import SourceFileLoader
 
-    wd_path = HASSIO_ADDONS_ROOT / "antigravity-headless" / "android" / "bin" / "agy-idle-watchdog"
+    wd_path = (
+        HASSIO_ADDONS_ROOT
+        / "antigravity-headless"
+        / "android"
+        / "bin"
+        / "agy-idle-watchdog"
+    )
     if not wd_path.is_file():
         return
     loader = SourceFileLoader("agy_watchdog_test", str(wd_path))

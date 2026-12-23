@@ -8,10 +8,8 @@ and modern BaseOptionsFlow with collapsible sections & categorized menus.
 
 from __future__ import annotations
 
-import asyncio
-import inspect
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -55,8 +53,11 @@ else:
     _sys.modules["config_flow_helpers"] = _cf_helpers
     _helpers_spec.loader.exec_module(_cf_helpers)
 
-for _sym in _cf_helpers.__all__:
-    globals()[_sym] = getattr(_cf_helpers, _sym)
+if __package__:
+    from .config_flow_helpers import *  # noqa: F403
+else:
+    for _sym in _cf_helpers.__all__:
+        globals()[_sym] = getattr(_cf_helpers, _sym)
 
 _LOGGER = logging.getLogger(__name__)
 type NextStep = Callable[[], Any]
@@ -75,121 +76,38 @@ else:
     )
 
 
-async def _finish(task: asyncio.Task[NextStep]) -> NextStep:
-    return await asyncio.shield(task)
+if __package__:
+    from .config_flow_privacy import PrivacyFlowMixin
+    from .config_flow_progress import (
+        NextStep,
+        ProgressFlowMixin,
+        _finish,
+        _invoke_next_step,
+    )
+else:
+    import importlib.util as _sub_util
+    import sys as _sub_sys
+
+    def _load_sub(name: str) -> Any:
+        path = Path(__file__).with_name(f"{name}.py")
+        spec = _sub_util.spec_from_file_location(name, path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Could not load {path}")
+        mod = _sub_util.module_from_spec(spec)
+        _sub_sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    _prog_mod = _load_sub("config_flow_progress")
+    _priv_mod = _load_sub("config_flow_privacy")
+    NextStep = _prog_mod.NextStep  # type: ignore[misc]
+    ProgressFlowMixin = _prog_mod.ProgressFlowMixin  # type: ignore[misc]
+    _finish = _prog_mod._finish
+    _invoke_next_step = _prog_mod._invoke_next_step
+    PrivacyFlowMixin = _priv_mod.PrivacyFlowMixin  # type: ignore[misc]
 
 
-async def _invoke_next_step(next_step: NextStep) -> Any:
-    result = next_step()
-    return await result if inspect.isawaitable(result) else result
-
-
-class ProgressFlowMixin:
-    """Run slow flow steps in the background with a fast-path threshold to avoid flicker."""
-
-    _progress_task: asyncio.Task[NextStep] | None = None
-    _progress_on_error: Callable[[Exception], Any] | None = None
-
-    async def async_run_progress(
-        self,
-        step_id: str,
-        work: Callable[[], Coroutine[Any, Any, NextStep]],
-        *,
-        shield: bool = False,
-        fast_timeout: float = 0.4,
-        task_name: str | None = None,
-        description_placeholders: dict[str, str] | None = None,
-        on_error: Callable[[Exception], Any] | None = None,
-    ) -> config_entries.ConfigFlowResult:
-        """Start work; finish instantly if under fast_timeout, else show HA progress dialog."""
-        if self._progress_task is None:
-            name = task_name or f"{getattr(self, 'handler', 'integration')} {step_id}"
-            self._progress_on_error = on_error
-
-            async def _runner() -> NextStep:
-                if shield:
-                    return await asyncio.shield(asyncio.create_task(work()))
-                return await work()
-
-            self._progress_task = self.hass.async_create_task(_runner(), name)
-            if fast_timeout > 0:
-                try:
-                    next_step = await asyncio.wait_for(
-                        asyncio.shield(self._progress_task), timeout=fast_timeout
-                    )
-                except TimeoutError:
-                    pass
-                except Exception as exc:  # noqa: BLE001
-                    self._progress_task = None
-                    handler, self._progress_on_error = self._progress_on_error, None
-                    if handler is not None:
-                        res = handler(exc)
-                        return await res if inspect.isawaitable(res) else res
-                    _LOGGER.exception("The %s step failed", name)
-                    return self.async_abort(reason="unknown")
-                else:
-                    self._progress_task = None
-                    self._progress_on_error = None
-                    return await _invoke_next_step(next_step)
-
-        if not self._progress_task.done():
-            kw: dict[str, Any] = {
-                "step_id": step_id,
-                "progress_action": step_id,
-                "progress_task": self._progress_task,
-            }
-            if description_placeholders is not None:
-                kw["description_placeholders"] = description_placeholders
-            return self.async_show_progress(**kw)
-        return self.async_show_progress_done(next_step_id="progress_done")
-
-    async def _async_progress(
-        self,
-        step_id: str,
-        work: Callable[[], Coroutine[Any, Any, NextStep]],
-        **kwargs: Any,
-    ) -> config_entries.ConfigFlowResult:
-        """Compatibility alias for async_run_progress (defaults to immediate progress dialog)."""
-        kwargs.setdefault("fast_timeout", 0.0)
-        return await self.async_run_progress(step_id, work, **kwargs)
-
-    async def async_step_progress_done(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Go on to the step the finished task picked."""
-        task, self._progress_task = self._progress_task, None
-        handler, self._progress_on_error = self._progress_on_error, None
-        if task is None:
-            return self.async_abort(reason="unknown")
-        try:
-            next_step = task.result()
-        except Exception as exc:  # noqa: BLE001
-            if handler is not None:
-                res = handler(exc)
-                return await res if inspect.isawaitable(res) else res
-            _LOGGER.exception("The %s step failed", task.get_name())
-            return self.async_abort(reason="unknown")
-        return await _invoke_next_step(next_step)
-
-    def async_show_retry_menu(
-        self,
-        step_id: str,
-        retry_step: str,
-        back_step: str,
-        *,
-        description_placeholders: dict[str, str] | None = None,
-    ) -> config_entries.ConfigFlowResult:
-        """Show a standardized Retry/Back menu instead of an empty submit form."""
-        kw: dict[str, Any] = {
-            "step_id": step_id,
-            "menu_options": [retry_step, back_step],
-        }
-        if description_placeholders is not None:
-            kw["description_placeholders"] = description_placeholders
-        return self.async_show_menu(**kw)
-
-
-class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
+class BaseConfigFlow(ProgressFlowMixin, PrivacyFlowMixin, config_entries.ConfigFlow):
     """Shared ConfigFlow base with dynamic start screen, smart progress, and auto privacy."""
 
     PRIVACY_MODE: str = "auto"  # "auto" | "required" | "banner_only" | "off"
@@ -297,101 +215,6 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
             step_id=step_id,
             data_schema=vol.Schema({vol.Required(field_name, default=first_val): sel}),
             **kwargs,
-        )
-
-    def with_privacy_checkbox(
-        self, schema: vol.Schema, default: bool = False
-    ) -> vol.Schema:
-        """Append the mandatory privacy acknowledgement checkbox to a single-step schema."""
-        if not (self.PRIVACY_STEP_ENABLED and self.PRIVACY_REQUIRE_ACKNOWLEDGE):
-            return schema
-        key = vol.Required(_cf_helpers.CONF_PRIVACY_ACCEPTED, default=default)
-        return schema.extend({key: _cf_helpers.build_boolean_selector()})
-
-    def _should_prompt_privacy_step(self) -> bool:
-        mode = str(getattr(self, "PRIVACY_MODE", "auto")).lower()
-        if not self.PRIVACY_STEP_ENABLED or mode in ("off", "banner_only"):
-            return False
-        if mode == "required":
-            return True
-        iot = str(
-            _cf_helpers._read_manifest(self._package_dir()).get("iot_class") or ""
-        ).lower()
-        return not (iot.startswith("local") or iot == "calculated")
-
-    def _create_with_optional(
-        self, title: str, data: dict[str, Any], options: dict[str, Any] | None
-    ) -> config_entries.ConfigFlowResult:
-        kw: dict[str, Any] = {"title": title, "data": data}
-        if options is not None:
-            kw["options"] = options
-        return self.async_create_entry(**kw)
-
-    async def async_finish_with_privacy(
-        self,
-        title: str,
-        data: dict[str, Any],
-        *,
-        options: dict[str, Any] | None = None,
-        inline_accepted: bool | None = None,
-        **summary_kw: Any,
-    ) -> config_entries.ConfigFlowResult:
-        """Create the config entry or route through the dynamic privacy step."""
-        clean = {
-            k: v for k, v in data.items() if k != _cf_helpers.CONF_PRIVACY_ACCEPTED
-        }
-        src = (getattr(self, "context", None) or {}).get("source")
-        is_import = src == getattr(config_entries, "SOURCE_IMPORT", "import")
-        if (
-            not self._should_prompt_privacy_step()
-            or inline_accepted is True
-            or is_import
-        ):
-            return self._create_with_optional(title, clean, options)
-        self._privacy_pending = {
-            "title": title,
-            "data": clean,
-            "options": options,
-            **summary_kw,
-        }
-        return await self.async_step_privacy()
-
-    async def async_step_privacy(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Display runtime-introspected data-processing summary and consent."""
-        pending = getattr(self, "_privacy_pending", None) or {}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            if self.PRIVACY_REQUIRE_ACKNOWLEDGE and not bool(
-                user_input.get(_cf_helpers.CONF_PRIVACY_ACCEPTED, False)
-            ):
-                errors["base"] = "privacy_required"
-            else:
-                return self._create_with_optional(
-                    pending.get("title") or "Integration",
-                    pending.get("data") or {},
-                    pending.get("options"),
-                )
-        placeholders = _cf_helpers.build_privacy_summary(
-            self._package_dir(),
-            pending.get("data") or {},
-            extra_hosts=pending.get("extra_hosts"),
-            scan_interval_seconds=pending.get("scan_interval_seconds"),
-            data_scope=pending.get("data_scope"),
-            lang=self._flow_language(),
-        )
-        req_key = vol.Required(_cf_helpers.CONF_PRIVACY_ACCEPTED, default=False)
-        schema = (
-            vol.Schema({req_key: _cf_helpers.build_boolean_selector()})
-            if self.PRIVACY_REQUIRE_ACKNOWLEDGE
-            else vol.Schema({})
-        )
-        return self.async_show_form(
-            step_id="privacy",
-            data_schema=schema,
-            errors=errors,
-            description_placeholders=placeholders,
         )
 
     def _update_entry_and_abort(

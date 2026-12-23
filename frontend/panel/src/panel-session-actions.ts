@@ -1,0 +1,348 @@
+import type { HaChatMessage, HaChatSessionItem } from "@faserf/ha-ui";
+
+export async function loadSessions(host: any, queryOverride?: string): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  host._sessionsLoading = true;
+  try {
+    const q = (queryOverride ?? host._sessionSearch).trim();
+    const res = await host.hass.callWS<{
+      ok?: boolean;
+      sessions?: Array<Record<string, unknown>>;
+      total?: number;
+      empty_count?: number;
+      models?: Record<string, unknown>;
+      settings?: Record<string, unknown>;
+    }>({
+      type: "agy_headless/sessions",
+      entry_id: inst.entry_id,
+      include_empty: host._showEmptySessions,
+      limit: 200,
+      ...(q ? { q } : {}),
+    });
+    const list = Array.isArray(res?.sessions) ? res.sessions : [];
+    host._sessionsTotal = Number(res?.total ?? list.length);
+    host._sessionsEmptyCount = Number(res?.empty_count ?? 0);
+    host._sessions = list.map((s, idx) => ({
+      id: String(s.id || s.session_id || s.sessionId || `s-${idx}`),
+      title: String(s.title || s.name || `Chat ${idx + 1}`),
+      subtitle: String(s.subtitle || s.summary || s.cwd || s.project || ""),
+      group: String(s.group || s.project || "CLI Project"),
+      stepCount: typeof s.step_count === "number" ? s.step_count : undefined,
+      readOnly: Boolean(s.read_only),
+      source: s.source ? String(s.source) : undefined,
+      meta: s.updated_at ? String(s.updated_at).slice(5, 16).replace("T", " ") : undefined,
+      pinned: Boolean(s.pinned),
+    }));
+    if (res?.models) host._modelsInfo = res.models;
+    if (res?.settings) host._settingsInfo = res.settings;
+  } catch {
+    host._sessions = [];
+  } finally {
+    host._sessionsLoading = false;
+  }
+}
+
+export async function selectSession(host: any, id: string): Promise<void> {
+  host._activeSessionId = id;
+  const inst = host._activeInst;
+  if (!host.hass || !inst || !id) {
+    host._messages = [];
+    host._readOnlyActive = false;
+    return;
+  }
+  const meta = host._sessions.find((s) => s.id === id);
+  host._readOnlyActive = Boolean(meta?.readOnly);
+  host._historyLoading = true;
+  host._messages = [];
+  try {
+    const res = await host.hass.callWS<{
+      ok?: boolean;
+      read_only?: boolean;
+      messages?: HaChatMessage[];
+    }>({
+      type: "agy_headless/session_history",
+      entry_id: inst.entry_id,
+      session_id: id,
+      limit: 200,
+    });
+    host._readOnlyActive = Boolean(res?.read_only ?? meta?.readOnly);
+    host._messages = Array.isArray(res?.messages) ? res.messages : [];
+  } catch (err) {
+    host._err = `Failed to load chat history: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._historyLoading = false;
+  }
+}
+
+export async function sessionAction(host: any, action: "pin" | "rename" | "delete", sessionId: string, extra?: { pinned?: boolean; title?: string }): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  if (action === "delete" && !globalThis.confirm?.("Delete this conversation?")) return;
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/session_action",
+      entry_id: inst.entry_id,
+      action,
+      session_id: sessionId,
+      ...extra,
+    });
+    if (res?.ok) {
+      if (action === "delete" && host._activeSessionId === sessionId) {
+        host._activeSessionId = "";
+        host._messages = [];
+      }
+      await host._loadSessions();
+    } else {
+      host._err = res?.error || `Session ${action} failed.`;
+    }
+  } catch (err) {
+    host._err = err instanceof Error ? err.message : String(err);
+  }
+}
+
+export async function switchAccount(host: any, email: string): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst || !email || host._switchingEmail) return;
+  host._switchingEmail = email;
+  host._err = "";
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/switch_account",
+      entry_id: inst.entry_id,
+      account: email,
+    });
+    if (res?.ok) {
+      host._msg = `Switched active account to ${email}`;
+      await host._load(true);
+    } else {
+      host._err = `Switch failed: ${res?.error || "unknown error"}`;
+    }
+  } catch (err) {
+    host._err = `Switch failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._switchingEmail = "";
+  }
+}
+
+export async function logoutAccount(host: any, email: string): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst || !email) return;
+  if (!globalThis.confirm?.(`Remove Google account ${email} from ${inst.name}?`)) return;
+  host._switchingEmail = email;
+  host._err = "";
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/logout_account",
+      entry_id: inst.entry_id,
+      account: email,
+    });
+    if (res?.ok) {
+      host._msg = `Removed account ${email}`;
+      await host._load(true);
+    } else {
+      host._err = `Remove failed: ${res?.error || "unknown error"}`;
+    }
+  } catch (err) {
+    host._err = `Remove failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._switchingEmail = "";
+  }
+}
+
+export async function forceUpdateAgy(host: any): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  host._busy = true;
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/update_settings",
+      entry_id: inst.entry_id,
+      action: "force_update",
+    });
+    if (res?.ok) host._msg = "Antigravity CLI update triggered.";
+    else host._err = res?.error || "CLI update failed.";
+  } catch (err) {
+    host._err = err instanceof Error ? err.message : String(err);
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function updateRuntimeSetting(host: any, updates: Record<string, unknown>): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/update_settings",
+      entry_id: inst.entry_id,
+      updates,
+    });
+    if (res?.ok) host._msg = "Runtime setting saved.";
+    else host._err = res?.error || "Failed to update setting.";
+  } catch (err) {
+    host._err = err instanceof Error ? err.message : String(err);
+  }
+}
+
+export async function loadUsage(host: any): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; summary?: UsageSummary }>({
+      type: "agy_headless/usage",
+      entry_id: inst.entry_id,
+    });
+    if (res?.summary) host._usage = res.summary;
+  } catch {
+    // keep previous usage snapshot
+  }
+}
+
+export function exportUsage(host: any): void {
+  const blob = new Blob([JSON.stringify(host._usage ?? {}, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `antigravity-usage-${host._activeInst?.name || "node"}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function openOAuthModal(host: any): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  host._oauthOpen = true;
+  host._oauthError = "";
+  host._oauthUrl = "";
+  host._oauthCode = "";
+  host._oauthStatus = "Generating Google OAuth sign-in link…";
+  host._oauthBusy = true;
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; url?: string; error?: string; status?: string }>({
+      type: "agy_headless/oauth_login",
+      action: "start",
+      entry_id: inst.entry_id,
+    });
+    if (res?.url) {
+      host._oauthUrl = res.url;
+      host._oauthStatus = "Open the link below, sign in, and paste the code or callback URL.";
+    } else {
+      host._oauthError = res?.error || "Could not generate Google OAuth URL.";
+      host._oauthStatus = "";
+    }
+  } catch (err) {
+    host._oauthError = err instanceof Error ? err.message : String(err);
+    host._oauthStatus = "";
+  } finally {
+    host._oauthBusy = false;
+  }
+}
+
+export async function submitOAuthCode(host: any): Promise<void> {
+  const inst = host._activeInst;
+  const code = host._oauthCode.trim();
+  if (!host.hass || !inst || !code) return;
+  host._oauthBusy = true;
+  host._oauthError = "";
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string; status?: string }>({
+      type: "agy_headless/oauth_login",
+      action: "code",
+      code,
+      entry_id: inst.entry_id,
+    });
+    if (res?.ok) {
+      host._oauthOpen = false;
+      host._msg = "Google account linked successfully.";
+      await host._load(true);
+    } else {
+      host._oauthError = res?.error || "Verification failed.";
+    }
+  } catch (err) {
+    host._oauthError = err instanceof Error ? err.message : String(err);
+  } finally {
+    host._oauthBusy = false;
+  }
+}
+
+export async function loadQuotaNap(host: any, action: "status" | "poll" | "checkpoint" | "resume"): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst) return;
+  host._quotanapLoading = true;
+  try {
+    const res = await host.hass.callWS<QuotaNapStatus & { status?: QuotaNapStatus }>({
+      type: "agy_headless/quotanap_action",
+      action,
+      entry_id: inst.entry_id,
+    });
+    host._quotanap = res.status ? { ...res.status, offline: res.offline, error: res.error } : res;
+    if (action === "checkpoint") host._msg = "QuotaNap checkpoint saved.";
+    if (action === "poll") host._msg = "QuotaNap poll completed.";
+  } catch (err) {
+    host._err = err instanceof Error ? err.message : String(err);
+  } finally {
+    host._quotanapLoading = false;
+  }
+}
+
+export async function refreshQuota(host: any, entryId?: string): Promise<void> {
+  if (!host.hass) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    await host.hass.callService("agy_headless", "refresh_quota", entryId ? { entry_id: entryId, force: true } : { force: true });
+    host._msg = "Quota refresh triggered.";
+    await host._load();
+  } catch (err) {
+    host._err = `Refresh failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function restartInstance(host: any, entryId: string): Promise<void> {
+  if (!host.hass) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    await host.hass.callService("agy_headless", "restart_instance", { entry_id: entryId });
+    host._msg = "Instance restart requested.";
+  } catch (err) {
+    host._err = `Restart failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function sendPrompt(host: any): Promise<void> {
+  const inst = host._activeInst;
+  const prompt = host._chatDraft.trim();
+  if (!host.hass || !inst || !prompt || host._chatSending) return;
+  const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const msgId = `u-${Date.now()}`;
+  host._messages = [...host._messages, { id: msgId, role: "user", author: "You", text: prompt, timestamp: now, status: "sending" }];
+  host._chatDraft = "";
+  host._chatSending = true;
+  try {
+    await host.hass.callService("agy_headless", "dispatch_thread", {
+      entry_id: inst.entry_id,
+      title: "Panel Dispatch",
+      prompt,
+    });
+    host._messages = host._messages.map((m) => (m.id === msgId ? { ...m, status: "sent" } : m));
+    await host._load();
+    const summary = host._activeInst?.last_task_summary;
+    if (summary) {
+      host._messages = [
+        ...host._messages,
+        { id: `a-${Date.now()}`, role: "assistant", author: "Antigravity", text: summary, timestamp: now },
+      ];
+    }
+  } catch (err) {
+    host._messages = host._messages.map((m) => (m.id === msgId ? { ...m, status: "error" } : m));
+    host._err = `Dispatch failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._chatSending = false;
+  }
+}

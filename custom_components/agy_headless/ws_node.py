@@ -53,9 +53,7 @@ def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
     return token in configured_tokens
 
 
-def queue_task_for_node(
-    hass: HomeAssistant, node_id: str, task: dict[str, Any]
-) -> int:
+def queue_task_for_node(hass: HomeAssistant, node_id: str, task: dict[str, Any]) -> int:
     """Queue an incoming task for a node currently in ``sleeping_idle``."""
     queue = _get_task_queue(hass).setdefault(node_id, [])
     queue.append({**task, "queued_at": int(time.time())})
@@ -200,11 +198,24 @@ class AgyNodeWebSocketView(HomeAssistantView):
                                 "reason": str(payload.get("reason") or "cluster_sync"),
                             },
                         )
-                        await ws.send_json({"type": "account_switch_ack", "target_account": target, "ok": True})
+                        await ws.send_json(
+                            {
+                                "type": "account_switch_ack",
+                                "target_account": target,
+                                "ok": True,
+                            }
+                        )
                     elif msg_type == "accounts_sync":
                         pool = self.hass.data.get(DOMAIN, {}).get("_account_pool")
-                        summary = pool.export() if pool and hasattr(pool, "export") else {}
-                        await ws.send_json({"type": "accounts_sync_ack", "accounts": list(summary.keys())})
+                        summary = (
+                            pool.export() if pool and hasattr(pool, "export") else {}
+                        )
+                        await ws.send_json(
+                            {
+                                "type": "accounts_sync_ack",
+                                "accounts": list(summary.keys()),
+                            }
+                        )
         finally:
             cur = _get_node_registry(self.hass).get(node_id)
             if cur and cur.get("state") != "sleeping_idle":

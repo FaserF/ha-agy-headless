@@ -271,220 +271,36 @@ def introspect_integration_package(package_dir: Path | str | None) -> dict[str, 
     return _introspect_cached(str(pkg), _package_fingerprint(pkg))
 
 
-def _registrable_root(host: str) -> str:
-    """Reduce a hostname to its registrable root domain for clean grouping."""
-    clean = host.lower().lstrip("*.")
-    if clean.startswith("www."):
-        clean = clean[4:]
-    parts = clean.split(".")
-    if len(parts) <= 2:
-        return clean
-    tail2 = ".".join(parts[-2:])
-    if tail2 in _TWO_PART_TLDS and len(parts) >= 3:
-        return ".".join(parts[-3:])
-    return tail2
-
-
-def format_external_apis(
-    hosts: list[str],
-    *,
-    selected_hosts: list[str] | None = None,
-    lang: str = "en",
-    max_items: int = 10,
-) -> str:
-    """Format discovered external API hosts cleanly, grouping large multi-provider hubs."""
-    is_de = lang.lower().startswith("de")
-    ordered_selected = list(
-        dict.fromkeys(h.strip().lower() for h in (selected_hosts or []) if h.strip())
+if __package__:
+    from .config_flow_introspection_extract import (
+        _extract_destinations,
+        _extract_entry_hosts,
+        _extract_frequency,
+        _extract_storage,
+        _format_interval,
+        _registrable_root,
+        format_external_apis,
     )
-    remaining = [h for h in hosts if h.lower() not in ordered_selected]
-    combined = ordered_selected + remaining
-    if not combined:
-        return (
-            "Keine (100 % lokales Netzwerk / nur Home Assistant)"
-            if is_de
-            else "None (100% local network / Home Assistant only)"
-        )
-    if len(combined) <= max_items:
-        return ", ".join(f"`{h}`" for h in combined)
+else:
+    import importlib.util as _importlib_util
+    import sys as _sys
 
-    items = [f"`{h}`" for h in ordered_selected[:max_items]]
-    groups: dict[str, list[str]] = {}
-    for host in remaining:
-        groups.setdefault(_registrable_root(host), []).append(host)
-    labels = [
-        f"`{m[0]}`" if len(m) == 1 else f"`{root}` ({len(m)})"
-        for root, m in sorted(groups.items())
-    ]
-    budget = max(1, max_items - len(items))
-    items.extend(labels[:budget])
-    overflow = len(labels) - budget
-    if overflow > 0:
-        items.append(f"… (+{overflow} weitere)" if is_de else f"… (+{overflow} more)")
-    return ", ".join(items)
-
-
-def _extract_entry_hosts(
-    entry_data: dict[str, Any], extra_hosts: list[str] | None
-) -> list[str]:
-    """Extract clean hostnames from user-configured entry_data and extra_hosts."""
-    hosts: list[str] = []
-    for key, val in entry_data.items():
-        if isinstance(val, str) and any(
-            tok in key.lower()
-            for tok in ("url", "host", "endpoint", "server", "issuer")
-        ):
-            host = _extract_host(val)
-            if host and host not in hosts:
-                hosts.append(host)
-    for h in extra_hosts or []:
-        host = _extract_host(h)
-        if host and host not in hosts:
-            hosts.append(host)
-    return hosts
-
-
-def _extract_destinations(
-    package_dir: Path | None,
-    manifest: dict[str, Any],
-    entry_data: dict[str, Any],
-    extra_hosts: list[str] | None,
-    *,
-    lang: str = "en",
-) -> str:
-    """Determine truthful data destination string combining entry_data, code, and iot_class."""
-    selected = _extract_entry_hosts(entry_data, extra_hosts)
-    discovered = introspect_integration_package(package_dir)["external_hosts"]
-    iot_class = str(manifest.get("iot_class") or "").lower()
-    is_de = lang.lower().startswith("de")
-
-    if selected and iot_class.startswith("local"):
-        host_str = ", ".join(selected[:3])
-        if discovered:
-            ext_str = format_external_apis(discovered, lang=lang, max_items=6)
-            return (
-                f"Lokaler Host ({host_str}) + optionale externe APIs ({ext_str})"
-                if is_de
-                else f"Local host ({host_str}) + optional external APIs ({ext_str})"
-            )
-        return (
-            f"Lokaler Host ({host_str}) — keine externe Cloud"
-            if is_de
-            else f"Local host ({host_str}) — no external cloud"
-        )
-    if selected or discovered:
-        formatted = format_external_apis(
-            discovered, selected_hosts=selected, lang=lang, max_items=10
-        )
-        if iot_class.startswith("local"):
-            return (
-                f"Lokales Netzwerk + optionale externe APIs ({formatted})"
-                if is_de
-                else f"Local network + optional external APIs ({formatted})"
-            )
-        return f"Externe API ({formatted})" if is_de else f"External API ({formatted})"
-    if iot_class.startswith("local"):
-        return (
-            "Lokales Netzwerk / Home Assistant Supervisor (keine externe Cloud)"
-            if is_de
-            else "Local network / Home Assistant Supervisor (no external cloud)"
-        )
-    if iot_class == "calculated":
-        return (
-            "Nur lokal in Home Assistant (keine externen Netzwerkanfragen)"
-            if is_de
-            else "Local Home Assistant only (no external network requests)"
-        )
-    if iot_class.startswith("cloud"):
-        return "Externe Dienst-API (HTTPS)" if is_de else "External service API (HTTPS)"
-    return "Konfigurierter Dienst-Endpunkt" if is_de else "Configured service endpoint"
-
-
-def _format_interval(seconds: int, *, lang: str = "en") -> str:
-    """Format polling interval seconds into a concise human-readable string."""
-    is_de = lang.lower().startswith("de")
-    if seconds >= 3600 and seconds % 3600 == 0:
-        h = seconds // 3600
-        return f"Alle {h} Std. (Polling)" if is_de else f"Every {h} h (polling)"
-    if seconds >= 60 and seconds % 60 == 0:
-        m = seconds // 60
-        return f"Alle {m} Min. (Polling)" if is_de else f"Every {m} min (polling)"
-    return f"Alle {seconds} Sek. (Polling)" if is_de else f"Every {seconds} s (polling)"
-
-
-def _extract_frequency(
-    package_dir: Path | None,
-    manifest: dict[str, Any],
-    entry_data: dict[str, Any],
-    scan_interval_seconds: int | None,
-    *,
-    lang: str = "en",
-) -> str:
-    """Determine truthful update frequency from explicit arg, entry_data, or code."""
-    if scan_interval_seconds and scan_interval_seconds > 0:
-        return _format_interval(scan_interval_seconds, lang=lang)
-    for key in ("scan_interval", "update_interval", "interval", "refresh_interval"):
-        val = entry_data.get(key)
-        if isinstance(val, (int, float)) and val > 0:
-            return _format_interval(int(val), lang=lang)
-    if package_dir is not None:
-        for fname in ("const.py", "coordinator.py"):
-            fpath = package_dir / fname
-            if not fpath.is_file():
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
-            td_match = _TIMEDELTA_RE.search(text)
-            if td_match:
-                unit, amount = td_match.group(1), int(td_match.group(2))
-                return _format_interval(
-                    amount * {"seconds": 1, "minutes": 60, "hours": 3600}[unit],
-                    lang=lang,
-                )
-            int_match = _INT_INTERVAL_RE.search(text)
-            if int_match:
-                return _format_interval(int(int_match.group(1)), lang=lang)
-    iot_class = str(manifest.get("iot_class") or "").lower()
-    is_de = lang.lower().startswith("de")
-    if "push" in iot_class:
-        return "Echtzeit-Push" if is_de else "Real-time push"
-    if "polling" in iot_class:
-        return (
-            "Periodisches Polling (HA-Koordinator)"
-            if is_de
-            else "Periodic polling (HA coordinator)"
-        )
-    return "Ereignisgesteuert / bei Bedarf" if is_de else "Event-driven / on-demand"
-
-
-def _extract_storage(package_dir: Path | None, *, lang: str = "en") -> str:
-    """Determine local storage and diagnostics redaction status."""
-    has_redaction = False
-    if package_dir is not None and (package_dir / "diagnostics.py").is_file():
-        try:
-            has_redaction = bool(
-                _REDACT_RE.search(
-                    (package_dir / "diagnostics.py").read_text(
-                        encoding="utf-8", errors="ignore"
-                    )
-                )
-            )
-        except OSError:
-            has_redaction = False
-    is_de = lang.lower().startswith("de")
-    if has_redaction:
-        return (
-            "Nur Home-Assistant-Konfigurationseintrag; sensible Felder in Diagnose geschwärzt"
-            if is_de
-            else "Home Assistant config entry only; sensitive fields redacted in diagnostics"
-        )
-    return (
-        "Nur Home-Assistant-Konfigurationseintrag (keine Drittanbieter-Telemetrie)"
-        if is_de
-        else "Home Assistant config entry only (no third-party telemetry)"
+    _ext_path = Path(__file__).with_name("config_flow_introspection_extract.py")
+    _ext_spec = _importlib_util.spec_from_file_location(
+        "config_flow_introspection_extract", _ext_path
     )
+    if _ext_spec is None or _ext_spec.loader is None:
+        raise ImportError(f"Could not load {_ext_path}")
+    _ext_mod = _importlib_util.module_from_spec(_ext_spec)
+    _sys.modules["config_flow_introspection_extract"] = _ext_mod
+    _ext_spec.loader.exec_module(_ext_mod)
+    _extract_destinations = _ext_mod._extract_destinations
+    _extract_entry_hosts = _ext_mod._extract_entry_hosts
+    _extract_frequency = _ext_mod._extract_frequency
+    _extract_storage = _ext_mod._extract_storage
+    _format_interval = _ext_mod._format_interval
+    _registrable_root = _ext_mod._registrable_root
+    format_external_apis = _ext_mod.format_external_apis
 
 
 def build_privacy_summary(
