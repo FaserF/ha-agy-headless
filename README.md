@@ -32,7 +32,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 > Browse the interactive documentation UI at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/)
+[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
