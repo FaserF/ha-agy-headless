@@ -76,6 +76,8 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | `free_tier_scan_interval` | `config:user, options:settings` | `string/auto` | Free-Tier Re-Check Interval (seconds, default 7d) |
 | `oauth_json` | `config:reauth_confirm` | `string/auto` | OAuth Token JSON (optional) |
 | `privacy_accepted` | `config:privacy` | `string/auto` | I understand and accept this data processing |
+| `sentinel_issues_opt_in` | `config:privacy` | `string/auto` | Optional: Share redacted error & diagnostic reports via HA Sentinel |
+| `sentinel_analytics_opt_in` | `config:privacy` | `string/auto` | Optional: Share anonymous usage counters via HA Sentinel |
 | `auto_sync_integrations` | `options:integrations` | `option` | Auto-Sync Companion Configs on Startup |
 | `mcphub_enabled` | `options:integrations` | `option` | Enable ha-mcphub Sync |
 | `mcphub_url` | `options:integrations` | `option` | MCPHub API URL |
