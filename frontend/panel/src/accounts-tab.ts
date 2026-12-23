@@ -16,7 +16,7 @@ import {
 } from "./quota-utils";
 import type { AccountQuota, AgyInstance } from "./types";
 
-export type PoolFilter = "all" | "healthy" | "unstarted7d" | "limited" | "unknown" | "tos";
+export type PoolFilter = "all" | "healthy" | "unstarted7d" | "limited" | "expired" | "unknown" | "tos";
 export type PoolSort = "priority" | "quota_desc" | "reset_asc" | "tier" | "email";
 
 export interface AccountsTabOptions {
@@ -58,6 +58,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
   }
 
   const tosCount = accounts.filter((a) => a.tos_healthy === false).length;
+  const isExpiredToken = (a: AccountQuota) =>
+    ["expired_refreshable", "expired_no_refresh", "corrupt"].includes(String(a.token_status || ""));
+  const expCount = accounts.filter(isExpiredToken).length;
   const unkCount = accounts.filter(isUnknownAccount).length;
   const limCount = accounts.filter(isExhaustedAccount).length;
   const unstartedCount = accounts.filter(
@@ -80,6 +83,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
       if (opts.filter === "healthy") return isHealthyAccount(acc);
       if (opts.filter === "unstarted7d") return isHealthyAccount(acc) && !acc.gemini_weekly_reset && !acc.weekly_started;
       if (opts.filter === "tos") return acc.tos_healthy === false;
+      if (opts.filter === "expired") return isExpiredToken(acc);
       if (opts.filter === "unknown") return isUnknownAccount(acc);
       if (opts.filter === "limited") return isExhaustedAccount(acc);
       return true;
@@ -170,6 +174,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
           { id: "healthy", label: "Available", count: okCount },
           { id: "unstarted7d", label: "7d Unstarted", count: unstartedCount },
           { id: "limited", label: "Exhausted", count: limCount },
+          { id: "expired", label: "Expired Tok", count: expCount },
           { id: "unknown", label: "Unknown", count: unkCount },
           { id: "tos", label: "ToS Issue", count: tosCount },
         ],
@@ -202,6 +207,19 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                   ${acc.active ? renderStatusPill("Active", "accent") : nothing}
                   ${tierLabel !== "Unknown" ? renderStatusPill(tierLabel, "accent") : nothing}
                   ${acc.family_group ? renderStatusPill(acc.family_group, "neutral") : nothing}
+                  ${acc.token_status === "expiring_soon"
+                    ? renderStatusPill("Token Expiring", "warn")
+                    : acc.token_status === "expired_refreshable"
+                      ? renderStatusPill("Token Expired (Refreshable)", "warn")
+                      : acc.token_status === "expired_no_refresh" || acc.token_status === "corrupt"
+                        ? renderStatusPill("Token Invalid", "neg")
+                        : acc.token_status === "valid"
+                          ? renderStatusPill("Token OK", "pos")
+                          : nothing}
+                  ${acc.stale ? renderStatusPill("Stale", "neutral") : nothing}
+                  ${acc.used_by_nodes && acc.used_by_nodes.length > 0
+                    ? renderStatusPill(`On: ${acc.used_by_nodes.join(", ")}`, acc.used_by_nodes.length > 1 ? "warn" : "neutral")
+                    : nothing}
                   ${statusPill}
                 </div>
               </div>

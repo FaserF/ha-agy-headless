@@ -8,13 +8,14 @@ import {
 } from "@faserf/ha-ui";
 import { renderAccountsTab, type PoolFilter, type PoolSort } from "./accounts-tab";
 import { renderQuotaNapTab, type UsageSummary } from "./quotanap-tab";
-import { isHealthyAccount } from "./quota-utils";
-import type { AgyInstance, QuotaNapStatus } from "./types";
+import { fmtFutureCountdown, isHealthyAccount } from "./quota-utils";
+import type { AgyInstance, FleetSummary, QuotaNapStatus } from "./types";
 
 export type QuotaPoolSubTab = "pool" | "usage";
 
 export interface QuotaPoolTabOptions {
   instance?: AgyInstance;
+  fleet?: FleetSummary;
   loaded: boolean;
   subTab: QuotaPoolSubTab;
   onSubTabChange: (t: QuotaPoolSubTab) => void;
@@ -56,6 +57,17 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
   const rem5 = s?.remaining_5h_pct;
   const remW = s?.remaining_weekly_pct;
 
+  const diag = inst.auto_switch_diagnostics;
+  const diagTone =
+    diag?.state === "auth_error" || diag?.state === "error"
+      ? "neg"
+      : diag?.state === "cooldown" || diag?.state === "shared_last_survivor" || diag?.state === "no_candidate"
+        ? "warn"
+        : diag?.state === "switched" || diag?.state === "healthy"
+          ? "pos"
+          : "neutral";
+  const nextReset = okCount <= 1 ? fmtFutureCountdown("Next reset in", opts.fleet?.next_reset_at) : "";
+
   return html`
     <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
       ${renderHeroCard({
@@ -71,6 +83,32 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
           <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onRefreshQuota}>Refresh</button>
         `,
       })}
+
+      ${diag && diag.state && diag.state !== "idle" && diag.state !== "healthy"
+        ? html`
+            <div class="ha-glass-card" style="padding:10px 14px;margin:0">
+              <div class="row-between">
+                <span style="font-size:0.83rem">
+                  <strong>Auto-switch:</strong> ${diag.error || diag.reason || diag.state}${diag.target ? ` (${diag.target})` : ""}${diag.cooldown_remaining_sec ? ` · ${diag.cooldown_remaining_sec}s cooldown` : ""}
+                </span>
+                ${renderStatusPill(diag.state.replace(/_/g, " "), diagTone)}
+              </div>
+            </div>
+          `
+        : nothing}
+
+      ${nextReset
+        ? html`
+            <div class="ha-glass-card" style="padding:10px 14px;margin:0;border-color:color-mix(in srgb, var(--warn) 45%, transparent)">
+              <div class="row-between">
+                <span style="font-size:0.83rem">
+                  <strong>Low Pool Reserve:</strong> ${nextReset}${opts.fleet?.next_reset_email ? ` (${opts.fleet.next_reset_email})` : ""}
+                </span>
+                ${renderStatusPill("Monitor", "warn")}
+              </div>
+            </div>
+          `
+        : nothing}
 
       ${rem5 != null || remW != null
         ? html`

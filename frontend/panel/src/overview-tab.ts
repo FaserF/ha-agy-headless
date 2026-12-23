@@ -19,8 +19,10 @@ export interface OverviewTabOptions {
   instance?: AgyInstance;
   busy: boolean;
   modelsInfo: Record<string, unknown>;
+  nodeCount?: number;
   onOpenChat: () => void;
   onOpenPool: () => void;
+  onOpenCluster?: () => void;
   onRefreshQuota: (entryId: string) => void;
   onSyncModels: () => void;
   onForceUpdate: () => void;
@@ -149,6 +151,9 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
         subtitle: inst.active_account ? `Active account: ${inst.active_account}` : "No active account reported",
         badge: renderStatusPill(badgeLabel, tone),
         actions: html`
+          ${(opts.nodeCount ?? 0) > 1 && opts.onOpenCluster
+            ? html`<button class="ha-ui-btn" @click=${opts.onOpenCluster}>Cluster (${opts.nodeCount})</button>`
+            : nothing}
           <button class="ha-ui-btn" @click=${opts.onOpenChat}>Open Remote</button>
           <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onRefreshQuota(inst.entry_id)}>
             Refresh Quota

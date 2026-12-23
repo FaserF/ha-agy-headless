@@ -48,13 +48,14 @@ import {
 } from "@faserf/ha-ui";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
 import { ENABLE_BUILTIN_CHAT, renderChatTab } from "./chat-tab";
+import { renderClusterTab } from "./cluster-tab";
 import { renderOverviewTab } from "./overview-tab";
 import { renderQuotaPoolTab, type QuotaPoolSubTab } from "./quota-pool-tab";
 import { type UsageSummary } from "./quotanap-tab";
 import { renderRemoteChatTab } from "./remote-chat-tab";
 import type { AgyInstance, AgySnapshot, HassLike, QuotaNapStatus } from "./types";
 
-type TabId = "chat" | "overview" | "quotapool" | "scrum" | "diagnostics" | "system";
+type TabId = "chat" | "overview" | "cluster" | "quotapool" | "scrum" | "diagnostics" | "system";
 
 @customElement("agy-headless-panel")
 export class AgyHeadlessPanel extends LitElement {
@@ -800,18 +801,81 @@ export class AgyHeadlessPanel extends LitElement {
     }
   }
 
+  private async _clusterSyncTokens(): Promise<void> {
+    if (!this.hass) return;
+    this._busy = true;
+    this._err = "";
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; imported?: string[]; errors?: Record<string, string> }>({
+        type: "agy_headless/cluster_sync_tokens",
+      });
+      const imp = res?.imported?.length ?? 0;
+      const errCnt = Object.keys(res?.errors ?? {}).length;
+      if (errCnt > 0 && !res?.ok) {
+        this._err = `Token sync failed on ${errCnt} node(s).`;
+      } else {
+        this._msg = `Cluster sync complete (${imp} token update(s)${errCnt ? `, ${errCnt} warning(s)` : ""}).`;
+      }
+      await this._load(true);
+    } catch (err) {
+      this._err = `Cluster sync failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private async _clusterRebalance(): Promise<void> {
+    if (!this.hass) return;
+    this._busy = true;
+    this._err = "";
+    try {
+      const res = await this.hass.callWS<{ ok?: boolean; switched?: Array<{ node: string; to: string }>; errors?: Record<string, string> }>({
+        type: "agy_headless/cluster_rebalance",
+      });
+      const sw = res?.switched?.length ?? 0;
+      const errCnt = Object.keys(res?.errors ?? {}).length;
+      if (errCnt > 0) {
+        this._err = `Rebalance finished with ${errCnt} error(s) (${sw} switched).`;
+      } else {
+        this._msg = sw > 0 ? `Rebalanced ${sw} node(s).` : "Cluster already optimally balanced.";
+      }
+      await this._load(true);
+    } catch (err) {
+      this._err = `Rebalance failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private async _clusterSwitchNode(entryId: string): Promise<void> {
+    if (!this.hass) return;
+    this._busy = true;
+    this._err = "";
+    try {
+      await this.hass.callService("agy_headless", "switch_account", { entry_id: entryId });
+      this._msg = "Account switch requested.";
+      await this._load(true);
+    } catch (err) {
+      this._err = `Switch failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      this._busy = false;
+    }
+  }
+
   private _renderOverview() {
     return renderOverviewTab({
       loaded: Boolean(this._snap),
       instance: this._activeInst,
       busy: this._busy,
       modelsInfo: this._modelsInfo,
+      nodeCount: this._snap?.instances.length ?? 0,
       onOpenChat: () => (this._tab = "chat"),
       onOpenPool: () => {
         this._tab = "quotapool";
         this._quotaSubTab = "pool";
         void this._loadQuotaNap("status");
       },
+      onOpenCluster: () => (this._tab = "cluster"),
       onRefreshQuota: (entryId) => void this._refreshQuota(entryId),
       onSyncModels: () => void this._loadSessions(),
       onForceUpdate: () => void this._forceUpdateAgy(),
@@ -856,8 +920,13 @@ export class AgyHeadlessPanel extends LitElement {
 
   render() {
     const inst = this._activeInst;
-    const tabs: HaNavItem<"overview" | "chat" | "quotapool" | "scrum" | "diagnostics">[] = [
+    const fleet = this._snap?.fleet;
+    const clusterAlertCount =
+      (fleet?.auth_error_nodes?.length ?? 0) +
+      Math.max(0, (fleet?.nodes_total ?? 0) - (fleet?.nodes_online ?? 0));
+    const tabs: HaNavItem<"overview" | "cluster" | "chat" | "quotapool" | "scrum" | "diagnostics">[] = [
       { id: "overview", label: "Overview", shortLabel: "Home", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
+      { id: "cluster", label: "Cluster", shortLabel: "Fleet", badge: clusterAlertCount > 0 ? clusterAlertCount : undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v-3h2v3h2v2h-2v2h-2v-2h-2v-2z"/></svg>` },
       { id: "chat", label: "Remote", shortLabel: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
       { id: "quotapool", label: "Quota & Pool", shortLabel: "Quota", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
       { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
@@ -892,7 +961,24 @@ export class AgyHeadlessPanel extends LitElement {
         ${this._renderInstanceSwitcher()}
         ${this._tab === "overview"
           ? this._renderOverview()
-          : this._tab === "chat"
+          : this._tab === "cluster"
+            ? renderClusterTab({
+                loaded: Boolean(this._snap),
+                instances: this._snap?.instances ?? [],
+                fleet: this._snap?.fleet,
+                busy: this._busy,
+                onSyncTokens: () => void this._clusterSyncTokens(),
+                onRebalance: () => void this._clusterRebalance(),
+                onRefreshNode: (entryId) => void this._refreshQuota(entryId),
+                onSwitchNode: (entryId) => void this._clusterSwitchNode(entryId),
+                onSelectNode: (entryId) => {
+                  this._selectedEntryId = entryId;
+                  this._tab = "quotapool";
+                  this._quotaSubTab = "pool";
+                  void this._loadQuotaNap("status");
+                },
+              })
+            : this._tab === "chat"
             ? ENABLE_BUILTIN_CHAT
               ? renderChatTab({
                   instance: inst,
@@ -950,6 +1036,7 @@ export class AgyHeadlessPanel extends LitElement {
             : this._tab === "quotapool"
               ? renderQuotaPoolTab({
                   instance: inst,
+                  fleet: this._snap?.fleet,
                   loaded: Boolean(this._snap),
                   subTab: this._quotaSubTab,
                   onSubTabChange: (t) => {
@@ -1110,10 +1197,13 @@ export class AgyHeadlessPanel extends LitElement {
         onClose: () => (this._cmdOpen = false),
         items: [
           { id: "tab-overview", title: "Overview", group: "Navigate", run: () => (this._tab = "overview") },
+          { id: "tab-cluster", title: "Cluster Fleet Overview", group: "Navigate", run: () => (this._tab = "cluster") },
           { id: "tab-chat", title: "Remote Chat & App Downloads", group: "Navigate", run: () => { this._tab = "chat"; if (ENABLE_BUILTIN_CHAT) void this._loadSessions(); } },
           { id: "tab-accounts", title: "Quota & Pool — Accounts", group: "Navigate", run: () => { this._tab = "quotapool"; this._quotaSubTab = "pool"; void this._loadQuotaNap("status"); } },
           { id: "tab-quotanap", title: "Quota & Pool — Guardrails & Usage", group: "Navigate", run: () => { this._tab = "quotapool"; this._quotaSubTab = "usage"; void this._loadQuotaNap("status"); void this._loadUsage(); } },
           { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (this._tab = "scrum") },
+          { id: "act-sync-tokens", title: "Sync Cluster Tokens", group: "Action", run: () => void this._clusterSyncTokens() },
+          { id: "act-rebalance", title: "Rebalance Cluster Accounts", group: "Action", run: () => void this._clusterRebalance() },
           { id: "act-refresh", title: "Refresh Account Pool", group: "Action", run: () => void this._refreshQuota(inst?.entry_id) },
           { id: "act-oauth", title: "Add Google Account (OAuth)", group: "Action", run: () => void this._openOAuthModal() },
           { id: "act-poll", title: "Poll QuotaNap Now", group: "Action", run: () => void this._loadQuotaNap("poll") },

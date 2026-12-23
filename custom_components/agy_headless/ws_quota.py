@@ -288,3 +288,35 @@ async def ws_logout_account(
         connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(Any, {vol.Required("type"): "agy_headless/cluster_sync_tokens"})
+)
+@websocket_api.async_response
+async def ws_cluster_sync_tokens(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Trigger bidirectional OAuth token and quota sync across all cluster nodes."""
+    from .cluster_ops import async_sync_cluster_tokens
+
+    res = await async_sync_cluster_tokens(hass)
+    connection.send_result(msg["id"], res)
+
+
+@websocket_api.websocket_command(
+    cast(Any, {vol.Required("type"): "agy_headless/cluster_rebalance"})
+)
+@websocket_api.async_response
+async def ws_cluster_rebalance(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Rebalance active accounts across all online cluster nodes."""
+    from .cluster_ops import async_rebalance_cluster
+
+    res = await async_rebalance_cluster(hass)
+    connection.send_result(msg["id"], res)

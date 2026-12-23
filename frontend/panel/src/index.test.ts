@@ -99,4 +99,98 @@ describe("agy-headless-panel", () => {
 
     el.remove();
   });
+
+  it("renders Cluster tab with auth errors, shared survivor, and token badges", async () => {
+    const el = document.createElement("agy-headless-panel") as AgyHeadlessPanel;
+    el.hass = {
+      callApi: vi.fn().mockResolvedValue([]),
+      callWS: vi.fn().mockResolvedValue({
+        instances: [
+          {
+            entry_id: "ha",
+            name: "Home Assistant",
+            instance_type: "addon",
+            healthy: true,
+            busy: true,
+            version: "1.4.0",
+            active_account: "fmseitz98@gmail.com",
+            quota_exhausted: false,
+            healthy_accounts: 1,
+            total_accounts: 2,
+            auto_switch_diagnostics: { state: "auth_error", error: "redirected to auth (302)" },
+            cluster_summary: { peer_count: 1, last_sync_ts: Math.floor(Date.now() / 1000) - 60 },
+            accounts: [
+              {
+                email: "fmseitz98@gmail.com",
+                active: true,
+                status: "ok",
+                quota_pct: 96,
+                gemini_5h_pct: 96,
+                gemini_weekly_pct: 98,
+                token_status: "valid",
+                used_by_nodes: ["Home Assistant", "Oracle VM"],
+              },
+              {
+                email: "old@example.com",
+                active: false,
+                status: "quota_exhausted",
+                rate_limited: true,
+                quota_pct: 0,
+                token_status: "expired_refreshable",
+              },
+            ],
+          },
+          {
+            entry_id: "oracle",
+            name: "Oracle VM",
+            instance_type: "remote",
+            healthy: true,
+            busy: false,
+            version: "1.4.0",
+            active_account: "fmseitz98@gmail.com",
+            healthy_accounts: 1,
+            total_accounts: 2,
+            accounts: [],
+          },
+        ],
+        fleet: {
+          nodes_total: 2,
+          nodes_online: 2,
+          total_accounts: 2,
+          healthy_accounts: 1,
+          exhausted_accounts: 1,
+          tos_banned_accounts: 0,
+          expired_tokens: 1,
+          shared_accounts: { "fmseitz98@gmail.com": ["Home Assistant", "Oracle VM"] },
+          auth_error_nodes: ["Home Assistant"],
+          usage_by_email: { "fmseitz98@gmail.com": ["Home Assistant", "Oracle VM"] },
+          next_reset_at: "2099-01-01T00:00:00Z",
+          next_reset_email: "old@example.com",
+        },
+      }),
+      callService: vi.fn().mockResolvedValue(undefined),
+    };
+    document.body.appendChild(el);
+    await new Promise((r) => setTimeout(r, 30));
+    await el.updateComplete;
+    (el as unknown as { _tab: string })._tab = "cluster";
+    await el.updateComplete;
+
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Cluster Fleet Overview");
+    expect(root.textContent).toContain("2/2 online");
+    expect(root.textContent).toContain("Authentication blocked on: Home Assistant");
+    expect(root.textContent).toContain("Last-Survivor Sharing");
+    expect(root.textContent).toContain("Sync Tokens");
+    expect(root.textContent).toContain("Rebalance Cluster");
+
+    (el as unknown as { _tab: string })._tab = "quotapool";
+    await el.updateComplete;
+    expect(root.textContent).toContain("Token OK");
+    expect(root.textContent).toContain("Token Expired (Refreshable)");
+    expect(root.textContent).toContain("On: Home Assistant, Oracle VM");
+    expect(root.textContent).toContain("Auto-switch:");
+
+    el.remove();
+  });
 });

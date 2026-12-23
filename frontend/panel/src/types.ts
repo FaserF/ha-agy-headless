@@ -4,6 +4,34 @@ export interface HassLike {
   callService: (domain: string, service: string, data?: Record<string, unknown>) => Promise<unknown>;
 }
 
+export interface AutoSwitchDiagnostics {
+  state?: "idle" | "healthy" | "switched" | "cooldown" | "no_candidate" | "disabled" | "error" | "auth_error" | "shared_last_survivor";
+  reason?: string | null;
+  target?: string | null;
+  error?: string | null;
+  cooldown_remaining_sec?: number;
+  shared_last_survivor?: boolean;
+  checked_at?: string | null;
+  last_ha_control_age_sec?: number | null;
+  last_switch_age_sec?: number | null;
+  last_switch_from?: string | null;
+  last_switch_to?: string | null;
+  last_switch_reason?: string | null;
+}
+
+export interface ClusterSummary {
+  node_id?: string;
+  peer_count?: number;
+  configured_count?: number;
+  last_sync_ts?: number | null;
+  peers?: Array<{
+    id: string;
+    active_account?: string | null;
+    busy?: boolean;
+    received_at?: number | null;
+  }>;
+}
+
 export interface AccountQuota {
   email: string;
   active?: boolean;
@@ -29,6 +57,12 @@ export interface AccountQuota {
   family_group?: string | null;
   cooldown_until?: string | null;
   last_checked?: number | null;
+  token_status?: "valid" | "expiring_soon" | "expired_refreshable" | "expired_no_refresh" | "corrupt" | string | null;
+  token_expires_at?: string | null;
+  has_refresh_token?: boolean | null;
+  stale?: boolean;
+  quota_source?: string | null;
+  used_by_nodes?: string[];
 }
 
 export interface AgyInstance {
@@ -37,6 +71,7 @@ export interface AgyInstance {
   instance_type: string;
   ingress_url?: string | null;
   healthy: boolean;
+  busy?: boolean;
   version?: string;
   active_account?: string;
   active_account_quota?: AccountQuota | null;
@@ -48,13 +83,32 @@ export interface AgyInstance {
   tos_status?: string;
   healthy_accounts?: number | null;
   total_accounts?: number | null;
+  auto_switch_enabled?: boolean;
+  auto_switch_diagnostics?: AutoSwitchDiagnostics | null;
+  cluster_summary?: ClusterSummary | null;
   last_task_summary?: string;
   last_diagnosis?: { diag_id?: string; summary?: string; root_cause?: string };
   accounts?: AccountQuota[];
 }
 
+export interface FleetSummary {
+  nodes_total: number;
+  nodes_online: number;
+  total_accounts: number;
+  healthy_accounts: number;
+  exhausted_accounts: number;
+  tos_banned_accounts: number;
+  expired_tokens: number;
+  shared_accounts: Record<string, string[]>;
+  auth_error_nodes: string[];
+  usage_by_email: Record<string, string[]>;
+  next_reset_at?: string | null;
+  next_reset_email?: string | null;
+}
+
 export interface AgySnapshot {
   instances: AgyInstance[];
+  fleet?: FleetSummary;
 }
 
 export interface UsageSummary {

@@ -32,7 +32,12 @@ from .const import (
     MIN_QUOTA_SCAN_INTERVAL,
     MIN_REFRESH_COOLDOWN,
 )
-from .exceptions import AgyHeadlessError, CooldownActiveError, RateLimitedError
+from .exceptions import (
+    AgyHeadlessError,
+    CooldownActiveError,
+    InvalidAuthError,
+    RateLimitedError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,6 +146,15 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_auto_switch_ts: float = 0.0
         self._last_switched_from: dict[str, float] = {}
         self._last_health_exhausted_key: tuple[str, str] | None = None
+        self.last_switch_diagnostics: dict[str, Any] = {
+            "state": "idle",
+            "reason": None,
+            "target": None,
+            "error": None,
+            "cooldown_remaining_sec": 0,
+            "shared_last_survivor": False,
+            "checked_at": None,
+        }
         super().__init__(
             hass,
             _LOGGER,
@@ -335,9 +349,30 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             },
         )
 
+    def _record_switch_diag(
+        self,
+        state: str,
+        *,
+        reason: str | None = None,
+        target: str | None = None,
+        error: str | None = None,
+        cooldown_remaining_sec: int = 0,
+        shared_last_survivor: bool = False,
+    ) -> None:
+        self.last_switch_diagnostics = {
+            "state": state,
+            "reason": reason,
+            "target": target,
+            "error": error,
+            "cooldown_remaining_sec": max(0, int(cooldown_remaining_sec)),
+            "shared_last_survivor": shared_last_survivor,
+            "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+
     async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
         """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
         if not self.auto_switch_enabled:
+            self._record_switch_diag("disabled", reason="auto_switch_disabled")
             return
         g_raw = data.get("gemini_rem")
         g_pct = (
@@ -351,14 +386,17 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             or low_quota
             or not data.get("tos_healthy", True)
         ):
+            self._record_switch_diag("healthy", reason="active_account_ok")
             return
         now = time.time()
         if (
             self._last_auto_switch_ts
             and (now - self._last_auto_switch_ts) < DEFAULT_AUTO_SWITCH_COOLDOWN
         ):
+            rem = int(DEFAULT_AUTO_SWITCH_COOLDOWN - (now - self._last_auto_switch_ts))
+            self._record_switch_diag("cooldown", reason="cooldown_active", cooldown_remaining_sec=rem)
             _LOGGER.debug(
-                "Skipping auto-switch for %s: cooldown active", self._entry_id
+                "Skipping auto-switch for %s: cooldown active (%ds)", self._entry_id, rem
             )
             return
         cur = str(data.get("active_account") or "").strip()
@@ -372,15 +410,17 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             str(a).strip() for a in (data.get("accounts") or []) if a
         } or None
         peer_busy_emails: set[str] = set()
+        peer_active_emails: set[str] = set()
         for eid, rt in self.hass.data.get(DOMAIN, {}).items():
-            if eid == self._entry_id:
+            if eid == self._entry_id or str(eid).startswith("_"):
                 continue
             qc = getattr(rt, "quota_coordinator", None)
             qdata = (qc.data if qc else None) or {}
             p_acc = str(qdata.get("active_account") or "").strip()
-            if p_acc and (
-                qdata.get("running") or int(qdata.get("agents_running") or 0) > 0
-            ):
+            if not p_acc:
+                continue
+            peer_active_emails.add(p_acc)
+            if qdata.get("running") or int(qdata.get("agents_running") or 0) > 0:
                 peer_busy_emails.add(p_acc)
 
         cur_family = self._account_pool.family_siblings(cur) if cur else set()
@@ -389,11 +429,18 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             busy_family |= self._account_pool.family_siblings(b_em)
 
         base_exclude = ({cur} if cur else set()) | recent_excluded
+        # Smart Spread priority: avoid busy+idle peers & families first, then fall back to last survivor.
         candidate = self._account_pool.best_switch_candidate(
-            exclude_emails=base_exclude | peer_busy_emails | cur_family | busy_family,
+            exclude_emails=base_exclude | peer_busy_emails | peer_active_emails | cur_family | busy_family,
             paid_only=not self._allow_free_accounts,
             allowed_emails=allowed_emails,
         )
+        if not candidate and (peer_active_emails - peer_busy_emails):
+            candidate = self._account_pool.best_switch_candidate(
+                exclude_emails=base_exclude | peer_busy_emails | cur_family | busy_family,
+                paid_only=not self._allow_free_accounts,
+                allowed_emails=allowed_emails,
+            )
         if not candidate and (peer_busy_emails or busy_family):
             candidate = self._account_pool.best_switch_candidate(
                 exclude_emails=base_exclude | cur_family,
@@ -430,7 +477,9 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     candidate = acc
                     break
         if not candidate or (cur and candidate.lower() == cur.lower()):
+            self._record_switch_diag("no_candidate", reason="no_healthy_candidate")
             return
+        shared_survivor = candidate in peer_active_emails
         if cur:
             self._account_pool.mark_account_status(
                 cur,
@@ -445,11 +494,41 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             res = await self.client.async_switch_account(
                 candidate, auto_resume=self.auto_resume_enabled
             )
+        except InvalidAuthError as err:
+            self._record_switch_diag(
+                "auth_error",
+                reason="switch_auth_failed",
+                target=candidate,
+                error=str(err),
+                shared_last_survivor=shared_survivor,
+            )
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"reauth_{self._entry_id}",
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="reauth_required",
+                translation_placeholders={"node": self._node_name, "error": str(err)},
+                data={"entry_id": self._entry_id},
+            )
+            _LOGGER.warning(
+                "Auto-switch auth error for %s -> %s: %s", self._entry_id, candidate, err
+            )
+            return
         except AgyHeadlessError as err:
+            self._record_switch_diag(
+                "error",
+                reason="switch_request_failed",
+                target=candidate,
+                error=str(err),
+                shared_last_survivor=shared_survivor,
+            )
             _LOGGER.warning(
                 "Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err
             )
             return
+        ir.async_delete_issue(self.hass, DOMAIN, f"reauth_{self._entry_id}")
         actual_to = (
             str((res or {}).get("active_account") or candidate).strip() or candidate
         )
@@ -457,6 +536,7 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if cur:
             self._last_switched_from[cur.lower()] = now
         if cur and actual_to.lower() == cur.lower():
+            self._record_switch_diag("error", reason="switch_no_op", target=candidate)
             _LOGGER.warning(
                 "Auto-switch for %s did not change active account (%s); skipping event",
                 self._entry_id,
@@ -465,6 +545,12 @@ class AgyQuotaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         reason = (
             "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+        )
+        self._record_switch_diag(
+            "shared_last_survivor" if shared_survivor else "switched",
+            reason=reason,
+            target=actual_to,
+            shared_last_survivor=shared_survivor,
         )
         data["active_account"] = actual_to
         data["quota_exhausted"] = False

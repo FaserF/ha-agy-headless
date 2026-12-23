@@ -119,6 +119,11 @@ def _normalize_quota_payload(
                 "claude_weekly_rem": info.get("claude_weekly_rem"),
                 "assigned_node": info.get("assigned_node"),
                 "last_checked": info.get("last_checked"),
+                "token_status": info.get("token_status"),
+                "token_expires_at": info.get("token_expires_at"),
+                "has_refresh_token": info.get("has_refresh_token"),
+                "stale": bool(info.get("stale", False)),
+                "quota_source": info.get("quota_source"),
             }
     ctx_avail = bool(raw.get("context_plugin_available", False))
     g_val = (
@@ -240,6 +245,8 @@ def _normalize_quota_payload(
         "usage_available": bool((raw.get("usage") or {}).get("available", False))
         if isinstance(raw.get("usage"), dict)
         else bool(raw.get("usage_available", False)),
+        "auto_switch_diagnostics": raw.get("auto_switch_diagnostics"),
+        "cluster_summary": raw.get("cluster_summary"),
     }
 
 
@@ -266,12 +273,22 @@ class AgyHeadlessClient:
         self._fallback_provider = fallback_provider
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._api_token}"} if self._api_token else {}
+        hdrs: dict[str, str] = {"X-Agy-Coordinator": "ha"}
+        if self._api_token:
+            hdrs["Authorization"] = f"Bearer {self._api_token}"
+        return hdrs
 
     async def _get_json(self, url: str) -> dict[str, Any]:
         try:
             async with asyncio.timeout(15):
-                async with self._session.get(url, headers=self._headers()) as resp:
+                async with self._session.get(
+                    url, headers=self._headers(), allow_redirects=False
+                ) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("Location", "")
+                        raise InvalidAuthError(
+                            f"GET redirected to auth ({resp.status}: {loc})"
+                        )
                     if resp.status in (401, 403):
                         raise InvalidAuthError(f"Authentication failed ({resp.status})")
                     if resp.status == 429:
@@ -476,8 +493,16 @@ class AgyHeadlessClient:
         try:
             async with asyncio.timeout(timeout):
                 async with self._session.post(
-                    url, headers=self._headers(), json=payload
+                    url,
+                    headers=self._headers(),
+                    json=payload,
+                    allow_redirects=False,
                 ) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("Location", "")
+                        raise InvalidAuthError(
+                            f"{action} redirected to auth ({resp.status}: {loc})"
+                        )
                     try:
                         data = await resp.json()
                     except aiohttp.ContentTypeError, ValueError:
@@ -533,7 +558,26 @@ class AgyHeadlessClient:
         payload: dict[str, Any] = {"account": account} if account else {}
         if auto_resume is not None:
             payload["auto_resume"] = auto_resume
-        return await self._post_action("switch", payload=payload, timeout=45)
+        try:
+            return await self._post_action(
+                "api/accounts/switch", payload=payload, timeout=45
+            )
+        except CannotConnectError as err:
+            if "404" not in str(err):
+                raise
+            return await self._post_action("switch", payload=payload, timeout=45)
+
+    async def async_cluster_sync(self) -> dict[str, Any]:
+        """Trigger cluster quota & peer state sync on the target node."""
+        return await self._post_action("cluster/sync", payload={}, timeout=30)
+
+    async def async_cluster_accounts_sync(self) -> dict[str, Any]:
+        """Trigger bidirectional OAuth token sync on the target node."""
+        return await self._post_action("cluster/accounts-sync", payload={}, timeout=30)
+
+    async def async_cluster_rebalance(self) -> dict[str, Any]:
+        """Trigger smart-spread account rebalance on the target node."""
+        return await self._post_action("api/cluster/rebalance", payload={}, timeout=45)
 
     async def async_resume_task(
         self, conversation_id: str | None = None, prompt: str | None = None
@@ -726,8 +770,21 @@ class AgyHeadlessClient:
         try:
             async with asyncio.timeout(timeout):
                 async with self._session.request(
-                    method, url, headers=self._headers(), json=payload
+                    method,
+                    url,
+                    headers=self._headers(),
+                    json=payload,
+                    allow_redirects=False,
                 ) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("Location", "")
+                        raise InvalidAuthError(
+                            f"Request {method} {path} redirected to auth ({resp.status}: {loc})"
+                        )
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(
+                            f"Request {method} {path} unauthorized ({resp.status})"
+                        )
                     data = await resp.json()
                     if resp.status >= 400:
                         msg = (
@@ -737,5 +794,7 @@ class AgyHeadlessClient:
                         )
                         raise CannotConnectError(msg)
                     return data if isinstance(data, dict) else {"ok": True}
+        except InvalidAuthError:
+            raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise CannotConnectError(f"Scrum request {method} {path} failed") from err

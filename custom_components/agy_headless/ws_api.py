@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .cluster_ops import build_fleet_summary
 from .const import DOMAIN
 from .ws_chat import (
     ws_cleanup_sessions,
@@ -19,6 +20,8 @@ from .ws_chat import (
     ws_sessions,
 )
 from .ws_quota import (
+    ws_cluster_rebalance,
+    ws_cluster_sync_tokens,
     ws_logout_account,
     ws_oauth_login,
     ws_quotanap_action,
@@ -223,6 +226,11 @@ def ws_snapshot(
                     "family_group": info.get("family_group"),
                     "cooldown_until": cooldown_until,
                     "last_checked": info.get("last_checked"),
+                    "token_status": info.get("token_status"),
+                    "token_expires_at": info.get("token_expires_at"),
+                    "has_refresh_token": info.get("has_refresh_token"),
+                    "stale": bool(info.get("stale", False)),
+                    "quota_source": info.get("quota_source"),
                 }
             )
         items.sort(
@@ -292,12 +300,23 @@ def ws_snapshot(
                 "healthy_accounts": healthy_accounts,
                 "total_accounts": total_accounts,
                 "family_groups": quota.get("family_groups") or {},
+                "busy": bool(health.get("running")),
+                "auto_switch_enabled": bool(getattr(rt.quota_coordinator, "auto_switch_enabled", False)),
+                "auto_switch_diagnostics": getattr(rt.quota_coordinator, "last_switch_diagnostics", None)
+                or quota.get("auto_switch_diagnostics"),
+                "cluster_summary": quota.get("cluster_summary") or health.get("cluster_summary"),
                 "last_task_summary": health.get("last_task_summary"),
                 "last_diagnosis": health.get("last_diagnosis"),
                 "accounts": account_items,
             }
         )
-    connection.send_result(msg["id"], {"instances": instances})
+    fleet = build_fleet_summary(instances)
+    usage_by_email = fleet.get("usage_by_email") or {}
+    for inst in instances:
+        for acc in inst.get("accounts") or []:
+            em = str(acc.get("email") or "").strip()
+            acc["used_by_nodes"] = list(usage_by_email.get(em) or [])
+    connection.send_result(msg["id"], {"instances": instances, "fleet": fleet})
 
 
 def async_register_ws_api(hass: HomeAssistant) -> None:
@@ -319,6 +338,8 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_update_settings,
         ws_switch_account,
         ws_logout_account,
+        ws_cluster_sync_tokens,
+        ws_cluster_rebalance,
     ):
         websocket_api.async_register_command(hass, cmd)
     hass.data[f"{DOMAIN}_ws_registered"] = True
