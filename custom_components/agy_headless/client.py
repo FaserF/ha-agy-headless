@@ -48,6 +48,11 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
         self._api_token = api_token
         self._fallback_provider = fallback_provider
 
+    @property
+    def api_token(self) -> str | None:
+        """Expose configured Bearer API token for Reverse-WS node auth."""
+        return self._api_token
+
     def _headers(self) -> dict[str, str]:
         hdrs: dict[str, str] = {"X-Agy-Coordinator": "ha"}
         if self._api_token:

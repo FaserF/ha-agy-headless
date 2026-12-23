@@ -46,7 +46,9 @@ def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
         if str(key).startswith("_"):
             continue
         client = getattr(rt, "client", None)
-        expected = str(getattr(client, "api_token", "") or "").strip()
+        expected = str(
+            getattr(client, "api_token", "") or getattr(client, "_api_token", "") or ""
+        ).strip()
         if expected and token == expected:
             return True
     configured_tokens = entries.get("_cluster_tokens", set())
