@@ -1,6 +1,7 @@
+import type { HassLike, QuotaNapStatus, UsageSummary } from "./types";
 import type { HaChatMessage, HaChatSessionItem } from "@faserf/ha-ui";
 
-export async function loadSessions(host: any, queryOverride?: string): Promise<void> {
+export async function loadSessions(host: { hass?: HassLike; [key: string]: any }, queryOverride?: string): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   host._sessionsLoading = true;
@@ -23,7 +24,7 @@ export async function loadSessions(host: any, queryOverride?: string): Promise<v
     const list = Array.isArray(res?.sessions) ? res.sessions : [];
     host._sessionsTotal = Number(res?.total ?? list.length);
     host._sessionsEmptyCount = Number(res?.empty_count ?? 0);
-    host._sessions = list.map((s, idx) => ({
+    host._sessions = list.map((s: any, idx: number) => ({
       id: String(s.id || s.session_id || s.sessionId || `s-${idx}`),
       title: String(s.title || s.name || `Chat ${idx + 1}`),
       subtitle: String(s.subtitle || s.summary || s.cwd || s.project || ""),
@@ -43,7 +44,7 @@ export async function loadSessions(host: any, queryOverride?: string): Promise<v
   }
 }
 
-export async function selectSession(host: any, id: string): Promise<void> {
+export async function selectSession(host: { hass?: HassLike; [key: string]: any }, id: string): Promise<void> {
   host._activeSessionId = id;
   const inst = host._activeInst;
   if (!host.hass || !inst || !id) {
@@ -51,7 +52,7 @@ export async function selectSession(host: any, id: string): Promise<void> {
     host._readOnlyActive = false;
     return;
   }
-  const meta = host._sessions.find((s) => s.id === id);
+  const meta = host._sessions.find((s: any) => s.id === id);
   host._readOnlyActive = Boolean(meta?.readOnly);
   host._historyLoading = true;
   host._messages = [];
@@ -75,7 +76,7 @@ export async function selectSession(host: any, id: string): Promise<void> {
   }
 }
 
-export async function sessionAction(host: any, action: "pin" | "rename" | "delete", sessionId: string, extra?: { pinned?: boolean; title?: string }): Promise<void> {
+export async function sessionAction(host: { hass?: HassLike; [key: string]: any }, action: "pin" | "rename" | "delete", sessionId: string, extra?: { pinned?: boolean; title?: string }): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   if (action === "delete" && !globalThis.confirm?.("Delete this conversation?")) return;
@@ -101,7 +102,7 @@ export async function sessionAction(host: any, action: "pin" | "rename" | "delet
   }
 }
 
-export async function switchAccount(host: any, email: string): Promise<void> {
+export async function switchAccount(host: { hass?: HassLike; [key: string]: any }, email: string): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst || !email || host._switchingEmail) return;
   host._switchingEmail = email;
@@ -125,7 +126,7 @@ export async function switchAccount(host: any, email: string): Promise<void> {
   }
 }
 
-export async function logoutAccount(host: any, email: string): Promise<void> {
+export async function logoutAccount(host: { hass?: HassLike; [key: string]: any }, email: string): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst || !email) return;
   if (!globalThis.confirm?.(`Remove Google account ${email} from ${inst.name}?`)) return;
@@ -150,7 +151,7 @@ export async function logoutAccount(host: any, email: string): Promise<void> {
   }
 }
 
-export async function forceUpdateAgy(host: any): Promise<void> {
+export async function forceUpdateAgy(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   host._busy = true;
@@ -169,7 +170,7 @@ export async function forceUpdateAgy(host: any): Promise<void> {
   }
 }
 
-export async function updateRuntimeSetting(host: any, updates: Record<string, unknown>): Promise<void> {
+export async function updateRuntimeSetting(host: { hass?: HassLike; [key: string]: any }, updates: Record<string, unknown>): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   try {
@@ -185,7 +186,7 @@ export async function updateRuntimeSetting(host: any, updates: Record<string, un
   }
 }
 
-export async function loadUsage(host: any): Promise<void> {
+export async function loadUsage(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   try {
@@ -199,7 +200,7 @@ export async function loadUsage(host: any): Promise<void> {
   }
 }
 
-export function exportUsage(host: any): void {
+export function exportUsage(host: { hass?: HassLike; [key: string]: any }): void {
   const blob = new Blob([JSON.stringify(host._usage ?? {}, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -209,7 +210,7 @@ export function exportUsage(host: any): void {
   URL.revokeObjectURL(url);
 }
 
-export async function openOAuthModal(host: any): Promise<void> {
+export async function openOAuthModal(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   host._oauthOpen = true;
@@ -239,7 +240,7 @@ export async function openOAuthModal(host: any): Promise<void> {
   }
 }
 
-export async function submitOAuthCode(host: any): Promise<void> {
+export async function submitOAuthCode(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   const code = host._oauthCode.trim();
   if (!host.hass || !inst || !code) return;
@@ -266,7 +267,7 @@ export async function submitOAuthCode(host: any): Promise<void> {
   }
 }
 
-export async function loadQuotaNap(host: any, action: "status" | "poll" | "checkpoint" | "resume"): Promise<void> {
+export async function loadQuotaNap(host: { hass?: HassLike; [key: string]: any }, action: "status" | "poll" | "checkpoint" | "resume"): Promise<void> {
   const inst = host._activeInst;
   if (!host.hass || !inst) return;
   host._quotanapLoading = true;
@@ -286,7 +287,7 @@ export async function loadQuotaNap(host: any, action: "status" | "poll" | "check
   }
 }
 
-export async function refreshQuota(host: any, entryId?: string): Promise<void> {
+export async function refreshQuota(host: { hass?: HassLike; [key: string]: any }, entryId?: string): Promise<void> {
   if (!host.hass) return;
   host._busy = true;
   host._err = "";
@@ -301,7 +302,7 @@ export async function refreshQuota(host: any, entryId?: string): Promise<void> {
   }
 }
 
-export async function restartInstance(host: any, entryId: string): Promise<void> {
+export async function restartInstance(host: { hass?: HassLike; [key: string]: any }, entryId: string): Promise<void> {
   if (!host.hass) return;
   host._busy = true;
   host._err = "";
@@ -315,7 +316,7 @@ export async function restartInstance(host: any, entryId: string): Promise<void>
   }
 }
 
-export async function sendPrompt(host: any): Promise<void> {
+export async function sendPrompt(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   const prompt = host._chatDraft.trim();
   if (!host.hass || !inst || !prompt || host._chatSending) return;
@@ -330,7 +331,7 @@ export async function sendPrompt(host: any): Promise<void> {
       title: "Panel Dispatch",
       prompt,
     });
-    host._messages = host._messages.map((m) => (m.id === msgId ? { ...m, status: "sent" } : m));
+    host._messages = host._messages.map((m: any) => (m.id === msgId ? { ...m, status: "sent" } : m));
     await host._load();
     const summary = host._activeInst?.last_task_summary;
     if (summary) {
@@ -340,7 +341,7 @@ export async function sendPrompt(host: any): Promise<void> {
       ];
     }
   } catch (err) {
-    host._messages = host._messages.map((m) => (m.id === msgId ? { ...m, status: "error" } : m));
+    host._messages = host._messages.map((m: any) => (m.id === msgId ? { ...m, status: "error" } : m));
     host._err = `Dispatch failed: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
     host._chatSending = false;
