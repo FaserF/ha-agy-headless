@@ -1,5 +1,5 @@
 # mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef"
-"""Home Assistant selector and section builders for ConfigFlow."""
+"""HA UI selector, section, deep-link, and connection error helpers for ConfigFlow."""
 
 from __future__ import annotations
 
@@ -17,15 +17,19 @@ except ImportError:
     _ha_section = None  # type: ignore[assignment]
 
 
-def _get_intro() -> Any:
-    """Return the config_flow_introspection module lazily."""
-    if __package__:
-        from . import config_flow_introspection as mod
-    else:
-        import sys
-
-        mod = sys.modules["config_flow_introspection"]
-    return mod
+def map_connection_error(exc: Exception) -> str:
+    """Map common network/auth exceptions to standard HA config_flow error keys."""
+    msg = str(exc).lower()
+    if any(
+        k in msg
+        for k in ("401", "403", "unauthorized", "invalid_auth", "authentication")
+    ):
+        return "invalid_auth"
+    if isinstance(exc, (TimeoutError, OSError)) or any(
+        k in msg for k in ("timeout", "connect", "unreachable")
+    ):
+        return "cannot_connect"
+    return "unknown"
 
 
 def build_text_selector(*, multiline: bool = False, text_type: str = "text") -> Any:

@@ -1,5 +1,5 @@
 # mypy: disable-error-code="attr-defined,unused-ignore,arg-type,return-value,no-redef"
-"""Smart-threshold progress dialog mixin for ConfigFlow."""
+"""Smart threshold progress dialog mixin for Home Assistant ConfigFlow & OptionsFlow."""
 
 from __future__ import annotations
 
@@ -7,26 +7,13 @@ import asyncio
 import inspect
 import logging
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-try:
+if TYPE_CHECKING:
     from homeassistant import config_entries
-except ImportError:  # Standalone / test environments without Home Assistant installed
-    config_entries = None  # type: ignore[assignment]
 
 _LOGGER = logging.getLogger(__name__)
 type NextStep = Callable[[], Any]
-
-
-def _get_intro() -> Any:
-    """Return the config_flow_introspection module lazily."""
-    if __package__:
-        from . import config_flow_introspection as mod
-    else:
-        import sys
-
-        mod = sys.modules["config_flow_introspection"]
-    return mod
 
 
 async def _finish(task: asyncio.Task[NextStep]) -> NextStep:

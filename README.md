@@ -44,7 +44,6 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 - **Type:** `ha-integration`
 - **Repository:** `https://github.com/FaserF/ha-agy-headless`
 - **HA Domain:** `agy_headless` (`local_polling`)
-- **Detected CLI Flags:** 5 option(s)
 
 ## 📋 Prerequisites
 

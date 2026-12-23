@@ -648,7 +648,7 @@ function tt(e = globalThis.document?.documentElement ?? null) {
 			};
 		}
 	}
-	let i = Xe(e?.getAttribute("data-theme"));
+	let i = Xe(e?.getAttribute("data-faserf-theme"));
 	if (i) {
 		let e = !!i.oled;
 		return O(Ue, i.theme), O(We, e ? "1" : "0"), {
@@ -1926,7 +1926,7 @@ var Rn, zn = function(e, t, n, r) {
             <button
               type="button"
               role="radio"
-              data-theme-option=${e.id}
+              data-faserf-theme-option=${e.id}
               aria-checked=${String(this.theme === e.id)}
               @click=${() => this._selectTheme(e.id)}
             >
@@ -6882,7 +6882,7 @@ function Ni() {
 		let e = globalThis.localStorage?.getItem(ji);
 		if (e === "auto" || e === "light" || e === "dark") return e;
 		if (e === "glass" || e === "oled") return "dark";
-		if (e === "minimal") return "light";
+		if (e === "light") return "light";
 	} catch {}
 	return "auto";
 }
@@ -6943,7 +6943,7 @@ var Fi = A`
   }
 
   :host([data-faserf-theme="light"]),
-  :host([data-faserf-theme="minimal"]) {
+  :host([data-faserf-theme="light"]) {
     color-scheme: light;
     --primary-background-color: var(--faserf-bg, oklch(0.975 0.006 250));
     --ha-panel-background: var(--faserf-bg, oklch(0.975 0.006 250));
@@ -6955,7 +6955,7 @@ var Fi = A`
   }
 
   :host([data-faserf-theme="dark"]),
-  :host([data-faserf-theme="glass"]) {
+  :host([data-faserf-theme="dark"]) {
     color-scheme: dark;
     --primary-background-color: var(--faserf-bg, oklch(0.145 0.016 255));
     --ha-panel-background: var(--faserf-bg, oklch(0.145 0.016 255));

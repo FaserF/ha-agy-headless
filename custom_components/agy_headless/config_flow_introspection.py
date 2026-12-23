@@ -272,129 +272,37 @@ def introspect_integration_package(package_dir: Path | str | None) -> dict[str, 
 
 
 if __package__:
-    from .config_flow_introspection_extract import (
+    from .config_flow_privacy import (
         _extract_destinations,
         _extract_entry_hosts,
         _extract_frequency,
         _extract_storage,
         _format_interval,
         _registrable_root,
+        build_privacy_summary,
+        build_start_screen_summary,
         format_external_apis,
     )
 else:
-    import importlib.util as _importlib_util
+    import importlib.util as _iu
     import sys as _sys
 
-    _ext_path = Path(__file__).with_name("config_flow_introspection_extract.py")
-    _ext_spec = _importlib_util.spec_from_file_location(
-        "config_flow_introspection_extract", _ext_path
-    )
-    if _ext_spec is None or _ext_spec.loader is None:
-        raise ImportError(f"Could not load {_ext_path}")
-    _ext_mod = _importlib_util.module_from_spec(_ext_spec)
-    _sys.modules["config_flow_introspection_extract"] = _ext_mod
-    _ext_spec.loader.exec_module(_ext_mod)
-    _extract_destinations = _ext_mod._extract_destinations
-    _extract_entry_hosts = _ext_mod._extract_entry_hosts
-    _extract_frequency = _ext_mod._extract_frequency
-    _extract_storage = _ext_mod._extract_storage
-    _format_interval = _ext_mod._format_interval
-    _registrable_root = _ext_mod._registrable_root
-    format_external_apis = _ext_mod.format_external_apis
-
-
-def build_privacy_summary(
-    package_dir: Path | str | None,
-    entry_data: dict[str, Any] | None = None,
-    *,
-    extra_hosts: list[str] | None = None,
-    scan_interval_seconds: int | None = None,
-    data_scope: str | None = None,
-    lang: str = "en",
-) -> dict[str, str]:
-    """Build a truthful, zero-maintenance privacy summary from integration code."""
-    pkg = Path(package_dir) if package_dir is not None else None
-    info = introspect_integration_package(pkg)
-    manifest = info["manifest"]
-    data = entry_data or {}
-    name = str(manifest.get("name") or manifest.get("domain") or "Integration")
-    iot_class = str(manifest.get("iot_class") or "")
-    selected = _extract_entry_hosts(data, extra_hosts)
-    external_apis = format_external_apis(
-        info["external_hosts"],
-        selected_hosts=selected if not iot_class.lower().startswith("local") else None,
-        lang=lang,
-    )
-    is_de = lang.lower().startswith("de")
-    return {
-        "integration_name": name,
-        "data_scope": data_scope
-        or (
-            f"{name}-Status, Entitäten und konfigurierte Abfrageparameter"
-            if is_de
-            else f"{name} status, entities, and configured query parameters"
-        ),
-        "external_apis": external_apis,
-        "destination": _extract_destinations(
-            pkg, manifest, data, extra_hosts, lang=lang
-        ),
-        "frequency": _extract_frequency(
-            pkg, manifest, data, scan_interval_seconds, lang=lang
-        ),
-        "storage": _extract_storage(pkg, lang=lang),
-        "docs_url": str(manifest.get("documentation") or ""),
-        "iot_class": iot_class,
-    }
-
-
-def build_start_screen_summary(
-    package_dir: Path | str | None,
-    *,
-    entry_data: dict[str, Any] | None = None,
-    discovery_status: str | None = None,
-    extra_hosts: list[str] | None = None,
-    scan_interval_seconds: int | None = None,
-    data_scope: str | None = None,
-    lang: str = "en",
-) -> dict[str, str]:
-    """Build dynamic start-screen banner & placeholders for step_id='user'."""
-    summary = build_privacy_summary(
-        package_dir,
-        entry_data,
-        extra_hosts=extra_hosts,
-        scan_interval_seconds=scan_interval_seconds,
-        data_scope=data_scope,
-        lang=lang,
-    )
-    is_de = lang.lower().startswith("de")
-    iot = summary["iot_class"].lower()
-    status_line = (
-        discovery_status
-        or (
-            "Lokale Integration (kein Cloud-Zwang)"
-            if is_de
-            else "Local integration (no cloud required)"
-        )
-        if (discovery_status or iot.startswith("local"))
-        else (
-            ("Cloud-/API-Integration" if is_de else "Cloud / external API integration")
-            if iot.startswith("cloud")
-            else ("Bereit zur Einrichtung" if is_de else "Ready for setup")
-        )
-    )
-    lbl = (
-        ("Externe APIs / Datenquellen", "Aktualisierung", "Speicherung")
-        if is_de
-        else ("External APIs / Data sources", "Update frequency", "Storage")
-    )
-    summary["discovery_status"] = status_line
-    summary["start_banner"] = (
-        f"**{summary['integration_name']}** — {status_line}\n"
-        f"- **{lbl[0]}:** {summary['external_apis']}\n"
-        f"- **{lbl[1]}:** {summary['frequency']}\n"
-        f"- **{lbl[2]}:** {summary['storage']}"
-    )
-    return summary
+    _priv_path = Path(__file__).with_name("config_flow_privacy.py")
+    _priv_spec = _iu.spec_from_file_location("config_flow_privacy", _priv_path)
+    if _priv_spec is None or _priv_spec.loader is None:
+        raise ImportError(f"Could not load {_priv_path}")
+    _priv_mod = _iu.module_from_spec(_priv_spec)
+    _sys.modules["config_flow_privacy"] = _priv_mod
+    _priv_spec.loader.exec_module(_priv_mod)
+    _extract_destinations = _priv_mod._extract_destinations
+    _extract_entry_hosts = _priv_mod._extract_entry_hosts
+    _extract_frequency = _priv_mod._extract_frequency
+    _extract_storage = _priv_mod._extract_storage
+    _format_interval = _priv_mod._format_interval
+    _registrable_root = _priv_mod._registrable_root
+    build_privacy_summary = _priv_mod.build_privacy_summary
+    build_start_screen_summary = _priv_mod.build_start_screen_summary
+    format_external_apis = _priv_mod.format_external_apis
 
 
 __all__ = [

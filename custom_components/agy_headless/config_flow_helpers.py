@@ -52,24 +52,99 @@ introspect_integration_package = _cf_introspect.introspect_integration_package
 CONF_PRIVACY_ACCEPTED = "privacy_accepted"
 _FALLBACK_CACHE: dict[str, tuple[float, Any]] = {}
 
-if __package__:
-    from .config_flow_translations import (
-        PRIVACY_TRANSLATIONS,
-        STANDARD_FLOW_TRANSLATIONS,
-    )
-else:
-    import importlib.util as _tr_util
-    import sys as _tr_sys
-
-    _tr_path = Path(__file__).with_name("config_flow_translations.py")
-    _tr_spec = _tr_util.spec_from_file_location("config_flow_translations", _tr_path)
-    if _tr_spec is None or _tr_spec.loader is None:
-        raise ImportError(f"Could not load {_tr_path}")
-    _tr_mod = _tr_util.module_from_spec(_tr_spec)
-    _tr_sys.modules["config_flow_translations"] = _tr_mod
-    _tr_spec.loader.exec_module(_tr_mod)
-    PRIVACY_TRANSLATIONS = _tr_mod.PRIVACY_TRANSLATIONS
-    STANDARD_FLOW_TRANSLATIONS = _tr_mod.STANDARD_FLOW_TRANSLATIONS
+STANDARD_FLOW_TRANSLATIONS: dict[str, dict[str, Any]] = {
+    "en": {
+        "step": {
+            "privacy": {
+                "title": "Data Processing & Optional Community Support",
+                "description": (
+                    "**{integration_name}** — Transparency Summary:\n\n"
+                    "- **Data processed:** {data_scope}\n"
+                    "- **External APIs / Data sources:** {external_apis}\n"
+                    "- **Destination:** {destination}\n"
+                    "- **Update frequency:** {frequency}\n"
+                    "- **Local storage:** {storage}\n\n"
+                    "{sentinel_status_hint}"
+                ),
+                "data": {
+                    "privacy_accepted": "I understand and accept this data processing",
+                    "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
+                    "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel",
+                },
+            }
+        },
+        "progress": {
+            "connecting": "Connecting and validating configuration...",
+            "discovering": "Searching for local services and devices...",
+            "searching": "Searching available entries...",
+            "validating": "Validating credentials and fetching metadata...",
+            "authenticating": "Authenticating with service...",
+            "loading": "Loading options and service capabilities...",
+        },
+        "error": {
+            "privacy_required": "Please confirm the data processing notice to continue.",
+            "cannot_connect": "Failed to connect. Please check host, network, or service availability.",
+            "invalid_auth": "Invalid authentication credentials.",
+            "timeout": "Connection timed out. Please try again.",
+            "invalid_url": "Invalid URL format.",
+            "no_results": "No matching results found. Please adjust your search.",
+            "unknown": "Unexpected error occurred.",
+        },
+        "abort": {
+            "already_configured": "This service is already configured.",
+            "reauth_successful": "Re-authentication succeeded.",
+            "reconfigure_successful": "Configuration updated successfully.",
+            "single_instance_allowed": "Only a single instance is supported.",
+            "unknown": "Unexpected error occurred.",
+        },
+    },
+    "de": {
+        "step": {
+            "privacy": {
+                "title": "Datenverarbeitung & Optionale Community-Hilfe",
+                "description": (
+                    "**{integration_name}** — Transparenz-Übersicht:\n\n"
+                    "- **Verarbeitete Daten:** {data_scope}\n"
+                    "- **Externe APIs / Datenquellen:** {external_apis}\n"
+                    "- **Ziel:** {destination}\n"
+                    "- **Aktualisierung:** {frequency}\n"
+                    "- **Lokale Speicherung:** {storage}\n\n"
+                    "{sentinel_status_hint}"
+                ),
+                "data": {
+                    "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie",
+                    "sentinel_issues_opt_in": "Optional: Geschwärzte Fehler- & Diagnoseberichte über HA Sentinel teilen",
+                    "sentinel_analytics_opt_in": "Optional: Anonyme Nutzungszähler über HA Sentinel teilen",
+                },
+            }
+        },
+        "progress": {
+            "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft...",
+            "discovering": "Suche nach lokalen Diensten und Geräten...",
+            "searching": "Suche verfügbare Einträge...",
+            "validating": "Zugangsdaten werden geprüft und Metadaten geladen...",
+            "authenticating": "Authentifizierung läuft...",
+            "loading": "Optionen und Dienstfunktionen werden geladen...",
+        },
+        "error": {
+            "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren.",
+            "cannot_connect": "Verbindung fehlgeschlagen. Bitte Host, Netzwerk oder Dienst prüfen.",
+            "invalid_auth": "Ungültige Zugangsdaten.",
+            "timeout": "Zeitüberschreitung bei der Verbindung. Bitte erneut versuchen.",
+            "invalid_url": "Ungültiges URL-Format.",
+            "no_results": "Keine passenden Ergebnisse gefunden. Bitte Suche anpassen.",
+            "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+        },
+        "abort": {
+            "already_configured": "Dieser Dienst ist bereits eingerichtet.",
+            "reauth_successful": "Erneute Authentifizierung erfolgreich.",
+            "reconfigure_successful": "Konfiguration erfolgreich aktualisiert.",
+            "single_instance_allowed": "Es wird nur eine Instanz unterstützt.",
+            "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+        },
+    },
+}
+PRIVACY_TRANSLATIONS = STANDARD_FLOW_TRANSLATIONS
 
 
 async def _probe_single_tcp(host: str, port: int, timeout: float) -> bool:
@@ -80,7 +155,7 @@ async def _probe_single_tcp(host: str, port: int, timeout: float) -> bool:
         writer.close()
         await writer.wait_closed()
         return True
-    except OSError, TimeoutError:
+    except (OSError, TimeoutError):
         return False
 
 
@@ -163,7 +238,7 @@ async def async_get_lan_gateways(hass: Any) -> list[str]:
                 iface = ipaddress.IPv4Interface(
                     f"{ipv4['address']}/{ipv4['network_prefix']}"
                 )
-            except KeyError, ValueError:
+            except (KeyError, ValueError):
                 continue
             net = iface.network
             if iface.is_loopback or iface.is_link_local or net.prefixlen > 30:
@@ -343,34 +418,15 @@ async def async_ensure_application_credentials(
     if hass is None or not client_id or not client_secret:
         return False
     try:
-        mod = importlib.import_module(
-            "homeassistant.components." + "application_credentials"
-        )
+        mod = importlib.import_module("homeassistant.components." + "application_credentials")
         await mod.async_import_client_credential(
-            hass,
-            domain,
-            mod.ClientCredential(client_id, client_secret, name=name or domain),
+            hass, domain, mod.ClientCredential(client_id, client_secret, name=name or domain)
         )
         return True
     except Exception as err:
         if not isinstance(err, (ImportError, AttributeError, ValueError)):
             raise
         return False
-
-
-def map_connection_error(exc: Exception) -> str:
-    """Map common network/auth exceptions to standard HA config_flow error keys."""
-    msg = str(exc).lower()
-    if any(
-        k in msg
-        for k in ("401", "403", "unauthorized", "invalid_auth", "authentication")
-    ):
-        return "invalid_auth"
-    if isinstance(exc, (TimeoutError, OSError)) or any(
-        k in msg for k in ("timeout", "connect", "unreachable")
-    ):
-        return "cannot_connect"
-    return "unknown"
 
 
 if __package__:
@@ -383,17 +439,18 @@ if __package__:
         build_select_selector,
         build_text_selector,
         build_url_selector,
+        map_connection_error,
     )
 else:
-    import importlib.util as _sel_util
-    import sys as _sel_sys
+    import importlib.util as _iu
+    import sys as _sys
 
     _sel_path = Path(__file__).with_name("config_flow_selectors.py")
-    _sel_spec = _sel_util.spec_from_file_location("config_flow_selectors", _sel_path)
+    _sel_spec = _iu.spec_from_file_location("config_flow_selectors", _sel_path)
     if _sel_spec is None or _sel_spec.loader is None:
         raise ImportError(f"Could not load {_sel_path}")
-    _sel_mod = _sel_util.module_from_spec(_sel_spec)
-    _sel_sys.modules["config_flow_selectors"] = _sel_mod
+    _sel_mod = _iu.module_from_spec(_sel_spec)
+    _sys.modules["config_flow_selectors"] = _sel_mod
     _sel_spec.loader.exec_module(_sel_mod)
     build_boolean_selector = _sel_mod.build_boolean_selector
     build_number_selector = _sel_mod.build_number_selector
@@ -403,40 +460,18 @@ else:
     build_select_selector = _sel_mod.build_select_selector
     build_text_selector = _sel_mod.build_text_selector
     build_url_selector = _sel_mod.build_url_selector
+    map_connection_error = _sel_mod.map_connection_error
 
 
 __all__ = [
-    "CONF_PRIVACY_ACCEPTED",
-    "PRIVACY_TRANSLATIONS",
-    "STANDARD_FLOW_TRANSLATIONS",
-    "_extract_destinations",
-    "_extract_frequency",
-    "_extract_host",
-    "_extract_storage",
-    "_format_interval",
-    "_read_manifest",
-    "async_cached_lookup",
-    "async_discover_local_service",
-    "async_ensure_application_credentials",
-    "async_get_lan_gateways",
-    "build_boolean_selector",
-    "build_number_selector",
-    "build_panel_deep_link",
-    "build_password_selector",
-    "build_privacy_summary",
-    "build_section",
-    "build_select_selector",
-    "build_start_screen_summary",
-    "build_text_selector",
-    "build_url_selector",
-    "discover_companion_entries",
-    "format_external_apis",
-    "introspect_integration_package",
-    "is_hassio_environment",
-    "map_connection_error",
-    "normalize_hassio_discovery",
-    "parse_url_input",
-    "probe_candidate_hosts",
-    "probe_candidate_urls",
-    "read_local_api_token",
+    "CONF_PRIVACY_ACCEPTED", "PRIVACY_TRANSLATIONS", "STANDARD_FLOW_TRANSLATIONS",
+    "_extract_destinations", "_extract_frequency", "_extract_host", "_extract_storage",
+    "_format_interval", "_read_manifest", "async_cached_lookup", "async_discover_local_service",
+    "async_ensure_application_credentials", "async_get_lan_gateways", "build_boolean_selector",
+    "build_number_selector", "build_panel_deep_link", "build_password_selector",
+    "build_privacy_summary", "build_section", "build_select_selector",
+    "build_start_screen_summary", "build_text_selector", "build_url_selector",
+    "discover_companion_entries", "format_external_apis", "introspect_integration_package",
+    "is_hassio_environment", "map_connection_error", "normalize_hassio_discovery",
+    "parse_url_input", "probe_candidate_hosts", "probe_candidate_urls", "read_local_api_token",
 ]
