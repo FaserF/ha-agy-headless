@@ -103,6 +103,7 @@ export class AgyHeadlessPanel extends LitElement {
     readmeSectionId: repoMeta.readmeSections[0]?.id ?? "overview",
   };
   @state() private _cfg: ConfigViewState = { values: {} };
+  @state() private _preferredEntryId?: string;
   @state() private _snap?: AgySnapshot;
   @state() private _quotanap?: QuotaNapStatus;
   @state() private _quotanapLoading = false;
