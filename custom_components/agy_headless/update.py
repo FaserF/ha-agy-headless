@@ -298,9 +298,13 @@ class AgyHeadlessUpdateEntity(
 
     _attr_has_entity_name = True
     _attr_name = "Antigravity Headless"
-    _attr_title = "Antigravity Headless (Docker)"
-    _attr_icon = "mdi:docker"
-    _attr_supported_features = UpdateEntityFeature.RELEASE_NOTES
+    _attr_title = "Antigravity Headless"
+    _attr_icon = "mdi:server-network"
+    _attr_supported_features = (
+        UpdateEntityFeature.RELEASE_NOTES
+        | UpdateEntityFeature.INSTALL
+        | UpdateEntityFeature.PROGRESS
+    )
     _attr_release_url = AGY_HEADLESS_CHANGELOG_URL
 
     def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
@@ -392,6 +396,38 @@ class AgyHeadlessUpdateEntity(
         """Refresh installed version and (when TTL elapsed) upstream latest version."""
         await super().async_update()
         await self._async_refresh_latest_version()
+
+    async def async_install(
+        self, version: str | None, backup: bool, **kwargs: Any
+    ) -> None:
+        """Trigger remote Antigravity Headless OTA/bundle update on non-addon nodes."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        self._attr_in_progress = True
+        self._attr_update_percentage = 10
+        if getattr(self, "hass", None) is not None:
+            self.async_write_ha_state()
+        try:
+            res = await self._runtime.client.async_update_headless()
+            new_ver = str(
+                (res or {}).get("installed_version")
+                or (res or {}).get("version")
+                or ""
+            ).strip()
+            if new_ver:
+                self._last_installed_version = new_ver
+                if isinstance(self.coordinator.data, dict):
+                    self.coordinator.data["version"] = new_ver
+            self._attr_update_percentage = 100
+            if hasattr(self._runtime.health_coordinator, "async_request_refresh"):
+                await self._runtime.health_coordinator.async_request_refresh()
+        except Exception as err:
+            raise HomeAssistantError(f"Headless update failed: {err}") from err
+        finally:
+            self._attr_in_progress = False
+            self._attr_update_percentage = None
+            if getattr(self, "hass", None) is not None:
+                self.async_write_ha_state()
 
     async def async_release_notes(self) -> str | None:
         """Return Markdown update instructions and changelog link for Docker nodes."""

@@ -73,6 +73,7 @@ export interface AgyInstance {
   healthy: boolean;
   busy?: boolean;
   version?: string;
+  cluster_enabled?: boolean;
   active_account?: string;
   active_account_quota?: AccountQuota | null;
   quota_exhausted?: boolean;

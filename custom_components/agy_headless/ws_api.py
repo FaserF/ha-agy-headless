@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .cluster_ops import build_fleet_summary
 from .const import DOMAIN
+from .ws_admin import async_register_admin_ws
 from .ws_chat import (
     ws_cleanup_sessions,
     ws_send_prompt,
@@ -352,4 +353,5 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_quota_overview,
     ):
         websocket_api.async_register_command(hass, cmd)
+    async_register_admin_ws(hass)
     hass.data[f"{DOMAIN}_ws_registered"] = True

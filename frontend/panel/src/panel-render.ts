@@ -21,6 +21,7 @@ import {
   type CommandPaletteItem,
   type HaNavItem,
 } from "@faserf/ha-ui";
+import { renderAdminTab } from "./admin-tab";
 import { ENABLE_BUILTIN_CHAT, renderChatTab } from "./chat-tab";
 import { renderClusterTab } from "./cluster-tab";
 import { renderOverviewTab } from "./overview-tab";
@@ -63,6 +64,17 @@ export function renderOverview(host: any) {
       void host._loadQuotaNap("status");
     },
     onOpenCluster: () => (host._tab = "cluster"),
+    onOpenAdmin: (entryId) => {
+      if (entryId) host._selectedEntryId = entryId;
+      host._tab = "admin";
+      void host._loadAdminSettings(entryId);
+    },
+    onRenameNode: (entryId) => {
+      const cur = host._snap?.instances.find((i: any) => i.entry_id === entryId)?.name || "";
+      const next = globalThis.prompt?.("Rename node", cur)?.trim();
+      if (next && next !== cur) void host._renameNode(entryId, next);
+    },
+    onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
     onRefreshQuota: (entryId) => void host._refreshQuota(entryId),
     onSyncModels: () => void host._loadSessions(),
     onForceUpdate: () => void host._forceUpdateAgy(),
@@ -111,12 +123,13 @@ export function renderPanel(host: any) {
   const clusterAlertCount =
     (fleet?.auth_error_nodes?.length ?? 0) +
     Math.max(0, (fleet?.nodes_total ?? 0) - (fleet?.nodes_online ?? 0));
-  const tabs: HaNavItem<"overview" | "cluster" | "chat" | "quotapool" | "scrum" | "diagnostics">[] = [
+  const tabs: HaNavItem<"overview" | "cluster" | "chat" | "quotapool" | "scrum" | "admin" | "diagnostics">[] = [
     { id: "overview", label: "Overview", shortLabel: "Home", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
     { id: "cluster", label: "Cluster", shortLabel: "Fleet", badge: clusterAlertCount > 0 ? clusterAlertCount : undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v-3h2v3h2v2h-2v2h-2v-2h-2v-2z"/></svg>` },
     { id: "chat", label: "Remote", shortLabel: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
     { id: "quotapool", label: "Quota & Pool", shortLabel: "Quota", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
     { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
+    { id: "admin", label: "Admin", shortLabel: "Admin", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.14 7.14 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.03.31-.05.63-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>` },
     { id: "diagnostics", label: "Logs", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>` },
   ];
   const icon = svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`;
@@ -157,6 +170,12 @@ export function renderPanel(host: any) {
               onSyncTokens: () => void host._clusterSyncTokens(),
               onRebalance: () => void host._clusterRebalance(),
               onRefreshNode: (entryId) => void host._refreshQuota(entryId),
+              onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
+              onRenameNode: (entryId) => {
+                const cur = host._snap?.instances.find((i: any) => i.entry_id === entryId)?.name || "";
+                const next = globalThis.prompt?.("Rename node", cur)?.trim();
+                if (next && next !== cur) void host._renameNode(entryId, next);
+              },
               onSwitchNode: (entryId) => void host._clusterSwitchNode(entryId),
               onSelectNode: (entryId) => {
                 host._selectedEntryId = entryId;
@@ -254,6 +273,53 @@ export function renderPanel(host: any) {
               })
               : host._tab === "scrum"
                 ? html`<agy-scrum-tab .hass=${host.hass}></agy-scrum-tab>`
+                : host._tab === "admin"
+                  ? renderAdminTab({
+                      loaded: Boolean(host._snap),
+                      instances: host._snap?.instances ?? [],
+                      selected: inst,
+                      settings: host._adminSettings,
+                      loading: host._adminLoading,
+                      saving: host._adminSaving,
+                      busy: host._busy,
+                      error: host._adminError,
+                      renameDraft: host._adminRenameDraft,
+                      cliJson: host._adminCliJson,
+                      mcpName: host._adminMcpName,
+                      mcpType: host._adminMcpType,
+                      mcpTarget: host._adminMcpTarget,
+                      onSelectNode: (entryId) => void host._loadAdminSettings(entryId),
+                      onReload: () => void host._loadAdminSettings(inst?.entry_id),
+                      onRenameDraft: (v) => (host._adminRenameDraft = v),
+                      onRenameSave: () => void host._renameNode(inst?.entry_id),
+                      onToggleCluster: (en) => void host._saveAdminSettings({ cluster_enabled: en }, inst?.entry_id),
+                      onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
+                      onSwitchAccount: (em) => void host._switchAccount(em),
+                      onSyncCluster: () => void host._clusterSyncTokens(),
+                      onRebalanceCluster: () => void host._clusterRebalance(),
+                      onCliJsonChange: (v) => (host._adminCliJson = v),
+                      onSaveCliField: (patch) => void host._saveAdminSettings({ agy_settings: patch }, inst?.entry_id),
+                      onSaveCliJson: () => {
+                        try {
+                          const parsed = JSON.parse(host._adminCliJson || "{}");
+                          void host._saveAdminSettings({ agy_settings: parsed }, inst?.entry_id);
+                        } catch {
+                          host._err = "Invalid CLI settings JSON.";
+                        }
+                      },
+                      onAction: (action, args) => void host._runAdminAction(action, args, inst?.entry_id),
+                      onMcpField: (field, value) => {
+                        if (field === "name") host._adminMcpName = value;
+                        else if (field === "type") host._adminMcpType = value === "stdio" ? "stdio" : "http";
+                        else host._adminMcpTarget = value;
+                      },
+                      onAddMcp: () => {
+                        const target = host._adminMcpTarget.trim();
+                        void host._runAdminAction("mcp_add", { name: host._adminMcpName.trim(), target }, inst?.entry_id);
+                        host._adminMcpName = "";
+                        host._adminMcpTarget = "";
+                      },
+                    })
                 : host._tab === "diagnostics"
                   ? renderDiagnostics(host)
                   : html`
@@ -328,6 +394,7 @@ export function renderPanel(host: any) {
           void host._loadQuotaNap("status");
           void host._loadUsage();
         }
+        if (id === "admin") void host._loadAdminSettings();
         if (ENABLE_BUILTIN_CHAT && id === "chat") void host._loadSessions();
       },
       "Antigravity sections",
@@ -389,6 +456,7 @@ export function renderPanel(host: any) {
         { id: "tab-accounts", title: "Quota & Pool — Accounts", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "pool"; void host._loadQuotaNap("status"); } },
         { id: "tab-quotanap", title: "Quota & Pool — Guardrails & Usage", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "usage"; void host._loadQuotaNap("status"); void host._loadUsage(); } },
         { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (host._tab = "scrum") },
+        { id: "tab-admin", title: "Admin Control Center", group: "Navigate", run: () => { host._tab = "admin"; void host._loadAdminSettings(); } },
         { id: "act-sync-tokens", title: "Sync Cluster Tokens", group: "Action", run: () => void host._clusterSyncTokens() },
         { id: "act-rebalance", title: "Rebalance Cluster Accounts", group: "Action", run: () => void host._clusterRebalance() },
         { id: "act-refresh", title: "Refresh Account Pool", group: "Action", run: () => void host._refreshQuota(inst?.entry_id) },

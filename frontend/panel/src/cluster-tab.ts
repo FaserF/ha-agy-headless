@@ -17,6 +17,8 @@ export interface ClusterTabOptions {
   onSyncTokens: () => void;
   onRebalance: () => void;
   onRefreshNode: (entryId: string) => void;
+  onForceQuota?: (entryId: string) => void;
+  onRenameNode?: (entryId: string) => void;
   onSwitchNode: (entryId: string) => void;
   onSelectNode: (entryId: string) => void;
 }
@@ -151,10 +153,13 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
               ])}
               <div class="row-between" style="margin-top:8px">
                 ${renderStatusPill(diag.text, diag.tone)}
-                <div style="display:flex;gap:6px">
-                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 10px;font-size:0.74rem" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
-                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 10px;font-size:0.74rem" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
-                  <button class="ha-ui-btn primary" style="min-height:30px;padding:3px 10px;font-size:0.74rem" ?disabled=${opts.busy} @click=${() => opts.onRefreshNode(inst.entry_id)}>Refresh</button>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+                  ${opts.onRenameNode
+                    ? html`<button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
+                    : nothing}
+                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
+                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
+                  <button class="ha-ui-btn primary" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
                 </div>
               </div>
             </div>

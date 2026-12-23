@@ -15,6 +15,14 @@ import {
   type HaChatMessage,
   type HaChatSessionItem,
 } from "@faserf/ha-ui";
+import {
+  forceQuotaProbe,
+  loadAdminSettings,
+  renameNode,
+  runAdminAction,
+  saveAdminSettings,
+  type NormalizedAdminSettings,
+} from "./admin-actions";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
 import { ENABLE_BUILTIN_CHAT } from "./chat-tab";
 import {
@@ -51,7 +59,7 @@ import { type QuotaPoolSubTab } from "./quota-pool-tab";
 import { type UsageSummary } from "./quotanap-tab";
 import type { AgyInstance, AgySnapshot, HassLike, QuotaNapStatus } from "./types";
 
-type TabId = "chat" | "overview" | "cluster" | "quotapool" | "scrum" | "diagnostics" | "system";
+type TabId = "chat" | "overview" | "cluster" | "quotapool" | "scrum" | "admin" | "diagnostics" | "system";
 
 @customElement("agy-headless-panel")
 export class AgyHeadlessPanel extends LitElement {
@@ -116,6 +124,15 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _poolFilter: PoolFilter = "all";
   @state() private _poolSort: PoolSort = "priority";
   @state() private _poolQuery = "";
+  @state() private _adminSettings: NormalizedAdminSettings | null = null;
+  @state() private _adminLoading = false;
+  @state() private _adminSaving = false;
+  @state() private _adminError = "";
+  @state() private _adminRenameDraft = "";
+  @state() private _adminCliJson = "{}";
+  @state() private _adminMcpName = "";
+  @state() private _adminMcpType: "http" | "stdio" = "http";
+  @state() private _adminMcpTarget = "";
 
   private get _activeInst(): AgyInstance | undefined {
     const list = this._snap?.instances ?? [];
@@ -223,6 +240,11 @@ export class AgyHeadlessPanel extends LitElement {
   private _clusterSyncTokens(): Promise<void> { return clusterSyncTokens(this); }
   private _clusterRebalance(): Promise<void> { return clusterRebalance(this); }
   private _clusterSwitchNode(entryId: string): Promise<void> { return clusterSwitchNode(this, entryId); }
+  private _loadAdminSettings(entryId?: string): Promise<void> { return loadAdminSettings(this, entryId); }
+  private _renameNode(entryId?: string, newName?: string): Promise<void> { return renameNode(this, entryId, newName); }
+  private _saveAdminSettings(patch: Record<string, unknown>, entryId?: string): Promise<void> { return saveAdminSettings(this, patch, entryId); }
+  private _runAdminAction(action: string, args: Record<string, unknown> = {}, entryId?: string): Promise<void> { return runAdminAction(this, action, args, entryId); }
+  private _forceQuotaProbe(entryId?: string): Promise<void> { return forceQuotaProbe(this, entryId); }
 
   render() {
     return renderPanel(this);

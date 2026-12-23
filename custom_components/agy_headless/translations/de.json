@@ -29,6 +29,14 @@
           "oauth_json": "OAuth Token JSON (optional)"
         }
       },
+      "zeroconf_confirm": {
+        "title": "Erkannter Antigravity-Node: {name}",
+        "description": "Mit **{name}** unter `{url}` verbinden. Cluster-Sync ist für automatisch erkannte Geräte standardmäßig deaktiviert und kann jederzeit im Admin-Tab aktiviert werden.",
+        "data": {
+          "name": "Node-Name",
+          "cluster_enabled": "Cluster-Teilnahme aktivieren"
+        }
+      },
       "privacy": {
         "title": "Datenverarbeitung & Datenschutz",
         "description": "**{integration_name}** — Transparenz-Übersicht:\n\n- **Verarbeitete Daten:** {data_scope}\n- **Externe APIs / Datenquellen:** {external_apis}\n- **Ziel:** {destination}\n- **Aktualisierung:** {frequency}\n- **Lokale Speicherung:** {storage}\n\n{sentinel_status_hint}",

@@ -246,7 +246,6 @@ async def test_update_entity_install_progress_and_mismatch_error() -> None:
     const_mod = _load_pkg_module("const", "const.py")
     cache_mod = _load_pkg_module("cache", "cache.py")
     update_mod = _load_pkg_module("update", "update.py")
-    ha_exc = sys.modules["homeassistant.exceptions"]
 
     shared_cache = cache_mod.GitHubReleaseCache({"latest_version": "1.5.31"})
     client = MagicMock()
@@ -268,7 +267,7 @@ async def test_update_entity_install_progress_and_mismatch_error() -> None:
 
     with (
         patch("asyncio.sleep", AsyncMock()),
-        pytest.raises(ha_exc.HomeAssistantError, match="still 1.5.30"),
+        pytest.raises(update_mod.HomeAssistantError, match="still 1.5.30"),
     ):
         await ent.async_install(None, False)
     assert ent._attr_in_progress is False

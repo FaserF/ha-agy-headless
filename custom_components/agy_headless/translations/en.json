@@ -29,6 +29,14 @@
           "oauth_json": "OAuth Token JSON (optional)"
         }
       },
+      "zeroconf_confirm": {
+        "title": "Discovered Antigravity Node: {name}",
+        "description": "Connect to **{name}** at `{url}`. Cluster sync is disabled by default for auto-discovered devices and can be enabled anytime in the Admin tab.",
+        "data": {
+          "name": "Node Name",
+          "cluster_enabled": "Enable Cluster Participation"
+        }
+      },
       "privacy": {
         "title": "Data Processing & Privacy",
         "description": "**{integration_name}** — Transparency Summary:\n\n- **Data processed:** {data_scope}\n- **External APIs / Data sources:** {external_apis}\n- **Destination:** {destination}\n- **Update frequency:** {frequency}\n- **Local storage:** {storage}\n\n{sentinel_status_hint}",

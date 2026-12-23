@@ -23,6 +23,9 @@ export interface OverviewTabOptions {
   onOpenChat: () => void;
   onOpenPool: () => void;
   onOpenCluster?: () => void;
+  onOpenAdmin?: (entryId?: string) => void;
+  onRenameNode?: (entryId: string) => void;
+  onForceQuota?: (entryId: string) => void;
   onRefreshQuota: (entryId: string) => void;
   onSyncModels: () => void;
   onForceUpdate: () => void;
@@ -154,9 +157,15 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
           ${(opts.nodeCount ?? 0) > 1 && opts.onOpenCluster
             ? html`<button class="ha-ui-btn" @click=${opts.onOpenCluster}>Cluster (${opts.nodeCount})</button>`
             : nothing}
+          ${opts.onOpenAdmin
+            ? html`<button class="ha-ui-btn" @click=${() => opts.onOpenAdmin!(inst.entry_id)}>Admin</button>`
+            : nothing}
+          ${opts.onRenameNode
+            ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
+            : nothing}
           <button class="ha-ui-btn" @click=${opts.onOpenChat}>Open Remote</button>
-          <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onRefreshQuota(inst.entry_id)}>
-            Refresh Quota
+          <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshQuota(inst.entry_id))}>
+            Force Quota
           </button>
         `,
       })}

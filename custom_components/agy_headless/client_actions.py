@@ -254,6 +254,37 @@ class AgyHeadlessActionsMixin:
             raise CannotConnectError(detail)
         return data if isinstance(data, dict) else {"ok": True}
 
+    async def async_update_headless(self) -> dict[str, Any]:
+        """Trigger remote Antigravity Headless OTA/bundle update on non-addon nodes."""
+        try:
+            data = await self._post_action("api/update-headless", payload={}, timeout=190)
+        except CannotConnectError as err:
+            if "404" not in str(err):
+                raise
+            data = await self._post_action("update-headless", payload={}, timeout=190)
+        if isinstance(data, dict) and data.get("ok") is False:
+            detail = str(data.get("error") or data.get("detail") or "Headless update failed")
+            raise CannotConnectError(detail)
+        return data if isinstance(data, dict) else {"ok": True}
+
+    async def async_rename_node(self, remote_name: str) -> dict[str, Any]:
+        """Persist and apply a new `AGY_REMOTE_NAME` on the target node."""
+        return await self._post_action(
+            "api/node/rename", payload={"remote_name": remote_name}, timeout=25
+        )
+
+    async def async_get_settings(self) -> dict[str, Any]:
+        """Fetch CLI settings, plugins, skills, MCP servers, and options from the node."""
+        return await self.async_scrum_request("GET", "/api/settings", timeout=20)
+
+    async def async_update_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Apply settings, options, or allow-listed CLI actions on the target node."""
+        return await self.async_scrum_request("POST", "/api/settings", payload=payload, timeout=35)
+
+    async def async_force_quota_probe(self) -> dict[str, Any]:
+        """Trigger an immediate live quota probe on the target node."""
+        return await self.async_scrum_request("GET", "/api/accounts/quotas?force=1", timeout=60)
+
     def _ingress_api_url(self, path: str) -> str:
         """Resolve the add-on/remote Ingress server (:7681) URL for Scrum & Repo APIs."""
         base = self._addon_status_url or self._status_url

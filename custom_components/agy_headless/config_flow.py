@@ -21,6 +21,7 @@ from .const import (
     CONF_ADDON_SLUG,
     CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
+    CONF_CLUSTER_ENABLED,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
     CONF_FREE_TIER_SCAN_INTERVAL,
@@ -234,6 +235,60 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
                     CONF_STATUS_URL: status_url,
                 }
             ),
+        )
+
+    async def async_step_zeroconf(
+        self, discovery_info: Any
+    ) -> ConfigFlowResult:
+        """Auto-discover Antigravity Headless nodes on the LAN via mDNS (`_agy-headless._tcp.local.`)."""
+        host = str(getattr(discovery_info, "host", "") or "").strip()
+        port = int(getattr(discovery_info, "port", 7681) or 7681)
+        props = getattr(discovery_info, "properties", None) or {}
+        node_id = str(props.get("node") or host).strip()
+        remote_name = str(props.get("remote_name") or node_id or "Antigravity Node").strip()
+        runtime = str(props.get("runtime") or "remote").strip()
+        unique_id = f"zeroconf_{node_id}_{host}".lower()
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured(
+            updates={CONF_STATUS_URL: f"http://{host}:{port}/status"}
+        )
+        self._zeroconf_data = {
+            CONF_NAME: remote_name,
+            CONF_INSTANCE_TYPE: INSTANCE_TYPE_REMOTE,
+            CONF_ADDON_SLUG: DEFAULT_ADDON_SLUG,
+            CONF_STATUS_URL: f"http://{host}:{port}/status",
+            CONF_CLUSTER_ENABLED: False,
+            "runtime": runtime,
+        }
+        self.context["title_placeholders"] = {"name": remote_name}
+        return await self.async_step_zeroconf_confirm()
+
+    async def async_step_zeroconf_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm auto-discovered LAN/Android node (cluster disabled by default)."""
+        data = dict(getattr(self, "_zeroconf_data", {}))
+        name = str(data.get(CONF_NAME) or "Antigravity Node")
+        if user_input is not None:
+            data[CONF_NAME] = str(user_input.get(CONF_NAME) or name).strip() or name
+            data[CONF_CLUSTER_ENABLED] = bool(user_input.get(CONF_CLUSTER_ENABLED, False))
+            data.pop("runtime", None)
+            return self.async_create_entry(title=data[CONF_NAME], data=data)
+        return self.async_show_form(
+            step_id="zeroconf_confirm",
+            data_schema=cast(
+                Any,
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_NAME, default=name): str,
+                        vol.Optional(CONF_CLUSTER_ENABLED, default=False): bool,
+                    }
+                ),
+            ),
+            description_placeholders={
+                "name": name,
+                "url": str(data.get(CONF_STATUS_URL) or ""),
+            },
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
