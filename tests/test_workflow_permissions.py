@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from scripts import fleet_template_sync as sync
+from scripts import template_sync_workflows as sync
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WF_DIR = REPO_ROOT / ".github" / "workflows"
