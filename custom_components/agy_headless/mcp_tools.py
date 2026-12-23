@@ -22,6 +22,17 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+def _device_name(device_info: Any) -> str | None:
+    """Read DeviceInfo.name without using deprecated dict-style .get()."""
+    if device_info is None:
+        return None
+    if isinstance(device_info, dict):
+        val = device_info.get("name")
+    else:
+        val = getattr(device_info, "name", None)
+    return str(val) if val is not None else None
+
+
 def _iter_runtimes(
     hass: HomeAssistant, node_filter: str | None = None
 ) -> list[tuple[str, AgyHeadlessRuntimeData]]:
@@ -36,7 +47,7 @@ def _iter_runtimes(
             results.append((eid, typed))
             continue
         hdata = typed.health_coordinator.data or {}
-        name = str(typed.device_info.get("name") or "").lower()
+        name = (_device_name(typed.device_info) or "").lower()
         node = str(hdata.get("node") or "").lower()
         remote = str(hdata.get("remote_name") or "").lower()
         if target in {eid.lower(), name, node, remote} or target in name or target in node:
@@ -71,7 +82,7 @@ def _node_summary(eid: str, rt: AgyHeadlessRuntimeData) -> dict[str, Any]:
     q = rt.quota_coordinator.data or {}
     return {
         "entry_id": eid,
-        "name": rt.device_info.get("name"),
+        "name": _device_name(rt.device_info),
         "node": h.get("node") or q.get("node"),
         "remote_name": h.get("remote_name"),
         "instance_type": rt.instance_type,
@@ -112,13 +123,13 @@ def _aggregate_fleet_quota(hass: HomeAssistant) -> dict[str, Any]:
     for eid, rt in _iter_runtimes(hass):
         h = rt.health_coordinator.data or {}
         q = rt.quota_coordinator.data or {}
-        node_label = str(h.get("node") or rt.device_info.get("name") or eid)
+        node_label = str(h.get("node") or _device_name(rt.device_info) or eid)
         active = q.get("active_account") or h.get("active_account")
         node_assignments.append(
             {
                 "entry_id": eid,
                 "node": node_label,
-                "name": rt.device_info.get("name"),
+                "name": _device_name(rt.device_info),
                 "active_account": active,
                 "running": bool(h.get("running") or h.get("acp_running")),
                 "quota_exhausted": bool(q.get("quota_exhausted")),
@@ -254,7 +265,7 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
                 await rt.quota_coordinator.async_force_refresh()
             else:
                 await rt.quota_coordinator.async_manual_refresh()
-            refreshed.append(str(rt.device_info.get("name") or eid))
+            refreshed.append(str(_device_name(rt.device_info) or eid))
         return {"ok": True, "refreshed_nodes": refreshed, "quota": _aggregate_fleet_quota(hass)}
 
     @core.tool(
@@ -285,10 +296,10 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
                     auto_resume=bool(auto_resume) if auto_resume is not None else None,
                 )
                 await rt.quota_coordinator.async_force_refresh()
-                results.append({"entry_id": eid, "node": rt.device_info.get("name"), "ok": True, "result": res})
+                results.append({"entry_id": eid, "node": _device_name(rt.device_info), "ok": True, "result": res})
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Fleet switch failed on %s: %s", eid, err)
-                results.append({"entry_id": eid, "node": rt.device_info.get("name"), "ok": False, "error": str(err)})
+                results.append({"entry_id": eid, "node": _device_name(rt.device_info), "ok": False, "error": str(err)})
         return {"ok": any(r["ok"] for r in results), "results": results}
 
     @core.tool(
@@ -331,7 +342,7 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         restarted: list[str] = []
         for eid, rt in _iter_runtimes(hass, args.get("node")):
             await rt.client.async_restart()
-            restarted.append(str(rt.device_info.get("name") or eid))
+            restarted.append(str(_device_name(rt.device_info) or eid))
         return {"ok": bool(restarted), "restarted": restarted}
 
     @core.tool(
@@ -348,7 +359,7 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
             items.append(
                 {
                     "entry_id": eid,
-                    "node": h.get("node") or rt.device_info.get("name"),
+                    "node": h.get("node") or _device_name(rt.device_info),
                     "running": bool(h.get("running") or h.get("acp_running")),
                     "active_session_id": h.get("active_session_id"),
                     "unfinished_tasks_count": int(h.get("unfinished_tasks_count") or 0),

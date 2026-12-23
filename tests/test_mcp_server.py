@@ -15,7 +15,10 @@ from custom_components.agy_headless.const import (
     DOMAIN,
 )
 from custom_components.agy_headless.mcp_server import _resolve_mcp_config
-from custom_components.agy_headless.mcp_tools import build_agy_fleet_mcp_core
+from custom_components.agy_headless.mcp_tools import (
+    _device_name,
+    build_agy_fleet_mcp_core,
+)
 
 
 def _fake_hass() -> SimpleNamespace:
@@ -28,7 +31,7 @@ def _fake_hass() -> SimpleNamespace:
     rt = SimpleNamespace(
         client=client,
         instance_type="addon",
-        device_info={"name": "HA Node"},
+        device_info=SimpleNamespace(name="HA Node"),
         health_coordinator=SimpleNamespace(
             last_update_success=True,
             async_refresh=AsyncMock(),
@@ -117,6 +120,10 @@ async def test_fleet_mcp_tools_and_switch() -> None:
     )
     switch_data = json.loads(switch_res["result"]["content"][0]["text"])  # type: ignore[index]
     assert switch_data["ok"] is True
+    assert switch_data["results"][0]["node"] == "HA Node"
+    assert _device_name(SimpleNamespace(name="Obj Node")) == "Obj Node"
+    assert _device_name({"name": "Dict Node"}) == "Dict Node"
+    assert _device_name(None) is None
 
     ro_block = await core.handle_jsonrpc(
         {
