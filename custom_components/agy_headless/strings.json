@@ -18,7 +18,10 @@
           "jitter_seconds": "Random Polling Jitter (seconds)",
           "fallback_provider": "Fallback Provider Name",
           "allow_free_accounts": "Allow Free-Tier Accounts for Auto-Switch",
-          "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)"
+          "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)",
+          "mcp_enabled": "Enable Fleet MCP Server (/api/agy_headless/mcp)",
+          "mcp_api_token": "MCP API Token (auto-generated if empty when enabled)",
+          "mcp_read_only": "MCP Read-Only Mode"
         }
       },
       "reauth_confirm": {
@@ -96,7 +99,10 @@
           "jitter_seconds": "Random Polling Jitter (seconds)",
           "fallback_provider": "Fallback Provider Name",
           "allow_free_accounts": "Allow Free-Tier Accounts for Auto-Switch",
-          "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)"
+          "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)",
+          "mcp_enabled": "Enable Fleet MCP Server (/api/agy_headless/mcp)",
+          "mcp_api_token": "MCP API Token (auto-generated if empty when enabled)",
+          "mcp_read_only": "MCP Read-Only Mode"
         }
       },
       "integrations": {

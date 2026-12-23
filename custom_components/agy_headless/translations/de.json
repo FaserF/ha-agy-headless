@@ -18,7 +18,10 @@
           "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
           "fallback_provider": "Fallback-Provider-Name",
           "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
-          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
+          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)",
+          "mcp_enabled": "Fleet-MCP-Server aktivieren (/api/agy_headless/mcp)",
+          "mcp_api_token": "MCP-API-Token (wird bei Aktivierung automatisch erzeugt, wenn leer)",
+          "mcp_read_only": "MCP-Schreibschutzmodus"
         }
       },
       "reauth_confirm": {
@@ -96,7 +99,10 @@
           "jitter_seconds": "Zufaelliger Polling-Jitter (Sekunden)",
           "fallback_provider": "Fallback-Provider-Name",
           "allow_free_accounts": "Free-Tier-Konten fuer Auto-Switch erlauben",
-          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)"
+          "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)",
+          "mcp_enabled": "Fleet-MCP-Server aktivieren (/api/agy_headless/mcp)",
+          "mcp_api_token": "MCP-API-Token (wird bei Aktivierung automatisch erzeugt, wenn leer)",
+          "mcp_read_only": "MCP-Schreibschutzmodus"
         }
       },
       "integrations": {

@@ -52,6 +52,7 @@ from .const import (
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
 from .frontend.panel import async_setup_panel
 from .ha_sentinel_discovery import async_register_with_ha_sentinel
+from .mcp_server import async_setup_mcp_server
 from .services import async_register_services
 from .ws_api import async_register_ws_api
 from .ws_node import async_register_node_views
@@ -270,6 +271,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_register_services(hass)
     async_register_ws_api(hass)
     async_register_node_views(hass)
+    async_setup_mcp_server(hass)
     if hasattr(hass, "http"):
         entry.async_on_unload(await async_setup_panel(hass, entry_id=entry.entry_id))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

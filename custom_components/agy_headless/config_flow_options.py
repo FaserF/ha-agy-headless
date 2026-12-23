@@ -26,6 +26,9 @@ from .const import (
     CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_JITTER_SECONDS,
+    CONF_MCP_API_TOKEN,
+    CONF_MCP_ENABLED,
+    CONF_MCP_READ_ONLY,
     CONF_MCPHUB_API_KEY,
     CONF_MCPHUB_ENABLED,
     CONF_MCPHUB_URL,
@@ -98,6 +101,11 @@ def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
         int(out.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL)),
     )
     out[CONF_ALLOW_FREE_ACCOUNTS] = bool(out.get(CONF_ALLOW_FREE_ACCOUNTS, False))
+    try:
+        from faserf_ha_templates.mcp_server_base import ensure_ha_mcp_token  # type: ignore[import-not-found]
+    except ImportError:
+        from .mcp_server_base import ensure_ha_mcp_token
+    ensure_ha_mcp_token(out)
     return out
 
 
@@ -158,6 +166,18 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             ): vol.All(
                 vol.Coerce(int), vol.Range(min=MIN_FREE_TIER_SCAN_INTERVAL, max=2592000)
             ),
+            vol.Optional(
+                CONF_MCP_ENABLED,
+                default=bool(defaults.get(CONF_MCP_ENABLED, False)),
+            ): bool,
+            vol.Optional(
+                CONF_MCP_API_TOKEN,
+                default=str(defaults.get(CONF_MCP_API_TOKEN, "")),
+            ): build_password_selector(),
+            vol.Optional(
+                CONF_MCP_READ_ONLY,
+                default=bool(defaults.get(CONF_MCP_READ_ONLY, False)),
+            ): bool,
         }
     )
 

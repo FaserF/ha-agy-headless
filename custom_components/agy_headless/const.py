@@ -68,6 +68,9 @@ CONF_HA_CHAT_ROTATE_AFTER_MESSAGES = "ha_chat_rotate_after_messages"
 CONF_HA_CHAT_AUTO_CLEANUP = "ha_chat_auto_cleanup"
 CONF_CLUSTER_ENABLED = "cluster_enabled"
 CONF_IS_PRIMARY_NODE = "is_primary_node"
+CONF_MCP_ENABLED = "mcp_enabled"
+CONF_MCP_API_TOKEN = "mcp_api_token"
+CONF_MCP_READ_ONLY = "mcp_read_only"
 
 DEFAULT_HA_CHAT_PROJECT_NAME = "Home Assistant Chats"
 DEFAULT_HA_CHAT_MAX_KEEP = 2
