@@ -223,7 +223,7 @@ async def test_shared_github_check_runs_once_across_three_nodes() -> None:
 async def test_update_cli_raises_when_ok_false() -> None:
     """async_update_cli must raise CannotConnectError when backend returns ok=False."""
     const_mod = _load_pkg_module("const", "const.py")
-    exc_mod = _load_pkg_module("exceptions", "exceptions.py")
+    _load_pkg_module("exceptions", "exceptions.py")
     _load_pkg_module("client_actions", "client_actions.py")
     client_mod = _load_pkg_module("client", "client.py")
 
@@ -236,7 +236,7 @@ async def test_update_cli_raises_when_ok_false() -> None:
         return_value={"ok": False, "error": "installer_failed"}
     )
 
-    with pytest.raises(exc_mod.CannotConnectError, match="installer_failed"):
+    with pytest.raises(client_mod.CannotConnectError, match="installer_failed"):
         await client.async_update_cli()
 
 
