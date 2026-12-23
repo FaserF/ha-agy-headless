@@ -224,12 +224,13 @@ async def test_update_cli_raises_when_ok_false() -> None:
     """async_update_cli must raise CannotConnectError when backend returns ok=False."""
     const_mod = _load_pkg_module("const", "const.py")
     exc_mod = _load_pkg_module("exceptions", "exceptions.py")
+    _load_pkg_module("client_actions", "client_actions.py")
     client_mod = _load_pkg_module("client", "client.py")
 
     client = client_mod.AgyHeadlessClient(
         session=MagicMock(),
         instance_type=const_mod.INSTANCE_TYPE_REMOTE,
-        status_url="http://worker.example.com:8091/status",
+        status_url="http://worker.example.com:7681/status",
     )
     client._post_action = AsyncMock(
         return_value={"ok": False, "error": "installer_failed"}
@@ -424,26 +425,38 @@ async def test_headless_update_entity_only_for_non_addon() -> None:
             github_lock=asyncio.Lock(),
         )
 
+    import tempfile
+
     addon_added: list[object] = []
     addon_hass = types.SimpleNamespace(
+        config=types.SimpleNamespace(
+            path=lambda *p: str(Path(tempfile.gettempdir()).joinpath(*p))
+        ),
         data={
             const_mod.DOMAIN: {"e_addon": _make_runtime(const_mod.INSTANCE_TYPE_ADDON)}
-        }
+        },
     )
     addon_entry = types.SimpleNamespace(entry_id="e_addon")
     await update_mod.async_setup_entry(addon_hass, addon_entry, addon_added.extend)
-    assert [type(e).__name__ for e in addon_added] == ["AgyCliUpdateEntity"]
+    assert [type(e).__name__ for e in addon_added] == [
+        "AgyCliUpdateEntity",
+        "FaserFIntegrationSelfUpdateEntity",
+    ]
 
     remote_added: list[object] = []
     remote_rt = _make_runtime(const_mod.INSTANCE_TYPE_REMOTE)
     remote_hass = types.SimpleNamespace(
-        data={const_mod.DOMAIN: {"e_remote": remote_rt}}
+        config=types.SimpleNamespace(
+            path=lambda *p: str(Path(tempfile.gettempdir()).joinpath(*p))
+        ),
+        data={const_mod.DOMAIN: {"e_remote": remote_rt}},
     )
     remote_entry = types.SimpleNamespace(entry_id="e_remote")
     await update_mod.async_setup_entry(remote_hass, remote_entry, remote_added.extend)
     assert [type(e).__name__ for e in remote_added] == [
         "AgyCliUpdateEntity",
         "AgyHeadlessUpdateEntity",
+        "FaserFIntegrationSelfUpdateEntity",
     ]
 
     headless_ent = remote_added[1]

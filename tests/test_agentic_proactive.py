@@ -161,9 +161,12 @@ def test_event_collapser_and_proactive_bus_events() -> None:
         sys.modules["homeassistant.helpers.issue_registry"] = ha_ir
         sys.modules["homeassistant.helpers.storage"] = ha_storage
         sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
-        for mod_name in ("const", "exceptions", "cache", "client", "coordinator"):
+        for mod_name in ("const", "exceptions", "cache", "client", "coordinator_health", "coordinator"):
+            mod_path = ROOT / f"{mod_name}.py"
+            if not mod_path.exists():
+                continue
             spec = importlib.util.spec_from_file_location(
-                f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
+                f"custom_components.agy_headless.{mod_name}", mod_path
             )
             assert spec and spec.loader
             mod = importlib.util.module_from_spec(spec)
