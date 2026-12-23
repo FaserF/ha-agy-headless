@@ -49,7 +49,8 @@ async def ws_node_settings_get(
     entry = hass.config_entries.async_get_entry(entry_id)
     cluster_enabled = bool(
         (entry.options if entry else {}).get(
-            CONF_CLUSTER_ENABLED, (entry.data if entry else {}).get(CONF_CLUSTER_ENABLED, True)
+            CONF_CLUSTER_ENABLED,
+            (entry.data if entry else {}).get(CONF_CLUSTER_ENABLED, True),
         )
     )
     connection.send_result(
@@ -89,11 +90,16 @@ async def ws_node_settings_set(
         return
     entry = hass.config_entries.async_get_entry(entry_id)
     if "cluster_enabled" in patch and entry is not None:
-        new_opts = {**entry.options, CONF_CLUSTER_ENABLED: bool(patch["cluster_enabled"])}
+        new_opts = {
+            **entry.options,
+            CONF_CLUSTER_ENABLED: bool(patch["cluster_enabled"]),
+        }
         hass.config_entries.async_update_entry(entry, options=new_opts)
     remote_patch = {k: v for k, v in patch.items() if k != "cluster_enabled"}
     if not remote_patch:
-        connection.send_result(msg["id"], {"ok": True, "entry_id": entry_id, "result": {"ok": True}})
+        connection.send_result(
+            msg["id"], {"ok": True, "entry_id": entry_id, "result": {"ok": True}}
+        )
         return
     try:
         res = await rt.client.async_update_settings(remote_patch)
@@ -123,7 +129,9 @@ async def ws_node_rename(
     entry_id = str(msg["entry_id"])
     new_name = " ".join(str(msg["remote_name"]).strip().split())
     if not new_name:
-        connection.send_error(msg["id"], "invalid_name", "remote_name must not be empty")
+        connection.send_error(
+            msg["id"], "invalid_name", "remote_name must not be empty"
+        )
         return
     rt = _get_runtime(hass, entry_id)
     if rt is None:
@@ -140,7 +148,8 @@ async def ws_node_rename(
     if hasattr(rt.health_coordinator, "async_request_refresh"):
         await rt.health_coordinator.async_request_refresh()
     connection.send_result(
-        msg["id"], {"ok": True, "entry_id": entry_id, "remote_name": new_name, "result": res}
+        msg["id"],
+        {"ok": True, "entry_id": entry_id, "remote_name": new_name, "result": res},
     )
 
 

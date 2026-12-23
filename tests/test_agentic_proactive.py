@@ -161,7 +161,14 @@ def test_event_collapser_and_proactive_bus_events() -> None:
         sys.modules["homeassistant.helpers.issue_registry"] = ha_ir
         sys.modules["homeassistant.helpers.storage"] = ha_storage
         sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
-        for mod_name in ("const", "exceptions", "cache", "client", "coordinator_health", "coordinator"):
+        for mod_name in (
+            "const",
+            "exceptions",
+            "cache",
+            "client",
+            "coordinator_health",
+            "coordinator",
+        ):
             mod_path = ROOT / f"{mod_name}.py"
             if not mod_path.exists():
                 continue

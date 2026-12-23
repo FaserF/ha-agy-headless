@@ -257,13 +257,17 @@ class AgyHeadlessActionsMixin:
     async def async_update_headless(self) -> dict[str, Any]:
         """Trigger remote Antigravity Headless OTA/bundle update on non-addon nodes."""
         try:
-            data = await self._post_action("api/update-headless", payload={}, timeout=190)
+            data = await self._post_action(
+                "api/update-headless", payload={}, timeout=190
+            )
         except CannotConnectError as err:
             if "404" not in str(err):
                 raise
             data = await self._post_action("update-headless", payload={}, timeout=190)
         if isinstance(data, dict) and data.get("ok") is False:
-            detail = str(data.get("error") or data.get("detail") or "Headless update failed")
+            detail = str(
+                data.get("error") or data.get("detail") or "Headless update failed"
+            )
             raise CannotConnectError(detail)
         return data if isinstance(data, dict) else {"ok": True}
 
@@ -279,11 +283,15 @@ class AgyHeadlessActionsMixin:
 
     async def async_update_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Apply settings, options, or allow-listed CLI actions on the target node."""
-        return await self.async_scrum_request("POST", "/api/settings", payload=payload, timeout=35)
+        return await self.async_scrum_request(
+            "POST", "/api/settings", payload=payload, timeout=35
+        )
 
     async def async_force_quota_probe(self) -> dict[str, Any]:
         """Trigger an immediate live quota probe on the target node."""
-        return await self.async_scrum_request("GET", "/api/accounts/quotas?force=1", timeout=60)
+        return await self.async_scrum_request(
+            "GET", "/api/accounts/quotas?force=1", timeout=60
+        )
 
     def _ingress_api_url(self, path: str) -> str:
         """Resolve the add-on/remote Ingress server (:7681) URL for Scrum & Repo APIs."""

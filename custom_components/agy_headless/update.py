@@ -410,9 +410,7 @@ class AgyHeadlessUpdateEntity(
         try:
             res = await self._runtime.client.async_update_headless()
             new_ver = str(
-                (res or {}).get("installed_version")
-                or (res or {}).get("version")
-                or ""
+                (res or {}).get("installed_version") or (res or {}).get("version") or ""
             ).strip()
             if new_ver:
                 self._last_installed_version = new_ver

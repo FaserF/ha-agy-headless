@@ -70,10 +70,16 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
             entry.options = dict(kwargs["options"])  # type: ignore[arg-type]
 
     client = MagicMock()
-    client.async_get_settings = AsyncMock(return_value={"remote_name": "Old Name", "settings": {"agy": {}}})
+    client.async_get_settings = AsyncMock(
+        return_value={"remote_name": "Old Name", "settings": {"agy": {}}}
+    )
     client.async_update_settings = AsyncMock(return_value={"ok": True})
-    client.async_rename_node = AsyncMock(return_value={"ok": True, "remote_name": "Dell Worker"})
-    client.async_force_quota_probe = AsyncMock(return_value={"ok": True, "accounts": []})
+    client.async_rename_node = AsyncMock(
+        return_value={"ok": True, "remote_name": "Dell Worker"}
+    )
+    client.async_force_quota_probe = AsyncMock(
+        return_value={"ok": True, "accounts": []}
+    )
 
     health_coord = MagicMock()
     health_coord.async_request_refresh = AsyncMock()
@@ -94,7 +100,9 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
     )
 
     conn = _FakeConn()
-    await ws_admin.ws_node_settings_get.__wrapped__(hass, conn, {"id": 1, "entry_id": "n1"})
+    await ws_admin.ws_node_settings_get.__wrapped__(
+        hass, conn, {"id": 1, "entry_id": "n1"}
+    )
     assert conn.results[-1][1]["ok"] is True
     assert conn.results[-1][1]["cluster_enabled"] is True
 
@@ -111,7 +119,9 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
     client.async_rename_node.assert_awaited_once_with("Dell Worker")
     health_coord.async_request_refresh.assert_awaited_once()
 
-    await ws_admin.ws_node_force_quota.__wrapped__(hass, conn, {"id": 4, "entry_id": "n1"})
+    await ws_admin.ws_node_force_quota.__wrapped__(
+        hass, conn, {"id": 4, "entry_id": "n1"}
+    )
     client.async_force_quota_probe.assert_awaited_once()
     quota_coord.async_request_refresh.assert_awaited_once()
 
@@ -123,7 +133,9 @@ async def test_headless_update_entity_install_calls_client() -> None:
     coord.data = {"version": "1.4.0"}
     coord.async_request_refresh = AsyncMock()
     client = MagicMock()
-    client.async_update_headless = AsyncMock(return_value={"ok": True, "installed_version": "1.5.0"})
+    client.async_update_headless = AsyncMock(
+        return_value={"ok": True, "installed_version": "1.5.0"}
+    )
     rt = types.SimpleNamespace(
         client=client,
         health_coordinator=coord,

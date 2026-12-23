@@ -237,15 +237,15 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
             ),
         )
 
-    async def async_step_zeroconf(
-        self, discovery_info: Any
-    ) -> ConfigFlowResult:
+    async def async_step_zeroconf(self, discovery_info: Any) -> ConfigFlowResult:
         """Auto-discover Antigravity Headless nodes on the LAN via mDNS (`_agy-headless._tcp.local.`)."""
         host = str(getattr(discovery_info, "host", "") or "").strip()
         port = int(getattr(discovery_info, "port", 7681) or 7681)
         props = getattr(discovery_info, "properties", None) or {}
         node_id = str(props.get("node") or host).strip()
-        remote_name = str(props.get("remote_name") or node_id or "Antigravity Node").strip()
+        remote_name = str(
+            props.get("remote_name") or node_id or "Antigravity Node"
+        ).strip()
         runtime = str(props.get("runtime") or "remote").strip()
         unique_id = f"zeroconf_{node_id}_{host}".lower()
         await self.async_set_unique_id(unique_id)
@@ -271,7 +271,9 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
         name = str(data.get(CONF_NAME) or "Antigravity Node")
         if user_input is not None:
             data[CONF_NAME] = str(user_input.get(CONF_NAME) or name).strip() or name
-            data[CONF_CLUSTER_ENABLED] = bool(user_input.get(CONF_CLUSTER_ENABLED, False))
+            data[CONF_CLUSTER_ENABLED] = bool(
+                user_input.get(CONF_CLUSTER_ENABLED, False)
+            )
             data.pop("runtime", None)
             return self.async_create_entry(title=data[CONF_NAME], data=data)
         return self.async_show_form(
