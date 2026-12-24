@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -35,6 +36,8 @@ from .ws_quota import (
     ws_usage,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 
 def _parse_ts(val: Any) -> float | None:
     """Parse ISO-8601 string or epoch seconds/ms into UTC epoch seconds."""
@@ -50,8 +53,8 @@ def _parse_ts(val: Any) -> float | None:
         try:
             f = float(s)
             return f / 1000.0 if f > 1e12 else f
-        except ValueError:
-            pass
+        except ValueError as err:
+            _LOGGER.debug("Timestamp value %r is not epoch float: %s", s, err)
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
         return dt.timestamp()

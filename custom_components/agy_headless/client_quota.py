@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
 from .const import TOS_SIGNAL_REASONS
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _parse_reset_iso(value: Any) -> str | None:
@@ -28,8 +31,8 @@ def _parse_reset_iso(value: Any) -> str | None:
             return None
         try:
             return _parse_reset_iso(float(text))
-        except ValueError:
-            pass
+        except ValueError as err:
+            _LOGGER.debug("Reset value %r is not epoch float: %s", text, err)
         try:
             dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
             dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
