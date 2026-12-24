@@ -318,9 +318,13 @@ def ws_snapshot(
                         st_obj.attributes.get("in_progress") or os_in_progress
                     )
         except Exception as err:
-            _LOGGER.debug("Could not resolve OS update entity for %s: %s", entry_id, err)
+            _LOGGER.debug(
+                "Could not resolve OS update entity for %s: %s", entry_id, err
+            )
         latest_os_ver = str(os_updates_info.get("latest_version") or "").strip()
-        os_updates_info.setdefault("pending_count", len(os_updates_info.get("updates") or []))
+        os_updates_info.setdefault(
+            "pending_count", len(os_updates_info.get("updates") or [])
+        )
         os_updates_info["entity_id"] = os_entity_id
         os_updates_info["skipped_version"] = skipped_version
         os_updates_info["skipped"] = bool(

@@ -111,7 +111,11 @@ class AgyOsUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
             return None
         breakdown = _format_source_breakdown(info.get("sources") or {})
         noun = "update" if pending == 1 else "updates"
-        return f"{pending} {noun} ({breakdown})" if breakdown else f"{pending} {noun} pending"
+        return (
+            f"{pending} {noun} ({breakdown})"
+            if breakdown
+            else f"{pending} {noun} pending"
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -153,7 +157,9 @@ class AgyOsUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
             if hasattr(self._runtime.health_coordinator, "async_refresh"):
                 await self._runtime.health_coordinator.async_refresh()
             if isinstance(resp, dict) and resp.get("ok") is False:
-                last_err = (resp.get("last_install") or {}).get("error") or resp.get("error")
+                last_err = (resp.get("last_install") or {}).get("error") or resp.get(
+                    "error"
+                )
                 raise HomeAssistantError(
                     f"OS & package upgrade finished with errors: {last_err or 'unknown error'}"
                 )
