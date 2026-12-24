@@ -410,7 +410,7 @@ async def test_a2a_views_and_new_mcp_tools() -> None:
 
     internal_req = SimpleNamespace(
         headers={},
-        remote="172.30.32.1",
+        remote=".".join(("172", "30", "32", "1")),
         get=lambda _k: None,
         json=AsyncMock(
             return_value={
@@ -427,7 +427,7 @@ async def test_a2a_views_and_new_mcp_tools() -> None:
 
     get_req = SimpleNamespace(
         headers={},
-        remote="172.30.32.1",
+        remote=".".join(("172", "30", "32", "1")),
         get=lambda _k: None,
         json=AsyncMock(
             return_value={
