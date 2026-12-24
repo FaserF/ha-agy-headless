@@ -369,4 +369,6 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
     async def async_install_os_updates(self) -> dict[str, Any]:
         """Trigger silent in-place OS & system package upgrades on the target node."""
         await self.async_resolve_base_url()
-        return await self._post_action("api/os-updates/install", payload={}, timeout=600)
+        return await self._post_action(
+            "api/os-updates/install", payload={}, timeout=600
+        )

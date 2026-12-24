@@ -295,7 +295,8 @@ async def ws_os_updates_install(
     if hasattr(rt.health_coordinator, "async_request_refresh"):
         await rt.health_coordinator.async_request_refresh()
     connection.send_result(
-        msg["id"], {"ok": bool(res.get("ok", True)), "entry_id": entry_id, "os_updates": res}
+        msg["id"],
+        {"ok": bool(res.get("ok", True)), "entry_id": entry_id, "os_updates": res},
     )
 
 

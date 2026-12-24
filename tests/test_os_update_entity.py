@@ -26,7 +26,9 @@ def _ensure_ha_stubs() -> None:
         m = sys.modules.get(name)
         if m is None:
             m = types.ModuleType(name)
-            m.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
+            m.__spec__ = importlib.machinery.ModuleSpec(
+                name, loader=None, is_package=is_pkg
+            )
             if is_pkg:
                 m.__path__ = []
             sys.modules[name] = m
@@ -80,7 +82,7 @@ def _ensure_ha_stubs() -> None:
     ws = _mod("homeassistant.components.websocket_api")
     if not hasattr(ws, "websocket_command"):
         ws.ActiveConnection = object  # type: ignore[attr-defined]
-        ws.websocket_command = lambda _schema: (lambda fn: fn)  # type: ignore[attr-defined]
+        ws.websocket_command = lambda _schema: lambda fn: fn  # type: ignore[attr-defined]
         ws.async_response = lambda fn: fn  # type: ignore[attr-defined]
         ws.async_register_command = lambda _hass, _cmd: None  # type: ignore[attr-defined]
 
@@ -149,8 +151,18 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
             "fingerprint": "a1b2c3",
             "latest_version": "2 updates (a1b2c3)",
             "updates": [
-                {"source": "apt", "name": "curl", "current": "8.11.0", "latest": "8.11.1"},
-                {"source": "pip", "name": "ruff", "current": "0.11.0", "latest": "0.11.2"},
+                {
+                    "source": "apt",
+                    "name": "curl",
+                    "current": "8.11.0",
+                    "latest": "8.11.1",
+                },
+                {
+                    "source": "pip",
+                    "name": "ruff",
+                    "current": "0.11.0",
+                    "latest": "0.11.2",
+                },
             ],
             "sources": {"apt": 1, "pip": 1, "npm": 0, "tool": 0},
             "changelog_md": "#### APT (1)\n| `curl` | `8.11.0` | `8.11.1` |",
@@ -192,7 +204,9 @@ async def test_os_update_entity_release_notes_and_install() -> None:
             "pending_count": 1,
             "fingerprint": "f00bar",
             "latest_version": "1 update (f00bar)",
-            "updates": [{"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"}],
+            "updates": [
+                {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"}
+            ],
         }
     )
     ent = AgyOsUpdateEntity(rt, "entry1")
@@ -222,30 +236,64 @@ async def test_ws_os_updates_commands() -> None:
     conn = SimpleNamespace(send_result=MagicMock(), send_error=MagicMock())
 
     await ws_os_updates_check.__wrapped__(
-        hass, conn, {"id": 1, "type": "agy_headless/os_updates_check", "entry_id": "entry1"}
+        hass,
+        conn,
+        {"id": 1, "type": "agy_headless/os_updates_check", "entry_id": "entry1"},
     )
     rt.client.async_check_os_updates.assert_awaited_once()
-    conn.send_result.assert_called_with(1, {"ok": True, "entry_id": "entry1", "os_updates": {"ok": True, "pending_count": 2}})
+    conn.send_result.assert_called_with(
+        1,
+        {
+            "ok": True,
+            "entry_id": "entry1",
+            "os_updates": {"ok": True, "pending_count": 2},
+        },
+    )
 
     with patch(
         "custom_components.agy_headless.ws_admin._resolve_os_update_entity_id",
         return_value="update.node_system_packages",
     ):
         await ws_os_updates_install.__wrapped__(
-            hass, conn, {"id": 2, "type": "agy_headless/os_updates_install", "entry_id": "entry1"}
+            hass,
+            conn,
+            {"id": 2, "type": "agy_headless/os_updates_install", "entry_id": "entry1"},
         )
         hass.services.async_call.assert_awaited_with(
-            "update", "install", {"entity_id": "update.node_system_packages"}, blocking=True
+            "update",
+            "install",
+            {"entity_id": "update.node_system_packages"},
+            blocking=True,
         )
         await ws_os_updates_skip.__wrapped__(
-            hass, conn, {"id": 3, "type": "agy_headless/os_updates_skip", "entry_id": "entry1", "clear": False}
+            hass,
+            conn,
+            {
+                "id": 3,
+                "type": "agy_headless/os_updates_skip",
+                "entry_id": "entry1",
+                "clear": False,
+            },
         )
         hass.services.async_call.assert_awaited_with(
-            "update", "skip", {"entity_id": "update.node_system_packages"}, blocking=True
+            "update",
+            "skip",
+            {"entity_id": "update.node_system_packages"},
+            blocking=True,
         )
         await ws_os_updates_skip.__wrapped__(
-            hass, conn, {"id": 4, "type": "agy_headless/os_updates_skip", "entry_id": "entry1", "clear": True}
+            hass,
+            conn,
+            {
+                "id": 4,
+                "type": "agy_headless/os_updates_skip",
+                "entry_id": "entry1",
+                "clear": True,
+            },
         )
         hass.services.async_call.assert_awaited_with(
-            "update", "clear_skipped", {"entity_id": "update.node_system_packages"}, blocking=True
+            "update",
+            "clear_skipped",
+            {"entity_id": "update.node_system_packages"},
+            blocking=True,
         )
