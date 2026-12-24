@@ -114,12 +114,11 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
       ${opts.embedded
         ? opts.onSortChange
           ? html`
-              <div class="row-between" style="margin-bottom:8px">
-                <span style="font-size:0.8rem;color:var(--muted)">Showing ${filtered.length} of ${accounts.length} accounts</span>
+              <div class="row-between agy-u-fdf33f">
+                <span class="agy-u-f26b54">Showing ${filtered.length} of ${accounts.length} accounts</span>
                 <select
                   aria-label="Sort accounts"
-                  class="ha-ui-btn"
-                  style="padding:5px 10px;font-size:0.8rem"
+                  class="ha-ui-btn agy-u-b663b6"
                   .value=${sortMode}
                   @change=${(e: Event) => opts.onSortChange?.((e.target as HTMLSelectElement).value as PoolSort)}
                 >
@@ -133,15 +132,14 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
             `
           : nothing
         : html`
-            <div class="ha-glass-card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-              <strong style="font-size:0.96rem">Account Pool (${okCount}/${accounts.length} ready)</strong>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="ha-glass-card agy-u-b9a4f4">
+              <strong class="agy-u-9c4ef0">Account Pool (${okCount}/${accounts.length} ready)</strong>
+              <div class="agy-u-73d754">
                 ${opts.onSortChange
                   ? html`
                       <select
                         aria-label="Sort accounts"
-                        class="ha-ui-btn"
-                        style="padding:5px 10px;font-size:0.8rem"
+                        class="ha-ui-btn agy-u-b663b6"
                         .value=${sortMode}
                         @change=${(e: Event) => opts.onSortChange?.((e.target as HTMLSelectElement).value as PoolSort)}
                       >
@@ -154,9 +152,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                     `
                   : nothing}
                 ${opts.onAddAccount
-                  ? html`<button class="ha-ui-btn" style="padding:5px 10px;font-size:0.8rem" @click=${opts.onAddAccount}>+ Add</button>`
+                  ? html`<button class="ha-ui-btn agy-u-b663b6" @click=${opts.onAddAccount}>+ Add</button>`
                   : nothing}
-                <button class="ha-ui-btn primary" style="padding:5px 12px;font-size:0.8rem" ?disabled=${opts.busy} @click=${opts.onRefresh}>
+                <button class="ha-ui-btn primary agy-u-f87fc2" ?disabled=${opts.busy} @click=${opts.onRefresh}>
                   Refresh
                 </button>
               </div>
@@ -251,8 +249,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                       ${opts.onSwitchAccount
                         ? html`
                             <button
-                              class="ha-ui-btn ${acc.active ? "" : "primary"}"
-                              style="min-height:32px;padding:4px 12px;font-size:0.76rem"
+                              class="ha-ui-btn agy-u-d8f96a ${acc.active ? "" : "primary"}"
                               ?disabled=${Boolean(acc.active || tosBanned || opts.switchingEmail === acc.email)}
                               @click=${() => opts.onSwitchAccount?.(acc.email)}
                             >
@@ -263,8 +260,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                       ${opts.onLogoutAccount
                         ? html`
                             <button
-                              class="ha-ui-btn"
-                              style="min-height:32px;padding:4px 12px;font-size:0.76rem;color:var(--neg)"
+                              class="ha-ui-btn agy-u-a7f171"
                               ?disabled=${opts.switchingEmail === acc.email}
                               @click=${() => opts.onLogoutAccount?.(acc.email)}
                             >

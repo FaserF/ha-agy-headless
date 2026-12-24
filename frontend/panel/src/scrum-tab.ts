@@ -187,19 +187,19 @@ export class AgyScrumTab extends LitElement {
     return html`
       <div class="scrum-wrap">
         <div class="ha-glass-card scrum-bar">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.8rem;align-items:center">
+          <div class="agy-u-e19c0e">
             ${this._offline ? renderStatusPill("Add-on Scrum Offline", "warn") : renderStatusPill(`DB: ${this._dbBackend.toUpperCase()}`, "pos")}
             ${renderStatusPill(`OmniRoute: ${this._omniAvailable ? (this._settings.omnifilter_enabled ? "ON" : "OFF") : "Offline"}`, this._omniAvailable && this._settings.omnifilter_enabled ? "pos" : "neutral")}
             ${renderStatusPill(`24/7: ${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}`, this._settings.auto_dispatch_enabled ? "pos" : "neutral")}
           </div>
-          <div style="display:flex;gap:6px">
+          <div class="agy-u-ab9fcd">
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { omnifilter_enabled: !this._settings.omnifilter_enabled })}>Toggle OmniFilter</button>
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { auto_dispatch_enabled: !this._settings.auto_dispatch_enabled })}>Toggle 24/7</button>
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._refresh()}>Refresh</button>
           </div>
         </div>
 
-        ${this._err ? html`<div class="ha-glass-card" style="color:var(--error-color,#f87171)">${this._err}</div>` : ""}
+        ${this._err ? html`<div class="ha-glass-card agy-u-fd3d55">${this._err}</div>` : ""}
 
         <div class="ha-glass-card scrum-form">
           <div class="scrum-row">
@@ -235,10 +235,10 @@ export class AgyScrumTab extends LitElement {
             const items = this._tasks.filter((t) => col.statuses.includes(t.status));
             return html`
               <div class="scrum-col">
-                <div style="font-weight:600;font-size:0.8rem;opacity:0.8">${col.label} (${items.length})</div>
+                <div class="agy-u-e5a515">${col.label} (${items.length})</div>
                 ${items.map((t) => html`
                   <div class="scrum-card">
-                    <div style="display:flex;justify-content:space-between">
+                    <div class="agy-u-552a27">
                       <strong>${t.priority} · ${t.title}</strong>
                       <span>${t.status}</span>
                     </div>
@@ -246,7 +246,7 @@ export class AgyScrumTab extends LitElement {
                       <span>${(t.repo_path || "default").split("/").pop()}</span>
                       <span>${t.model}/${t.thinking_level}</span>
                     </div>
-                    <div style="white-space:pre-wrap;max-height:60px;overflow:hidden">${t.prompt}</div>
+                    <div class="agy-u-a3defb">${t.prompt}</div>
                     ${(t.subtasks || []).map((s) => html`<div class="scrum-meta">↳ ${s.prompt} (${s.status})</div>`)}
                     <div class="sub-row">
                       <input class="scrum-input" placeholder="Add subtask..." .value=${this._subInputs[t.task_id] || ""} @input=${(e: Event) => (this._subInputs = { ...this._subInputs, [t.task_id]: (e.target as HTMLInputElement).value })} />

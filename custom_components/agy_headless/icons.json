@@ -1,0 +1,32 @@
+{
+  "services": {
+    "ask": "mdi:robot-outline",
+    "set_model": "mdi:brain",
+    "switch_account": "mdi:account-switch",
+    "refresh_quotas": "mdi:refresh",
+    "start_task": "mdi:play-circle-outline",
+    "stop_task": "mdi:stop-circle-outline"
+  },
+  "entity": {
+    "sensor": {
+      "status": { "default": "mdi:robot" },
+      "active_account": { "default": "mdi:account-circle" },
+      "quota_remaining": { "default": "mdi:gauge" },
+      "active_model": { "default": "mdi:brain" },
+      "tokens_used": { "default": "mdi:counter" }
+    },
+    "binary_sensor": {
+      "connected": { "default": "mdi:check-network" }
+    },
+    "button": {
+      "refresh": { "default": "mdi:refresh" },
+      "restart": { "default": "mdi:restart" }
+    },
+    "switch": {
+      "auto_rotate": { "default": "mdi:autorenew" }
+    },
+    "select": {
+      "model": { "default": "mdi:brain" }
+    }
+  }
+}

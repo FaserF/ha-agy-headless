@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { renderEmptyState, renderHeroCard, renderSkeletonCards, renderStatusPill } from "@faserf/ha-ui";
 import type { NormalizedAdminSettings } from "./admin-actions";
+import { renderOsUpdatesCard } from "./os-updates-card";
 import type { AgyInstance } from "./types";
 
 export interface AdminTabOptions {
@@ -33,6 +34,9 @@ export interface AdminTabOptions {
   onAction: (action: string, args?: Record<string, unknown>) => void;
   onMcpField: (field: "name" | "type" | "target", value: string) => void;
   onAddMcp: () => void;
+  onOsCheck?: (entryId: string) => void;
+  onOsInstall?: (entryId: string) => void;
+  onOsSkip?: (entryId: string, clear: boolean) => void;
 }
 
 export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
@@ -51,7 +55,7 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
   const disabled = opts.saving || opts.busy;
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+    <div class="ha-tab-enter agy-u-63bcac">
       ${renderHeroCard({
         eyebrow: "Fleet Admin Control Center",
         value: inst.name,
@@ -74,38 +78,37 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
               @click=${() => opts.onSelectNode(node.entry_id)}
             >
               ${node.healthy ? "●" : "○"} ${node.name}
-              ${node.active_account ? html`<span style="opacity:0.7;margin-left:4px">${node.active_account.split("@")[0]}</span>` : nothing}
+              ${node.active_account ? html`<span class="agy-u-548f62">${node.active_account.split("@")[0]}</span>` : nothing}
             </button>
           `,
         )}
       </div>
 
       ${opts.error
-        ? html`<div class="ha-glass-card" style="border-color:color-mix(in srgb,var(--neg) 45%,transparent)">
-            <strong style="color:var(--neg);font-size:0.86rem">Settings error:</strong>
-            <span style="font-size:0.84rem;margin-left:6px">${opts.error}</span>
+        ? html`<div class="ha-glass-card agy-u-b902a7">
+            <strong class="agy-u-421122">Settings error:</strong>
+            <span class="agy-u-7a913c">${opts.error}</span>
           </div>`
         : nothing}
 
       <div class="pool-grid">
         <div class="ha-glass-card">
           <div class="ha-hero-eyebrow">Identity & Rename</div>
-          <div class="ha-hero-sub" style="margin:4px 0 10px">Syncs remote name across AGY Remote Control and Home Assistant.</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="ha-hero-sub agy-u-af1d23">Syncs remote name across AGY Remote Control and Home Assistant.</div>
+          <div class="agy-u-b32917">
             <input
               type="text"
-              class="ha-ui-btn"
-              style="flex:1 1 180px;text-align:left;font-weight:400"
+              class="ha-ui-btn agy-u-7ef6d9"
               placeholder="e.g. Dell Worker"
               .value=${opts.renameDraft}
               @input=${(e: Event) => opts.onRenameDraft((e.target as HTMLInputElement).value)}
             />
             <button class="ha-ui-btn primary" ?disabled=${disabled || !opts.renameDraft.trim()} @click=${opts.onRenameSave}>Rename</button>
           </div>
-          <div class="row-between" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border)">
+          <div class="row-between agy-u-91780e">
             <div>
-              <div style="font-size:0.86rem;font-weight:600">Cluster Participation</div>
-              <div class="ha-hero-sub" style="font-size:0.76rem">Include node in cluster token sync & smart rebalance</div>
+              <div class="agy-u-d1d2d7">Cluster Participation</div>
+              <div class="ha-hero-sub agy-u-b5e0b8">Include node in cluster token sync & smart rebalance</div>
             </div>
             <button
               class="ha-ui-btn ${st?.cluster_enabled === false ? "" : "primary"}"
@@ -117,10 +120,10 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
           </div>
           ${opts.onTogglePrimary
             ? html`
-                <div class="row-between" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border)">
+                <div class="row-between agy-u-bb7202">
                   <div>
-                    <div style="font-size:0.86rem;font-weight:600">Primary Cluster Server</div>
-                    <div class="ha-hero-sub" style="font-size:0.76rem">Highest priority for sole ready account & top tier (Ultra &gt; Pro &gt; Trial &gt; Plus &gt; Free)</div>
+                    <div class="agy-u-d1d2d7">Primary Cluster Server</div>
+                    <div class="ha-hero-sub agy-u-b5e0b8">Highest priority for sole ready account & top tier (Ultra &gt; Pro &gt; Trial &gt; Plus &gt; Free)</div>
                   </div>
                   <button
                     class="ha-ui-btn ${st?.is_primary_node ? "primary" : ""}"
@@ -136,12 +139,11 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
 
         <div class="ha-glass-card">
           <div class="ha-hero-eyebrow">Accounts & Cluster Actions</div>
-          <div class="ha-hero-sub" style="margin:4px 0 10px">Switch active account, probe live quotas, or rebalance fleet.</div>
+          <div class="ha-hero-sub agy-u-af1d23">Switch active account, probe live quotas, or rebalance fleet.</div>
           ${accounts.length
             ? html`
                 <select
-                  class="ha-ui-btn"
-                  style="width:100%;text-align:left;margin-bottom:10px"
+                  class="ha-ui-btn agy-u-99c766"
                   ?disabled=${disabled || !inst.healthy}
                   .value=${activeEmail}
                   @change=${(e: Event) => {
@@ -152,8 +154,8 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                   ${accounts.map((a) => html`<option value=${a.email} ?selected=${a.email === activeEmail}>${a.email}${a.status ? ` (${a.status})` : ""}</option>`)}
                 </select>
               `
-            : html`<div class="ha-hero-sub" style="margin-bottom:10px">No pooled accounts reported for this node.</div>`}
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            : html`<div class="ha-hero-sub agy-u-761d3a">No pooled accounts reported for this node.</div>`}
+          <div class="agy-u-b32917">
             <button class="ha-ui-btn primary" ?disabled=${disabled || !inst.healthy} @click=${() => opts.onForceQuota(inst.entry_id)}>Force Quota Check</button>
             <button class="ha-ui-btn" ?disabled=${disabled} @click=${opts.onSyncCluster}>Cluster Sync</button>
             <button class="ha-ui-btn" ?disabled=${disabled} @click=${opts.onRebalanceCluster}>Rebalance</button>
@@ -161,23 +163,33 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
         </div>
       </div>
 
+      ${opts.onOsCheck && opts.onOsInstall && opts.onOsSkip
+        ? renderOsUpdatesCard({
+            instance: inst,
+            busy: disabled,
+            onCheck: opts.onOsCheck,
+            onInstall: opts.onOsInstall,
+            onSkip: opts.onOsSkip,
+          })
+        : nothing}
+
       ${opts.loading && !st
         ? renderSkeletonCards(2, 110)
         : html`
             <div class="ha-glass-card">
-              <div class="row-between" style="margin-bottom:10px">
+              <div class="row-between agy-u-761d3a">
                 <div>
                   <div class="ha-hero-eyebrow">AGY CLI Settings</div>
-                  <div class="ha-hero-sub" style="font-size:0.78rem">~/.gemini/antigravity-cli/settings.json</div>
+                  <div class="ha-hero-sub agy-u-ca0c64">~/.gemini/antigravity-cli/settings.json</div>
                 </div>
                 <button class="ha-ui-btn primary" ?disabled=${disabled || !inst.healthy} @click=${opts.onSaveCliJson}>Save JSON</button>
               </div>
-              <div class="ha-kpi-grid" style="margin-bottom:10px">
-                <label style="display:flex;flex-direction:column;gap:4px;font-size:0.78rem">
+              <div class="ha-kpi-grid agy-u-761d3a">
+                <label class="agy-u-983c32">
                   Model
-                  <input class="ha-ui-btn" style="text-align:left;font-weight:400" .value=${String(agy.model || "")} @change=${(e: Event) => opts.onSaveCliField({ model: (e.target as HTMLInputElement).value })} />
+                  <input class="ha-ui-btn agy-u-a69e07" .value=${String(agy.model || "")} @change=${(e: Event) => opts.onSaveCliField({ model: (e.target as HTMLInputElement).value })} />
                 </label>
-                <label style="display:flex;flex-direction:column;gap:4px;font-size:0.78rem">
+                <label class="agy-u-983c32">
                   Mode
                   <select class="ha-ui-btn" .value=${String(agy.mode || "")} @change=${(e: Event) => opts.onSaveCliField({ mode: (e.target as HTMLSelectElement).value })}>
                     <option value="">default</option>
@@ -186,7 +198,7 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                     <option value="accept-edits">accept-edits</option>
                   </select>
                 </label>
-                <label style="display:flex;flex-direction:column;gap:4px;font-size:0.78rem">
+                <label class="agy-u-983c32">
                   Effort
                   <select class="ha-ui-btn" .value=${String(agy.effort || "")} @change=${(e: Event) => opts.onSaveCliField({ effort: (e.target as HTMLSelectElement).value })}>
                     <option value="">default</option>
@@ -195,14 +207,13 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                     <option value="high">high</option>
                   </select>
                 </label>
-                <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:16px">
+                <label class="agy-u-b16dd0">
                   <input type="checkbox" ?checked=${Boolean(agy.disableTelemetry)} @change=${(e: Event) => opts.onSaveCliField({ disableTelemetry: (e.target as HTMLInputElement).checked })} />
                   Disable Telemetry
                 </label>
               </div>
-              <textarea
+              <textarea class="agy-u-907e83"
                 rows="6"
-                style="width:100%;box-sizing:border-box;font-family:monospace;font-size:0.78rem;padding:8px;border-radius:10px;border:1px solid var(--ha-ui-glass-border);background:var(--surface-2);color:inherit"
                 .value=${opts.cliJson}
                 @input=${(e: Event) => opts.onCliJsonChange((e.target as HTMLTextAreaElement).value)}
               ></textarea>
@@ -210,33 +221,33 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
 
             <div class="pool-grid">
               <div class="ha-glass-card">
-                <div class="row-between" style="margin-bottom:8px">
+                <div class="row-between agy-u-fdf33f">
                   <div class="ha-hero-eyebrow">Plugins (${st?.plugins.length ?? 0}) & Skills (${st?.skills.length ?? 0})</div>
-                  <button class="ha-ui-btn" style="min-height:28px;padding:2px 8px;font-size:0.74rem" ?disabled=${disabled} @click=${opts.onReload}>Refresh</button>
+                  <button class="ha-ui-btn agy-u-08cba8" ?disabled=${disabled} @click=${opts.onReload}>Refresh</button>
                 </div>
                 ${(st?.plugins ?? []).length
                   ? st!.plugins.map(
                       (p) => html`
-                        <div class="row-between" style="padding:6px 0;border-top:1px solid var(--ha-ui-glass-border)">
-                          <div style="min-width:0;flex:1">
-                            <div style="font-size:0.84rem;font-weight:600">${p.name} ${p.version ? html`<span style="opacity:0.65">v${p.version}</span>` : nothing}</div>
-                            <div class="ha-hero-sub" style="font-size:0.74rem">${p.description || p.source || ""}</div>
+                        <div class="row-between agy-u-9bb986">
+                          <div class="agy-u-829299">
+                            <div class="agy-u-dde46d">${p.name} ${p.version ? html`<span class="agy-u-a697a8">v${p.version}</span>` : nothing}</div>
+                            <div class="ha-hero-sub agy-u-b39b61">${p.description || p.source || ""}</div>
                           </div>
-                          <div style="display:flex;gap:5px">
-                            <button class="ha-ui-btn" style="min-height:28px;padding:2px 8px;font-size:0.72rem" ?disabled=${disabled} @click=${() => opts.onAction(p.enabled ? "plugin_disable" : "plugin_enable", { name: p.name })}>
+                          <div class="agy-u-84b1b1">
+                            <button class="ha-ui-btn agy-u-e684e7" ?disabled=${disabled} @click=${() => opts.onAction(p.enabled ? "plugin_disable" : "plugin_enable", { name: p.name })}>
                               ${p.enabled ? "Disable" : "Enable"}
                             </button>
-                            <button class="ha-ui-btn" style="min-height:28px;padding:2px 8px;font-size:0.72rem;color:var(--neg)" ?disabled=${disabled} @click=${() => opts.onAction("plugin_uninstall", { name: p.name })}>
+                            <button class="ha-ui-btn agy-u-c5c0f8" ?disabled=${disabled} @click=${() => opts.onAction("plugin_uninstall", { name: p.name })}>
                               Remove
                             </button>
                           </div>
                         </div>
                       `,
                     )
-                  : html`<div class="ha-hero-sub" style="font-size:0.8rem">No plugins reported.</div>`}
+                  : html`<div class="ha-hero-sub agy-u-c95659">No plugins reported.</div>`}
                 ${(st?.skills ?? []).length
                   ? html`
-                      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ha-ui-glass-border);display:flex;gap:6px;flex-wrap:wrap">
+                      <div class="agy-u-602745">
                         ${st!.skills.map((sk) => renderStatusPill(typeof sk === "string" ? sk : String(sk.name || sk.id || "skill"), "neutral"))}
                       </div>
                     `
@@ -244,34 +255,34 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
               </div>
 
               <div class="ha-glass-card">
-                <div class="ha-hero-eyebrow" style="margin-bottom:8px">MCP Servers (${st?.mcp.length ?? 0})</div>
+                <div class="ha-hero-eyebrow agy-u-fdf33f">MCP Servers (${st?.mcp.length ?? 0})</div>
                 ${(st?.mcp ?? []).length
                   ? st!.mcp.map(
                       (m) => html`
-                        <div class="row-between" style="padding:6px 0;border-top:1px solid var(--ha-ui-glass-border)">
-                          <div style="min-width:0;flex:1">
-                            <div style="font-size:0.84rem;font-weight:600">${m.name} ${renderStatusPill(m.type || "mcp", "accent")}</div>
-                            <div class="ha-hero-sub" style="font-size:0.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.target || ""}</div>
+                        <div class="row-between agy-u-9bb986">
+                          <div class="agy-u-829299">
+                            <div class="agy-u-dde46d">${m.name} ${renderStatusPill(m.type || "mcp", "accent")}</div>
+                            <div class="ha-hero-sub agy-u-1c6a95">${m.target || ""}</div>
                           </div>
-                          <div style="display:flex;gap:5px">
-                            <button class="ha-ui-btn" style="min-height:28px;padding:2px 8px;font-size:0.72rem" ?disabled=${disabled} @click=${() => opts.onAction(m.enabled ? "mcp_disable" : "mcp_enable", { name: m.name })}>
+                          <div class="agy-u-84b1b1">
+                            <button class="ha-ui-btn agy-u-e684e7" ?disabled=${disabled} @click=${() => opts.onAction(m.enabled ? "mcp_disable" : "mcp_enable", { name: m.name })}>
                               ${m.enabled ? "Disable" : "Enable"}
                             </button>
-                            <button class="ha-ui-btn" style="min-height:28px;padding:2px 8px;font-size:0.72rem;color:var(--neg)" ?disabled=${disabled} @click=${() => opts.onAction("mcp_remove", { name: m.name })}>
+                            <button class="ha-ui-btn agy-u-c5c0f8" ?disabled=${disabled} @click=${() => opts.onAction("mcp_remove", { name: m.name })}>
                               Remove
                             </button>
                           </div>
                         </div>
                       `,
                     )
-                  : html`<div class="ha-hero-sub" style="font-size:0.8rem">No MCP servers configured.</div>`}
-                <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--ha-ui-glass-border);display:flex;gap:6px;flex-wrap:wrap">
-                  <input class="ha-ui-btn" style="flex:1 1 90px;text-align:left;font-weight:400" placeholder="name" .value=${opts.mcpName} @input=${(e: Event) => opts.onMcpField("name", (e.target as HTMLInputElement).value)} />
+                  : html`<div class="ha-hero-sub agy-u-c95659">No MCP servers configured.</div>`}
+                <div class="agy-u-d86321">
+                  <input class="ha-ui-btn agy-u-81a272" placeholder="name" .value=${opts.mcpName} @input=${(e: Event) => opts.onMcpField("name", (e.target as HTMLInputElement).value)} />
                   <select class="ha-ui-btn" .value=${opts.mcpType} @change=${(e: Event) => opts.onMcpField("type", (e.target as HTMLSelectElement).value)}>
                     <option value="http">http</option>
                     <option value="stdio">stdio</option>
                   </select>
-                  <input class="ha-ui-btn" style="flex:2 1 140px;text-align:left;font-weight:400" placeholder="URL or command" .value=${opts.mcpTarget} @input=${(e: Event) => opts.onMcpField("target", (e.target as HTMLInputElement).value)} />
+                  <input class="ha-ui-btn agy-u-5f9a23" placeholder="URL or command" .value=${opts.mcpTarget} @input=${(e: Event) => opts.onMcpField("target", (e.target as HTMLInputElement).value)} />
                   <button class="ha-ui-btn primary" ?disabled=${disabled || !opts.mcpName.trim() || !opts.mcpTarget.trim()} @click=${opts.onAddMcp}>Add</button>
                 </div>
               </div>

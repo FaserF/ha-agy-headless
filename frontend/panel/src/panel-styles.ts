@@ -10,6 +10,7 @@ import {
   haUiPrimitiveStyles,
   haUiTokens,
 } from "@faserf/ha-ui";
+import { utilityStyles } from "./utility-styles";
 
 export const panelStyles = [
   haUiTokens,
@@ -21,6 +22,7 @@ export const panelStyles = [
   haConfigStyles,
   haQuotaStatsStyles,
   ...haChatStyles,
+  utilityStyles,
   css`
     .pool-grid {
       display: grid;
@@ -126,6 +128,34 @@ export const panelStyles = [
         display: inline-flex;
         align-items: center;
         font-size: 0;
+      }
+      .ha-dock .ha-nav-strip {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        justify-content: flex-start;
+        scrollbar-width: none;
+        background: var(--faserf-surface, var(--surface));
+        gap: 2px;
+        padding-inline: 6px;
+      }
+      .ha-dock .ha-nav-strip button,
+      .ha-dock .ha-nav-strip .ha-nav-btn {
+        flex: 0 0 auto;
+        min-width: max-content;
+        white-space: nowrap;
+        padding-inline: 10px;
+      }
+      .ha-dock .ha-nav-strip span {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+      }
+      .ha-dock-action {
+        background: var(--faserf-surface, var(--surface));
+      }
+      .ha-main,
+      .ha-content {
+        padding-bottom: 96px;
       }
     }
   `,

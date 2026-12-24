@@ -76,7 +76,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
 
   const sidebarFilters = opts.onToggleEmpty
     ? html`
-        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+        <label class="agy-u-ab3382">
           <input
             type="checkbox"
             .checked=${Boolean(opts.showEmpty)}
@@ -88,9 +88,9 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
     : undefined;
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:10px">
+    <div class="ha-tab-enter agy-u-48c2b9">
       <div class="row-between">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="agy-u-789d7e">
           ${renderStatusPill(inst.name, inst.healthy ? "pos" : "neg")}
           ${opts.cliVersion || inst.version
             ? renderStatusPill(`v${opts.cliVersion || inst.version}`, "accent")
@@ -106,8 +106,8 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
 
       ${opts.cleanupOpen
         ? html`
-            <div class="ha-card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px">
+            <div class="ha-card agy-u-2e7e86">
+              <label class="agy-u-1c4b8f">
                 <input
                   type="checkbox"
                   .checked=${Boolean(opts.cleanupIngestPgvector)}
@@ -122,7 +122,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
                 Run Cleanup
               </button>
               ${opts.cleanupResult
-                ? html`<span style="font-size:12px;opacity:0.85">${opts.cleanupResult}</span>`
+                ? html`<span class="agy-u-d6b042">${opts.cleanupResult}</span>`
                 : nothing}
             </div>
           `

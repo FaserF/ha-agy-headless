@@ -69,7 +69,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
   const nextReset = okCount <= 1 ? fmtFutureCountdown("Next reset in", opts.fleet?.next_reset_at) : "";
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+    <div class="ha-tab-enter agy-u-63bcac">
       ${renderHeroCard({
         eyebrow: `Quota & Pool · ${inst.name}`,
         value: `${okCount}/${accounts.length} ready`,
@@ -86,9 +86,9 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${diag && diag.state && diag.state !== "idle" && diag.state !== "healthy"
         ? html`
-            <div class="ha-glass-card" style="padding:10px 14px;margin:0">
+            <div class="ha-glass-card agy-u-2126a6">
               <div class="row-between">
-                <span style="font-size:0.83rem">
+                <span class="agy-u-9c2721">
                   <strong>Auto-switch:</strong> ${diag.error || diag.reason || diag.state}${diag.target ? ` (${diag.target})` : ""}${diag.cooldown_remaining_sec ? ` · ${diag.cooldown_remaining_sec}s cooldown` : ""}
                 </span>
                 ${renderStatusPill(diag.state.replace(/_/g, " "), diagTone)}
@@ -99,9 +99,9 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${nextReset
         ? html`
-            <div class="ha-glass-card" style="padding:10px 14px;margin:0;border-color:color-mix(in srgb, var(--warn) 45%, transparent)">
+            <div class="ha-glass-card agy-u-687a33">
               <div class="row-between">
-                <span style="font-size:0.83rem">
+                <span class="agy-u-9c2721">
                   <strong>Low Pool Reserve:</strong> ${nextReset}${opts.fleet?.next_reset_email ? ` (${opts.fleet.next_reset_email})` : ""}
                 </span>
                 ${renderStatusPill("Monitor", "warn")}
@@ -112,18 +112,18 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${rem5 != null || remW != null
         ? html`
-            <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 16px;margin:0">
+            <div class="ha-glass-card agy-u-75e4a9">
               ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 68)}
               ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 68)}
-              <div style="text-align:center">
+              <div class="agy-u-91a870">
                 <div class="ha-hero-eyebrow">Burn Rate</div>
-                <div style="font-size:1.25rem;font-weight:800;margin-top:2px">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div style="font-size:0.74rem;color:var(--muted)">Floor ${s?.dynamic_red_floor_pct ?? 10}%</div>
+                <div class="agy-u-0778f1">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="agy-u-3a39ba">Floor ${s?.dynamic_red_floor_pct ?? 10}%</div>
               </div>
-              <div style="text-align:center">
+              <div class="agy-u-91a870">
                 <div class="ha-hero-eyebrow">Weekly Burn</div>
-                <div style="font-size:1.25rem;font-weight:800;margin-top:2px">${s?.session_weekly_burned_pct ?? 0}%</div>
-                <div style="font-size:0.74rem;color:var(--muted)">Grace ${s?.red_grace_remaining ?? 2}</div>
+                <div class="agy-u-0778f1">${s?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="agy-u-3a39ba">Grace ${s?.red_grace_remaining ?? 2}</div>
               </div>
             </div>
           `

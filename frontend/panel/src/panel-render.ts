@@ -79,6 +79,7 @@ export function renderOverview(host: any) {
     onSyncModels: () => void host._loadSessions(),
     onForceUpdate: () => void host._forceUpdateAgy(),
     onModeChange: (mode) => void host._updateRuntimeSetting({ mode }),
+    onOsInstall: (entryId) => void host._installOsUpdates(entryId),
   });
 }
 
@@ -91,7 +92,7 @@ export function renderDiagnostics(host: any) {
       <div class="ha-glass-card">
         <div class="row-between">
           <div>
-            <h3 style="margin:0;font-size:1rem">Instance Controls</h3>
+            <h3 class="agy-u-ae0815">Instance Controls</h3>
             <div class="ha-hero-sub">Trigger manual diagnostics or restart the headless runtime.</div>
           </div>
           <button class="ha-ui-btn" ?disabled=${host._busy} @click=${() => host._restartInstance(inst.entry_id)}>
@@ -103,10 +104,10 @@ export function renderDiagnostics(host: any) {
         ? html`
             <div class="ha-glass-card">
               <div class="row-between">
-                <h3 style="margin:0;font-size:1rem">Latest Failure Diagnosis</h3>
+                <h3 class="agy-u-ae0815">Latest Failure Diagnosis</h3>
                 ${renderStatusPill(inst.last_diagnosis.diag_id || "Diagnosed", "warn")}
               </div>
-              <p style="margin:8px 0 0;font-size:0.86rem">${inst.last_diagnosis.summary || inst.last_diagnosis.root_cause || "No details."}</p>
+              <p class="agy-u-e56a88">${inst.last_diagnosis.summary || inst.last_diagnosis.root_cause || "No details."}</p>
             </div>
           `
         : renderEmptyState({
@@ -320,6 +321,9 @@ export function renderPanel(host: any) {
                         host._adminMcpName = "";
                         host._adminMcpTarget = "";
                       },
+                      onOsCheck: (entryId) => void host._checkOsUpdates(entryId),
+                      onOsInstall: (entryId) => void host._installOsUpdates(entryId),
+                      onOsSkip: (entryId, clear) => void host._skipOsUpdates(entryId, clear),
                     })
                 : host._tab === "diagnostics"
                   ? renderDiagnostics(host)
@@ -414,11 +418,11 @@ export function renderPanel(host: any) {
           title: "Sign in with Google",
           onClose: () => (host._oauthOpen = false),
           body: html`
-            <div style="display:flex;flex-direction:column;gap:12px">
-              ${host._oauthStatus ? html`<div style="font-size:0.86rem;color:var(--muted)">${host._oauthStatus}</div>` : nothing}
+            <div class="agy-u-63bcac">
+              ${host._oauthStatus ? html`<div class="agy-u-9cfbdf">${host._oauthStatus}</div>` : nothing}
               ${host._oauthError
                 ? html`
-                    <div style="font-size:0.84rem;color:var(--neg)">${host._oauthError}</div>
+                    <div class="agy-u-8b9e4a">${host._oauthError}</div>
                     <div>
                       <button class="ha-ui-btn" ?disabled=${host._oauthBusy} @click=${() => void host._openOAuthModal()}>
                         Retry
@@ -431,13 +435,12 @@ export function renderPanel(host: any) {
                 : nothing}
               <input
                 type="text"
-                class="ha-ui-btn"
-                style="width:100%;text-align:left;font-weight:400"
+                class="ha-ui-btn agy-u-eb6969"
                 placeholder="Paste authorization code or callback URL…"
                 .value=${host._oauthCode}
                 @input=${(e: Event) => (host._oauthCode = (e.target as HTMLInputElement).value)}
               />
-              <div style="display:flex;justify-content:flex-end;gap:8px">
+              <div class="agy-u-4caff5">
                 <button class="ha-ui-btn" @click=${() => (host._oauthOpen = false)}>Cancel</button>
                 <button class="ha-ui-btn primary" ?disabled=${host._oauthBusy || !host._oauthCode.trim()} @click=${() => void host._submitOAuthCode()}>Verify & Link</button>
               </div>

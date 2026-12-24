@@ -57,17 +57,17 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
     <div class="ha-tab-enter">
       ${opts.embedded
         ? html`
-            <div class="row-between" style="margin-bottom:10px">
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="row-between agy-u-761d3a">
+              <div class="agy-u-73d754">
                 ${renderStatusPill(
                   s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
                   s?.is_carbon_model ? "warn" : "accent",
                 )}
-                <span style="font-size:0.8rem;color:var(--muted)">
+                <span class="agy-u-f26b54">
                   ${s?.breaker_reason || "Circuit breakers nominal"}
                 </span>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="agy-u-b32917">
                 <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onAction("poll")}>Poll Now</button>
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
               </div>
@@ -87,32 +87,32 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
               `,
             })}
-            <div class="ha-glass-card" style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:16px">
+            <div class="ha-glass-card agy-u-62aadd">
               ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 76)}
               ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
-              <div style="text-align:center">
+              <div class="agy-u-91a870">
                 <div class="ha-hero-eyebrow">Burn Velocity</div>
-                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div style="font-size:0.75rem;color:var(--muted)">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
+                <div class="agy-u-754007">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="agy-u-75292b">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
               </div>
-              <div style="text-align:center">
+              <div class="agy-u-91a870">
                 <div class="ha-hero-eyebrow">Session Weekly Burn</div>
-                <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${s?.session_weekly_burned_pct ?? 0}%</div>
-                <div style="font-size:0.75rem;color:var(--muted)">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
+                <div class="agy-u-754007">${s?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="agy-u-75292b">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
               </div>
             </div>
           `}
 
       <div class="ha-glass-card">
-        <div class="row-between" style="margin-bottom:12px">
+        <div class="row-between agy-u-da12f2">
           <div>
             <div class="ha-hero-eyebrow">Usage & CLI Statistics</div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px">
-              <strong style="font-size:0.95rem">Local-first telemetry</strong>
+            <div class="agy-u-01b096">
+              <strong class="agy-u-b28f1d">Local-first telemetry</strong>
               ${u?.data_source ? renderStatusPill(u.data_source, "accent") : nothing}
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="agy-u-b32917">
             ${opts.onRefreshUsage
               ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onRefreshUsage}>Refresh</button>`
               : nothing}
@@ -121,32 +121,32 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
               : nothing}
           </div>
         </div>
-        <div class="ha-kpi-grid" style="margin-bottom:10px">
-          <div class="ha-glass-card" style="margin:0">
+        <div class="ha-kpi-grid agy-u-761d3a">
+          <div class="ha-glass-card agy-u-116966">
             <div class="ha-hero-eyebrow">Conversations</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.total_sessions != null ? u.total_sessions.toLocaleString() : "—"}</div>
-            <div style="font-size:0.72rem;color:var(--muted)">${u?.total_conversations != null ? `${u.total_conversations} total in DB` : "Local DB"}</div>
+            <div class="agy-u-2718f7">${u?.total_sessions != null ? u.total_sessions.toLocaleString() : "—"}</div>
+            <div class="agy-u-2964e2">${u?.total_conversations != null ? `${u.total_conversations} total in DB` : "Local DB"}</div>
           </div>
-          <div class="ha-glass-card" style="margin:0">
+          <div class="ha-glass-card agy-u-116966">
             <div class="ha-hero-eyebrow">Total Steps</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.total_steps != null ? u.total_steps.toLocaleString() : "—"}</div>
-            <div style="font-size:0.72rem;color:var(--muted)">${u?.total_projects != null ? `${u.total_projects} projects` : ""}</div>
+            <div class="agy-u-2718f7">${u?.total_steps != null ? u.total_steps.toLocaleString() : "—"}</div>
+            <div class="agy-u-2964e2">${u?.total_projects != null ? `${u.total_projects} projects` : ""}</div>
           </div>
-          <div class="ha-glass-card" style="margin:0">
+          <div class="ha-glass-card agy-u-116966">
             <div class="ha-hero-eyebrow">Active Days</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.days_active != null ? u.days_active : "—"}</div>
-            <div style="font-size:0.72rem;color:var(--muted)">${u?.longest_streak_days != null ? `Best streak: ${u.longest_streak_days}d` : ""}</div>
+            <div class="agy-u-2718f7">${u?.days_active != null ? u.days_active : "—"}</div>
+            <div class="agy-u-2964e2">${u?.longest_streak_days != null ? `Best streak: ${u.longest_streak_days}d` : ""}</div>
           </div>
-          <div class="ha-glass-card" style="margin:0">
+          <div class="ha-glass-card agy-u-116966">
             <div class="ha-hero-eyebrow">Cache Hit</div>
-            <div style="font-size:1.35rem;font-weight:800;margin-top:4px">${u?.cache_hit_rate_pct != null ? `${Number(u.cache_hit_rate_pct).toFixed(1)}%` : "—"}</div>
-            <div style="font-size:0.72rem;color:var(--muted)">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "Speed n/a"}</div>
+            <div class="agy-u-2718f7">${u?.cache_hit_rate_pct != null ? `${Number(u.cache_hit_rate_pct).toFixed(1)}%` : "—"}</div>
+            <div class="agy-u-2964e2">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "Speed n/a"}</div>
           </div>
         </div>
         ${u?.daily_activity?.length
           ? html`
-              <div style="margin-top:12px">
-                <div class="ha-hero-eyebrow" style="margin-bottom:6px">Activity (Last 14 Days)</div>
+              <div class="agy-u-56f435">
+                <div class="ha-hero-eyebrow agy-u-4e420a">Activity (Last 14 Days)</div>
                 ${renderActivitySparkBars(u.daily_activity)}
               </div>
             `
@@ -154,12 +154,12 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       </div>
 
       <div class="ha-kpi-grid">
-        <div class="ha-glass-card" style="margin:0">
-          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Projects</div>
+        <div class="ha-glass-card agy-u-116966">
+          <div class="ha-hero-eyebrow agy-u-fdf33f">Top Projects</div>
           ${renderStatBreakdownList(topProjects, "No project activity recorded yet.")}
         </div>
-        <div class="ha-glass-card" style="margin:0">
-          <div class="ha-hero-eyebrow" style="margin-bottom:8px">Top Models</div>
+        <div class="ha-glass-card agy-u-116966">
+          <div class="ha-hero-eyebrow agy-u-fdf33f">Top Models</div>
           ${renderStatBreakdownList(topModels, "No model token stats recorded yet.")}
         </div>
       </div>
@@ -167,16 +167,16 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       ${s?.handoff
         ? html`
             <div class="ha-glass-card">
-              <div class="row-between" style="margin-bottom:8px">
+              <div class="row-between agy-u-fdf33f">
                 <div>
                   <div class="ha-hero-eyebrow">Active Handoff (.quotanap/handoff.json)</div>
-                  <strong style="font-size:0.95rem">${String(s.handoff.goal || "Saved Checkpoint")}</strong>
+                  <strong class="agy-u-b28f1d">${String(s.handoff.goal || "Saved Checkpoint")}</strong>
                 </div>
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("resume")}>
                   Resume Handoff
                 </button>
               </div>
-              <pre style="margin:0;padding:10px;border-radius:10px;background:var(--surface-2);overflow:auto;font-size:0.76rem">${JSON.stringify(s.handoff, null, 2)}</pre>
+              <pre class="agy-u-54dd53">${JSON.stringify(s.handoff, null, 2)}</pre>
             </div>
           `
         : nothing}

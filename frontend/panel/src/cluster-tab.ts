@@ -69,7 +69,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
   const heroTone = authErrors.length > 0 || online === 0 ? "neg" : online < total || sharedEntries.length > 0 ? "warn" : "pos";
 
   return html`
-    <div class="ha-tab-enter" style="display:flex;flex-direction:column;gap:12px">
+    <div class="ha-tab-enter agy-u-63bcac">
       ${renderHeroCard({
         eyebrow: "Cluster Fleet Overview",
         value: `${online}/${total} online`,
@@ -86,12 +86,12 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
 
       ${authErrors.length > 0
         ? html`
-            <div class="ha-glass-card" style="border-color:color-mix(in srgb, var(--neg) 50%, transparent);margin:0">
+            <div class="ha-glass-card agy-u-db49af">
               <div class="row-between">
-                <strong style="color:var(--neg);font-size:0.88rem">Authentication blocked on: ${authErrors.join(", ")}</strong>
+                <strong class="agy-u-b0d4ac">Authentication blocked on: ${authErrors.join(", ")}</strong>
                 ${renderStatusPill("Action Required", "neg")}
               </div>
-              <div class="ha-hero-sub" style="margin-top:4px">
+              <div class="ha-hero-sub agy-u-96ad60">
                 Check HA Repairs, Bearer token, or OIDC middleware exemptions on the affected node(s).
               </div>
             </div>
@@ -100,12 +100,12 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
 
       ${sharedEntries.length > 0
         ? html`
-            <div class="ha-glass-card" style="border-color:color-mix(in srgb, var(--warn) 45%, transparent);margin:0">
+            <div class="ha-glass-card agy-u-434bb7">
               <div class="row-between">
-                <strong style="font-size:0.86rem">Shared Account(s)</strong>
+                <strong class="agy-u-370c86">Shared Account(s)</strong>
                 ${renderStatusPill("Last-Survivor Sharing", "warn")}
               </div>
-              <div class="ha-hero-sub" style="margin-top:4px">
+              <div class="ha-hero-sub agy-u-96ad60">
                 ${sharedEntries.map(([em, nodes]) => html`<div><strong>${em}</strong> -> ${nodes.join(", ")}</div>`)}
               </div>
             </div>
@@ -132,7 +132,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                     ${inst.version ? renderStatusPill(`v${inst.version}`, "accent") : nothing}
                   </div>
                 </div>
-                <div class="ha-hero-sub" style="font-size:0.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                <div class="ha-hero-sub agy-u-0bc862">
                   ${inst.active_account || "No active account"} · ${peerCount} peer(s)${syncAge !== null ? ` · sync ${Math.round(syncAge / 60)}m ago` : ""}
                 </div>
               </div>
@@ -152,15 +152,15 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                   resetText: fmtFutureCountdown("in", activeAcc?.gemini_weekly_reset),
                 },
               ])}
-              <div class="row-between" style="margin-top:8px">
+              <div class="row-between agy-u-8a77e5">
                 ${renderStatusPill(diag.text, diag.tone)}
-                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+                <div class="agy-u-9bc036">
                   ${opts.onRenameNode
-                    ? html`<button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
+                    ? html`<button class="ha-ui-btn agy-u-50f658" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
                     : nothing}
-                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
-                  <button class="ha-ui-btn" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
-                  <button class="ha-ui-btn primary" style="min-height:30px;padding:3px 9px;font-size:0.74rem" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
+                  <button class="ha-ui-btn agy-u-50f658" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
+                  <button class="ha-ui-btn agy-u-50f658" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
+                  <button class="ha-ui-btn primary agy-u-50f658" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
                 </div>
               </div>
             </div>
