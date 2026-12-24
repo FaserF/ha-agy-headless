@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 from tests.test_update_entity import _load_pkg_module
 
+
 def test_headless_update_prefers_app_version_over_cli_version() -> None:
     """AgyHeadlessUpdateEntity must read app_version, not CLI version."""
     const_mod = _load_pkg_module("const", "const.py")
