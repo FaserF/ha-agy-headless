@@ -226,6 +226,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                 "last_account_switch": local.get("last_account_switch"),
                 "last_auth_issue": local.get("last_auth_issue"),
                 "os_updates": local.get("os_updates"),
+                "vector_memory": local.get("vector_memory"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -269,6 +270,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "last_account_switch": data.get("last_account_switch"),
             "last_auth_issue": data.get("last_auth_issue"),
             "os_updates": data.get("os_updates"),
+            "vector_memory": data.get("vector_memory"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:

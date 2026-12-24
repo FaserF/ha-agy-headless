@@ -300,4 +300,31 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         source="quota",
         value_fn=lambda d: int(d.get("today_tokens") or 0),
     ),
+    AgySensorDescription(
+        key="vector_indexed_chats",
+        translation_key="vector_indexed_chats",
+        name="Vector Indexed Chats",
+        native_unit_of_measurement="items",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:chat-processing-outline",
+        source="health",
+        value_fn=lambda d: int(
+            (d.get("vector_memory") or {}).get("indexed_chats", 0)
+            + (d.get("vector_memory") or {}).get("indexed_artifacts", 0)
+        )
+        if isinstance(d.get("vector_memory"), dict)
+        else 0,
+    ),
+    AgySensorDescription(
+        key="vector_learned_lessons",
+        translation_key="vector_learned_lessons",
+        name="Vector Learned Lessons",
+        native_unit_of_measurement="lessons",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:brain",
+        source="health",
+        value_fn=lambda d: int((d.get("vector_memory") or {}).get("learned_lessons", 0))
+        if isinstance(d.get("vector_memory"), dict)
+        else 0,
+    ),
 )

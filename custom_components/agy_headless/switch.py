@@ -10,8 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_AUTO_RESUME, CONF_AUTO_SWITCH, DOMAIN
-from .coordinator import AgyQuotaCoordinator
+from .const import CONF_AUTO_RESUME, CONF_AUTO_SWITCH, CONF_VECTOR_SYNC, DOMAIN
+from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -26,6 +26,7 @@ async def async_setup_entry(
         [
             AgyAutoSwitchEntity(hass, entry, runtime),
             AgyAutoResumeEntity(hass, entry, runtime),
+            AgyVectorSyncSwitchEntity(hass, entry, runtime),
         ]
     )
 
@@ -109,4 +110,48 @@ class AgyAutoResumeEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_AUTO_RESUME: False}
         )
+        self.async_write_ha_state()
+
+
+class AgyVectorSyncSwitchEntity(CoordinatorEntity[AgyHealthCoordinator], SwitchEntity):
+    """Toggle opt-in continuous chat distillation into PostgreSQL pgvector."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Vector Memory Sync"
+    _attr_icon = "mdi:database-sync-outline"
+
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, runtime: AgyHeadlessRuntimeData
+    ) -> None:
+        super().__init__(runtime.health_coordinator)
+        self._hass = hass
+        self._entry = entry
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry.entry_id}_vector_sync"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether opt-in vector memory sync is enabled."""
+        if CONF_VECTOR_SYNC in self._entry.options:
+            return bool(self._entry.options[CONF_VECTOR_SYNC])
+        vm = (self.coordinator.data or {}).get("vector_memory")
+        return bool(vm.get("sync_enabled", False)) if isinstance(vm, dict) else False
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable opt-in vector memory sync."""
+        await self._runtime.client.async_set_vector_sync(True)
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_VECTOR_SYNC: True}
+        )
+        await self.coordinator.async_request_refresh()
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable opt-in vector memory sync."""
+        await self._runtime.client.async_set_vector_sync(False)
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_VECTOR_SYNC: False}
+        )
+        await self.coordinator.async_request_refresh()
         self.async_write_ha_state()

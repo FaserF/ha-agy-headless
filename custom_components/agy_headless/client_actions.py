@@ -113,6 +113,20 @@ class AgyHeadlessActionsMixin:
             "config/auto-resume", payload={"enabled": enabled}, timeout=20
         )
 
+    async def async_set_vector_sync(self, enabled: bool) -> dict[str, Any]:
+        """Enable or disable opt-in pgvector chat sync on the target node."""
+        return await self._post_action(
+            "config/vector-sync", payload={"enabled": enabled}, timeout=20
+        )
+
+    async def async_trigger_vector_backfill(
+        self, dry_run: bool = False
+    ) -> dict[str, Any]:
+        """Trigger a manual backfill of local explicit AGY chats into pgvector."""
+        return await self._post_action(
+            "api/vector/backfill", payload={"dry_run": dry_run}, timeout=120
+        )
+
     async def async_login_account(self, oauth_json: str) -> dict[str, Any]:
         """Register/sign in an account on the target node using OAuth JSON."""
         return await self._post_action(
