@@ -181,6 +181,44 @@ def test_reconcile_family_freshest_wins_exhaustion() -> None:
     assert exp["old@example.com"]["gemini_rem"] == 88.0
 
 
+def test_tos_ban_not_downgraded_by_quota_100_snapshot() -> None:
+    """A confirmed tos_violation must never be cleared by a 100% quota-only snapshot."""
+    pool = AccountPoolCache(
+        {
+            "ftuerkiye@example.com": {
+                "email": "ftuerkiye@example.com",
+                "quota_scale": "percent",
+                "gemini_rem": 0.0,
+                "tos_healthy": False,
+                "tos_status": "tos_violation",
+                "eligible": False,
+                "quota_exhausted": True,
+                "last_checked": 200.0,
+            }
+        }
+    )
+    pool.merge_accounts(
+        {
+            "ftuerkiye@example.com": {
+                "email": "ftuerkiye@example.com",
+                "quota_scale": "percent",
+                "gemini_rem": 100.0,
+                "tos_healthy": True,
+                "tos_status": "ok",
+                "eligible": True,
+                "quota_exhausted": False,
+                "last_checked": 500.0,
+                "stale": False,
+            }
+        }
+    )
+    rec = pool.export()["ftuerkiye@example.com"]
+    assert rec["tos_healthy"] is False
+    assert rec["tos_status"] == "tos_violation"
+    assert rec["eligible"] is False
+    assert rec["gemini_rem"] == 0.0
+
+
 def test_normalize_quota_payload_trims_and_translates_labels() -> None:
     """English preset labels, cost_30d_usd backfill, and trimmed lists/dicts."""
     raw = {

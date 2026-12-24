@@ -179,6 +179,14 @@ class AccountPoolCache:
             )
 
             merged = dict(prev)
+            prev_tos_ban = (
+                prev.get("tos_healthy") is False
+                and str(prev.get("tos_status") or "").strip().lower() not in _NON_TOS_STATUSES
+            )
+            incoming_tos_ban = (
+                info.get("tos_healthy") is False
+                and str(info.get("tos_status") or "").strip().lower() not in _NON_TOS_STATUSES
+            )
             for k, v in info.items():
                 if k == "last_checked":
                     continue
@@ -189,6 +197,16 @@ class AccountPoolCache:
                 if preserve_prev_quota and merged.get(k) is not None:
                     continue
                 merged[k] = v
+
+            # A confirmed ToS ban must NEVER be downgraded by a quota-only 100% snapshot.
+            if prev_tos_ban and not incoming_tos_ban and not (
+                info_ts > prev_ts and str(info.get("tos_status") or "").lower() == "unbanned"
+            ):
+                merged["tos_healthy"] = False
+                merged["tos_status"] = prev.get("tos_status") or "tos_violation"
+                merged["eligible"] = False
+                merged["quota_exhausted"] = True
+                merged["gemini_rem"] = 0.0
 
             if info.get("gemini_rem") is None and prev.get("quota_exhausted"):
                 merged["quota_exhausted"] = True
