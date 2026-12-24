@@ -54,6 +54,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_routine_triggered_at: str | None = None
         self._last_switch_event_id: str | None = None
         self._last_reauth_event_id: str | None = None
+        self._last_recovery_incident_id: str | None = None
 
     def mark_activity(self) -> None:
         """Record recent workload/dispatch activity to defer idle auto-stop."""
@@ -163,3 +164,13 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if self._last_reauth_event_id is not None:
                 self.hass.bus.async_fire(f"{DOMAIN}_reauth_required", dict(auth))
             self._last_reauth_event_id = str(auth["event_id"])
+        rec = data.get("recovery_status")
+        esc = rec.get("last_recovery_escalation") if isinstance(rec, dict) else None
+        if (
+            isinstance(esc, dict)
+            and esc.get("incident_id")
+            and esc.get("incident_id") != self._last_recovery_incident_id
+        ):
+            if self._last_recovery_incident_id is not None:
+                self.hass.bus.async_fire(f"{DOMAIN}_recovery_escalation", dict(esc))
+            self._last_recovery_incident_id = str(esc["incident_id"])

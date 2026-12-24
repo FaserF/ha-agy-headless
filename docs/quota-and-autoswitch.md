@@ -13,3 +13,29 @@
 
 - `health_scan_interval`: `60`–`600` seconds (local `/health`, zero external API calls).
 - `quota_scan_interval`: `900` seconds / 15 min (reads the node's local cache, zero extra Google API calls).
+
+## Autonomous Recovery & Telegram Escalation
+
+Nodes monitor ACP/WebUI sessions, `tmux` sessions, and Scrum tasks every 60s via `recovery_engine.py`:
+- **Silent auto-resume:** `429`/quota (with pre-switch-probed account switch), `5xx`/timeout/disconnect, and stalled turns (`> 15 min` without transcript output) retry automatically with backoff (`30s`, `120s`, `300s`, max 3 retries).
+- **Immediate escalation:** Auth/ToS errors, destructive prompts, or exhausted retries emit `agy_headless_recovery_escalation` once per `incident_id`.
+- **Manual action service:** Call `agy_headless.recovery_action` with `action: resume | switch | cancel` (wired cleanly to Telegram inline buttons).
+
+```yaml
+automation:
+  - alias: "AGY Recovery Escalation (Telegram)"
+    triggers:
+      - trigger: event
+        event_type: agy_headless_recovery_escalation
+    actions:
+      - action: telegram_bot.send_message
+        data:
+          message: >-
+            AGY escalation on {{ trigger.event.data.node }}
+            ({{ trigger.event.data.category }}, retries={{ trigger.event.data.retries }}):
+            {{ trigger.event.data.summary }}
+          inline_keyboard:
+            - "Fortsetzen:/agy_rec_resume_{{ trigger.event.data.session_id }}"
+            - "Account wechseln:/agy_rec_switch_{{ trigger.event.data.session_id }}"
+            - "Abbrechen:/agy_rec_cancel_{{ trigger.event.data.session_id }}"
+```

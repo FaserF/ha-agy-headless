@@ -467,3 +467,14 @@ stop_node:
   fields:
     node_id: { name: Node ID or Name, required: true, selector: { text: {} } }
     force: { name: Force Stop, default: false, selector: { boolean: {} } }
+
+recovery_action:
+  name: Recovery Escalation Action
+  description: Trigger a manual recovery action (resume, switch, or cancel) on an escalated session.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    session_id: { name: Session ID, default: "active", selector: { text: {} } }
+    action:
+      name: Action
+      required: true
+      selector: { select: { options: [resume, switch, cancel] } }
