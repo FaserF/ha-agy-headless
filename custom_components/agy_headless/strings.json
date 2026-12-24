@@ -32,7 +32,14 @@
           "auto_heal_errors": "Enable Transient Error Self-Healing",
           "max_auto_retries": "Max Auto-Retries Per Session/Hour",
           "excluded_accounts": "Excluded Accounts (comma-separated emails)",
-          "preferred_domains": "Preferred Domain Tags (comma-separated)"
+          "preferred_domains": "Preferred Domain Tags (comma-separated)",
+          "on_demand_enabled": "On-Demand Add-on Mode",
+          "idle_stop_enabled": "Idle Auto-Stop",
+          "idle_stop_minutes": "Idle Stop Minutes",
+          "startup_grace_minutes": "Startup Grace Minutes",
+          "start_timeout_seconds": "Start Ready Timeout (Seconds)",
+          "auto_wake_on_dispatch": "Auto-Wake Add-on on Dispatch/Chat",
+          "keep_awake": "Keep Add-on Awake"
         }
       },
       "reauth_confirm": {
@@ -133,7 +140,14 @@
           "auto_heal_errors": "Enable Transient Error Self-Healing",
           "max_auto_retries": "Max Auto-Retries Per Session/Hour",
           "excluded_accounts": "Excluded Accounts (comma-separated emails)",
-          "preferred_domains": "Preferred Domain Tags (comma-separated)"
+          "preferred_domains": "Preferred Domain Tags (comma-separated)",
+          "on_demand_enabled": "On-Demand Add-on Mode",
+          "idle_stop_enabled": "Idle Auto-Stop",
+          "idle_stop_minutes": "Idle Stop Minutes",
+          "startup_grace_minutes": "Startup Grace Minutes",
+          "start_timeout_seconds": "Start Ready Timeout (Seconds)",
+          "auto_wake_on_dispatch": "Auto-Wake Add-on on Dispatch/Chat",
+          "keep_awake": "Keep Add-on Awake"
         }
       },
       "integrations": {

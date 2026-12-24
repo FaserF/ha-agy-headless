@@ -80,6 +80,7 @@ from .const import (
     MIN_REFRESH_COOLDOWN,
 )
 from .exceptions import CannotConnectError, InvalidAuthError
+from .on_demand import on_demand_options_schema_fields
 
 
 def _format_terminal_hint(data: dict[str, Any]) -> str:
@@ -269,6 +270,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_PREFERRED_DOMAINS,
                 default=str(defaults.get(CONF_PREFERRED_DOMAINS) or ""),
             ): str,
+            **on_demand_options_schema_fields(defaults),
         }
     )
 

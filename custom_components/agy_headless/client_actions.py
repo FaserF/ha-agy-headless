@@ -68,6 +68,22 @@ class AgyHeadlessActionsMixin:
                 )
         await self._post_action("restart", timeout=20)
 
+    async def async_start_addon(
+        self, *, wait_ready: bool = True, timeout_seconds: int = 90
+    ) -> dict[str, Any]:
+        """Start the local HA Supervisor add-on and optionally wait for /status."""
+        from .on_demand import start_addon_via_supervisor
+
+        return await start_addon_via_supervisor(
+            self, wait_ready=wait_ready, timeout_seconds=timeout_seconds
+        )
+
+    async def async_stop_addon(self) -> dict[str, Any]:
+        """Stop the local HA Supervisor add-on cleanly."""
+        from .on_demand import stop_addon_via_supervisor
+
+        return await stop_addon_via_supervisor(self)
+
     async def async_switch_account(
         self, account: str | None = None, auto_resume: bool | None = None
     ) -> dict[str, Any]:

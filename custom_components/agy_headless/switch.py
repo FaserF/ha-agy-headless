@@ -1,4 +1,4 @@
-"""Switch platform for Antigravity Headless auto-rotation."""
+"""Switch platform for Antigravity Headless auto-rotation and power management."""
 
 from __future__ import annotations
 
@@ -10,7 +10,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_AUTO_RESUME, CONF_AUTO_SWITCH, CONF_VECTOR_SYNC, DOMAIN
+from .const import (
+    CONF_AUTO_RESUME,
+    CONF_AUTO_SWITCH,
+    CONF_IDLE_STOP_ENABLED,
+    CONF_KEEP_AWAKE,
+    CONF_ON_DEMAND_ENABLED,
+    CONF_VECTOR_SYNC,
+    DEFAULT_IDLE_STOP_ENABLED,
+    DEFAULT_KEEP_AWAKE,
+    DEFAULT_ON_DEMAND_ENABLED,
+    DOMAIN,
+    INSTANCE_TYPE_ADDON,
+)
 from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
 
 if TYPE_CHECKING:
@@ -20,15 +32,46 @@ if TYPE_CHECKING:
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Set up auto-switch & auto-resume entities from config entry."""
+    """Set up auto-switch, auto-resume, vector sync, and add-on power entities."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            AgyAutoSwitchEntity(hass, entry, runtime),
-            AgyAutoResumeEntity(hass, entry, runtime),
-            AgyVectorSyncSwitchEntity(hass, entry, runtime),
-        ]
-    )
+    entities: list[SwitchEntity] = [
+        AgyAutoSwitchEntity(hass, entry, runtime),
+        AgyAutoResumeEntity(hass, entry, runtime),
+        AgyVectorSyncSwitchEntity(hass, entry, runtime),
+    ]
+    if runtime.instance_type == INSTANCE_TYPE_ADDON:
+        entities.extend(
+            [
+                AgyAddonOptionSwitch(
+                    hass,
+                    entry,
+                    runtime,
+                    CONF_ON_DEMAND_ENABLED,
+                    "On-Demand Mode",
+                    DEFAULT_ON_DEMAND_ENABLED,
+                    "mdi:power-sleep",
+                ),
+                AgyAddonOptionSwitch(
+                    hass,
+                    entry,
+                    runtime,
+                    CONF_IDLE_STOP_ENABLED,
+                    "Idle Auto-Stop",
+                    DEFAULT_IDLE_STOP_ENABLED,
+                    "mdi:power-plug-off-outline",
+                ),
+                AgyAddonOptionSwitch(
+                    hass,
+                    entry,
+                    runtime,
+                    CONF_KEEP_AWAKE,
+                    "Keep Awake",
+                    DEFAULT_KEEP_AWAKE,
+                    "mdi:coffee-outline",
+                ),
+            ]
+        )
+    async_add_entities(entities)
 
 
 class AgyAutoSwitchEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
@@ -154,4 +197,50 @@ class AgyVectorSyncSwitchEntity(CoordinatorEntity[AgyHealthCoordinator], SwitchE
             self._entry, options={**self._entry.options, CONF_VECTOR_SYNC: False}
         )
         await self.coordinator.async_request_refresh()
+        self.async_write_ha_state()
+
+
+class AgyAddonOptionSwitch(CoordinatorEntity[AgyHealthCoordinator], SwitchEntity):
+    """Toggle add-on power/lifecycle option persisted in config entry options."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        runtime: AgyHeadlessRuntimeData,
+        key: str,
+        name: str,
+        default: bool,
+        icon: str,
+    ) -> None:
+        super().__init__(runtime.health_coordinator)
+        self._hass = hass
+        self._entry = entry
+        self._key = key
+        self._default = default
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._attr_device_info = runtime.device_info
+
+    @property
+    def is_on(self) -> bool:
+        return bool(
+            self._entry.options.get(
+                self._key, self._entry.data.get(self._key, self._default)
+            )
+        )
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, self._key: True}
+        )
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, self._key: False}
+        )
         self.async_write_ha_state()

@@ -30,6 +30,7 @@ from .const import (
     DEFAULT_COMPACT_THRESHOLD_PCT,
     DOMAIN,
 )
+from .on_demand import async_ensure_addon_running, is_addon_runtime, is_addon_sleeping
 from .supervisor_paseo import async_dispatch_paseo_task, list_paseo_candidates
 
 if TYPE_CHECKING:
@@ -193,15 +194,26 @@ async def async_route_task(
     compacted = False
 
     if best.get("sleeping") and auto_wake:
-        services = getattr(hass, "services", None)
-        if services is not None and services.has_service(DOMAIN, "wake_node"):
-            await services.async_call(
-                DOMAIN, "wake_node", {"node_id": best["name"]}, blocking=True
+        if kind == "agy" and is_addon_runtime(target):
+            await async_ensure_addon_running(
+                hass, eid, cast("AgyHeadlessRuntimeData", target), reason="route_task"
             )
             woke = True
+        else:
+            services = getattr(hass, "services", None)
+            if services is not None and services.has_service(DOMAIN, "wake_node"):
+                await services.async_call(
+                    DOMAIN, "wake_node", {"node_id": best["name"]}, blocking=True
+                )
+                woke = True
 
     if kind == "agy":
         rt = cast("AgyHeadlessRuntimeData", target)
+        if is_addon_runtime(rt) and is_addon_sleeping(rt) and auto_wake and not woke:
+            await async_ensure_addon_running(hass, eid, rt, reason="route_task")
+            woke = True
+        if hasattr(rt.health_coordinator, "mark_activity"):
+            rt.health_coordinator.mark_activity()
         ctx_pct = best.get("context_usage_pct")
         if (
             auto_compact

@@ -354,6 +354,17 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             }
             self._preserve_snapshot_fields(disabled_payload)
             return disabled_payload
+        from .on_demand import is_addon_runtime, is_addon_sleeping
+
+        rt = (self.hass.data.get(DOMAIN, {}) or {}).get(self._entry_id)
+        if rt is not None and is_addon_runtime(rt) and is_addon_sleeping(rt):
+            sleep_payload: dict[str, Any] = dict(self.data or {})
+            sleep_payload.setdefault("tos_status", "sleeping_idle")
+            sleep_payload.setdefault("tos_healthy", True)
+            sleep_payload["backoff_state"] = "sleeping_idle"
+            sleep_payload.update(self._account_pool.summary())
+            self._preserve_snapshot_fields(sleep_payload)
+            return sleep_payload
         bypass = self._bypass_next_cache
         self._bypass_next_cache = False
         if not bypass:

@@ -8,6 +8,7 @@ PLATFORMS = [
     "binary_sensor",
     "button",
     "switch",
+    "number",
     "select",
     "update",
     "conversation",
@@ -84,6 +85,13 @@ CONF_AUTO_HEAL_ERRORS = "auto_heal_errors"
 CONF_MAX_AUTO_RETRIES = "max_auto_retries"
 CONF_EXCLUDED_ACCOUNTS = "excluded_accounts"
 CONF_PREFERRED_DOMAINS = "preferred_domains"
+CONF_ON_DEMAND_ENABLED = "on_demand_enabled"
+CONF_IDLE_STOP_ENABLED = "idle_stop_enabled"
+CONF_IDLE_STOP_MINUTES = "idle_stop_minutes"
+CONF_STARTUP_GRACE_MINUTES = "startup_grace_minutes"
+CONF_START_TIMEOUT_SECONDS = "start_timeout_seconds"
+CONF_KEEP_AWAKE = "keep_awake"
+CONF_AUTO_WAKE_ON_DISPATCH = "auto_wake_on_dispatch"
 
 DEFAULT_SUPERVISOR_ENABLED = True
 DEFAULT_SUPERVISOR_INTERVAL_SECONDS = 120
@@ -94,6 +102,13 @@ DEFAULT_AUTO_COMPACT_ENABLED = True
 DEFAULT_COMPACT_THRESHOLD_PCT = 75
 DEFAULT_AUTO_HEAL_ERRORS = True
 DEFAULT_MAX_AUTO_RETRIES = 3
+DEFAULT_ON_DEMAND_ENABLED = False
+DEFAULT_IDLE_STOP_ENABLED = False
+DEFAULT_IDLE_STOP_MINUTES = 15
+DEFAULT_STARTUP_GRACE_MINUTES = 5
+DEFAULT_START_TIMEOUT_SECONDS = 90
+DEFAULT_KEEP_AWAKE = False
+DEFAULT_AUTO_WAKE_ON_DISPATCH = True
 
 DEFAULT_HA_CHAT_PROJECT_NAME = "Home Assistant Chats"
 DEFAULT_HA_CHAT_MAX_KEEP = 2

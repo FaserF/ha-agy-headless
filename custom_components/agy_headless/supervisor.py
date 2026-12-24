@@ -43,6 +43,7 @@ from .const import (
     DEFAULT_OMNIROUTE_MODEL,
     DOMAIN,
 )
+from .on_demand import async_maybe_auto_stop_idle_addon
 from .supervisor_paseo import (
     async_dispatch_paseo_task,
     get_supervisor_config,
@@ -135,6 +136,13 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self, eid: str, rt: AgyHeadlessRuntimeData, cfg: dict[str, Any], dry_run: bool
     ) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
+        stop_act = await async_maybe_auto_stop_idle_addon(
+            self.hass, eid, rt, dry_run=dry_run
+        )
+        if stop_act is not None:
+            out.append(stop_act)
+            if not dry_run and stop_act.get("ok"):
+                return out
         h = rt.health_coordinator.data or {}
         q = rt.quota_coordinator.data or {}
         sid = str(h.get("active_session_id") or "").strip() or None

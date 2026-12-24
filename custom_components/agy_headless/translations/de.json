@@ -32,7 +32,14 @@
           "auto_heal_errors": "Selbstheilung bei temporären Fehlern aktivieren",
           "max_auto_retries": "Max. Auto-Wiederholungen pro Sitzung/Stunde",
           "excluded_accounts": "Ausgeschlossene Konten (kommagetrennte E-Mails)",
-          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)"
+          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)",
+          "on_demand_enabled": "On-Demand Add-on-Modus",
+          "idle_stop_enabled": "Auto-Stop bei Leerlauf",
+          "idle_stop_minutes": "Leerlauf-Stopp (Minuten)",
+          "startup_grace_minutes": "Start-Schonzeit (Minuten)",
+          "start_timeout_seconds": "Start-Timeout (Sekunden)",
+          "auto_wake_on_dispatch": "Add-on bei Dispatch/Chat automatisch starten",
+          "keep_awake": "Add-on wach halten"
         }
       },
       "reauth_confirm": {
@@ -133,7 +140,14 @@
           "auto_heal_errors": "Selbstheilung bei temporären Fehlern aktivieren",
           "max_auto_retries": "Max. Auto-Wiederholungen pro Sitzung/Stunde",
           "excluded_accounts": "Ausgeschlossene Konten (kommagetrennte E-Mails)",
-          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)"
+          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)",
+          "on_demand_enabled": "On-Demand Add-on-Modus",
+          "idle_stop_enabled": "Auto-Stop bei Leerlauf",
+          "idle_stop_minutes": "Leerlauf-Stopp (Minuten)",
+          "startup_grace_minutes": "Start-Schonzeit (Minuten)",
+          "start_timeout_seconds": "Start-Timeout (Sekunden)",
+          "auto_wake_on_dispatch": "Add-on bei Dispatch/Chat automatisch starten",
+          "keep_awake": "Add-on wach halten"
         }
       },
       "integrations": {

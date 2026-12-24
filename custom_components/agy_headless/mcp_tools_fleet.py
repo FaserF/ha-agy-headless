@@ -6,7 +6,13 @@ import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
-from .const import DOMAIN
+from .const import CONF_AUTO_WAKE_ON_DISPATCH, DOMAIN
+from .on_demand import (
+    async_ensure_addon_running,
+    get_on_demand_config,
+    is_addon_runtime,
+    is_addon_sleeping,
+)
 from .router_service import async_route_task
 from .supervisor import async_ensure_supervisor
 
@@ -291,6 +297,12 @@ def register_extra_fleet_tools(
         if not rts:
             return {"ok": False, "error": "node_not_found"}
         eid, rt = rts[0]
+        if is_addon_runtime(rt) and is_addon_sleeping(rt):
+            od_cfg = get_on_demand_config(hass, eid)
+            if od_cfg[CONF_AUTO_WAKE_ON_DISPATCH]:
+                await async_ensure_addon_running(hass, eid, rt, reason="fleet_chat")
+        elif hasattr(rt.health_coordinator, "mark_activity"):
+            rt.health_coordinator.mark_activity()
         sid = str(args.get("session_id") or "").strip() or None
         if action == "list":
             limit = int(args.get("limit") or 50)

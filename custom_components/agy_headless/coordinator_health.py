@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -16,8 +17,11 @@ except ImportError:
 
 from .client import AgyHeadlessClient
 from .const import (
+    CONF_ON_DEMAND_ENABLED,
     DEFAULT_HEALTH_SCAN_INTERVAL,
+    DEFAULT_ON_DEMAND_ENABLED,
     DOMAIN,
+    INSTANCE_TYPE_ADDON,
     MIN_HEALTH_SCAN_INTERVAL,
 )
 from .exceptions import AgyHeadlessError
@@ -42,16 +46,62 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=interval),
         )
         self.client = client
+        self._entry_id: str | None = None
+        self.last_activity_ts: float = time.time()
+        self.last_started_ts: float | None = None
         self._last_diagnosis_id: str | None = None
         self._last_task_summary: str | None = None
         self._last_routine_triggered_at: str | None = None
         self._last_switch_event_id: str | None = None
         self._last_reauth_event_id: str | None = None
 
+    def mark_activity(self) -> None:
+        """Record recent workload/dispatch activity to defer idle auto-stop."""
+        self.last_activity_ts = time.time()
+
+    def mark_started(self) -> None:
+        """Record add-on start time to enforce startup grace period."""
+        now = time.time()
+        self.last_started_ts = now
+        self.last_activity_ts = now
+
+    def _on_demand_enabled(self) -> bool:
+        if getattr(self.client, "_instance_type", None) != INSTANCE_TYPE_ADDON:
+            return False
+        ce = getattr(self.hass, "config_entries", None)
+        if ce is None:
+            return DEFAULT_ON_DEMAND_ENABLED
+        if self._entry_id:
+            entry = ce.async_get_entry(self._entry_id)
+            if entry is not None:
+                merged = {**(entry.data or {}), **(entry.options or {})}
+                return bool(merged.get(CONF_ON_DEMAND_ENABLED, DEFAULT_ON_DEMAND_ENABLED))
+        for eid, rt in (self.hass.data.get(DOMAIN, {}) or {}).items():
+            if not str(eid).startswith("_") and getattr(rt, "health_coordinator", None) is self:
+                self._entry_id = str(eid)
+                entry = ce.async_get_entry(self._entry_id)
+                if entry is not None:
+                    merged = {**(entry.data or {}), **(entry.options or {})}
+                    return bool(merged.get(CONF_ON_DEMAND_ENABLED, DEFAULT_ON_DEMAND_ENABLED))
+        return DEFAULT_ON_DEMAND_ENABLED
+
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             data = await self.client.async_get_health()
         except AgyHeadlessError as err:
+            if self._on_demand_enabled():
+                info = await self.client._hassio_addon_info()
+                if str(info.get("state") or "").lower() == "stopped":
+                    self.last_started_ts = None
+                    return {
+                        "reachable": False,
+                        "state": "sleeping_idle",
+                        "addon_state": "stopped",
+                        "running": False,
+                        "agents_running": 0,
+                        "on_demand_sleeping": True,
+                        "last_activity_ts": self.last_activity_ts,
+                    }
             err_str = str(err).lower()
             if any(
                 k in err_str
@@ -59,6 +109,12 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ):
                 raise UpdateFailedUnreachable(str(err)) from err
             raise UpdateFailed(str(err)) from err
+        if self.last_started_ts is None:
+            self.last_started_ts = time.time()
+        if bool(data.get("running")) or int(data.get("agents_running") or 0) > 0:
+            self.mark_activity()
+        data.setdefault("on_demand_sleeping", False)
+        data.setdefault("last_activity_ts", self.last_activity_ts)
         self._emit_proactive_events(data)
         return data
 

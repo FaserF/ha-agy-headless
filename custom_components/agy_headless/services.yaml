@@ -460,3 +460,10 @@ run_supervisor_tick:
   description: Run one cycle of the central fleet supervisor (quota failover, auto-compact, idle auto-reply, and transient error self-healing).
   fields:
     dry_run: { name: Dry Run, default: false, selector: { boolean: {} } }
+
+stop_node:
+  name: Stop Add-on Node
+  description: Stop a local HA Supervisor add-on node cleanly (respects keep_awake and busy guards unless force is true).
+  fields:
+    node_id: { name: Node ID or Name, required: true, selector: { text: {} } }
+    force: { name: Force Stop, default: false, selector: { boolean: {} } }

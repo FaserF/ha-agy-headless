@@ -374,8 +374,28 @@ async def async_register_ai_services(
     )
 
     async def _handle_wake_node(call: ServiceCall) -> dict[str, Any]:
+        from .on_demand import async_ensure_addon_running, find_addon_runtime
+
         node_id = str(call.data.get("node_id", "")).strip()
         notify_service = str(call.data.get("notify_service", "")).strip()
+        wait_ready = bool(call.data.get("wait_ready", True))
+        timeout_s = call.data.get("timeout_seconds")
+        addon_match = find_addon_runtime(hass, node_id)
+        if addon_match is not None and not notify_service:
+            eid, rt = addon_match
+            res = await async_ensure_addon_running(
+                hass,
+                eid,
+                rt,
+                wait_ready=wait_ready,
+                timeout_seconds=int(timeout_s) if timeout_s is not None else None,
+                reason="wake_node",
+            )
+            return {
+                **res,
+                "node_id": node_id,
+                "dispatched_via": "supervisor_start_addon",
+            }
         if notify_service and "." in notify_service:
             dom, srv = notify_service.split(".", 1)
             await hass.services.async_call(
@@ -393,6 +413,19 @@ async def async_register_ai_services(
         hass.bus.async_fire(f"{DOMAIN}_wake_requested", {"node_id": node_id})
         return {"ok": True, "node_id": node_id, "dispatched_via": "event"}
 
+    async def _handle_stop_node(call: ServiceCall) -> dict[str, Any]:
+        from .on_demand import async_stop_addon_node, find_addon_runtime
+
+        node_id = str(call.data.get("node_id", "")).strip()
+        force = bool(call.data.get("force", False))
+        addon_match = find_addon_runtime(hass, node_id)
+        if addon_match is None:
+            return {"ok": False, "node_id": node_id, "error": "addon_node_not_found"}
+        eid, rt = addon_match
+        return await async_stop_addon_node(
+            hass, eid, rt, force=force, reason="stop_node_service"
+        )
+
     hass.services.async_register(
         DOMAIN,
         "wake_node",
@@ -404,6 +437,25 @@ async def async_register_ai_services(
                 {
                     vol.Required("node_id"): cv.string,
                     vol.Optional("notify_service"): cv.string,
+                    vol.Optional("wait_ready", default=True): cv.boolean,
+                    vol.Optional("timeout_seconds"): vol.All(
+                        vol.Coerce(int), vol.Range(min=15, max=300)
+                    ),
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "stop_node",
+        _handle_stop_node,
+        supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Required("node_id"): cv.string,
+                    vol.Optional("force", default=False): cv.boolean,
                 }
             ),
         ),
