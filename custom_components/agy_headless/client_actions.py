@@ -486,17 +486,10 @@ class AgyHeadlessActionsMixin:
         return await self.async_scrum_request(
             "POST",
             "a2a",
-            payload={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": method,
-                "params": params or {},
-            },
+            payload={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
             timeout=timeout,
         )
 
     async def async_get_agent_card(self) -> dict[str, Any]:
         """Fetch node A2A agent card via GET .well-known/agent-card.json."""
-        return await self.async_scrum_request(
-            "GET", ".well-known/agent-card.json", timeout=15
-        )
+        return await self.async_scrum_request("GET", ".well-known/agent-card.json", timeout=15)
