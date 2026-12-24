@@ -102,7 +102,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 🔌 Services & Endpoints
 
-**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.analyze_camera`, `agy_headless.checkpoint_context`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.new_ha_chat`, `agy_headless.refresh_quota`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.suggest_automations`, `agy_headless.wake_node`
+**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.analyze_camera`, `agy_headless.checkpoint_context`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.new_ha_chat`, `agy_headless.recovery_action`, `agy_headless.refresh_quota`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.stop_node`, `agy_headless.suggest_automations`, `agy_headless.wake_node`
 
 ## 🔗 Automatic FaserF Ecosystem Connectors
 
