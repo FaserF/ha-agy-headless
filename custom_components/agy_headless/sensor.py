@@ -174,7 +174,14 @@ class AgyHeadlessSensor(
                 and not (
                     isinstance(v, str)
                     and v.strip().lower()
-                    in ("unknown", "unavailable", "none", "null", "n/a")
+                    in (
+                        "unknown",
+                        "unavailable",
+                        "none",
+                        "null",
+                        "n/a",
+                        "antigravity",
+                    )
                 )
             }
         if self.entity_description.key == "agents_running":
@@ -227,7 +234,14 @@ class AgyHeadlessSensor(
                 and not (
                     isinstance(v, str)
                     and v.strip().lower()
-                    in ("unknown", "unavailable", "none", "null", "n/a")
+                    in (
+                        "unknown",
+                        "unavailable",
+                        "none",
+                        "null",
+                        "n/a",
+                        "antigravity",
+                    )
                 )
             }
         if self.entity_description.key == "context_usage":
@@ -245,11 +259,24 @@ class AgyHeadlessSensor(
                 "longest_streak_days": int(data.get("longest_streak_days") or 0),
                 "tool_calls_total": int(data.get("tool_calls_total") or 0),
                 "errors_total": int(data.get("errors_total") or 0),
-                "subagent_stats": (
-                    data.get("subagent_stats")
-                    if isinstance(data.get("subagent_stats"), dict)
-                    else {}
-                ),
+                "subagent_stats": {
+                    str(k): (
+                        {
+                            "calls": int(v.get("calls") or 0),
+                            "total_tokens": int(
+                                v.get("total_tokens") or v.get("totalTokens") or 0
+                            ),
+                            "cost_usd": round(
+                                float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4
+                            ),
+                        }
+                        if isinstance(v, dict)
+                        else v
+                    )
+                    for k, v in list((data.get("subagent_stats") or {}).items())[:8]
+                }
+                if isinstance(data.get("subagent_stats"), dict)
+                else {},
             }
         if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
             raw = {
@@ -267,7 +294,14 @@ class AgyHeadlessSensor(
                 and not (
                     isinstance(v, str)
                     and v.strip().lower()
-                    in ("unknown", "unavailable", "none", "null", "n/a")
+                    in (
+                        "unknown",
+                        "unavailable",
+                        "none",
+                        "null",
+                        "n/a",
+                        "antigravity",
+                    )
                 )
             }
         if self.entity_description.key == "burn_rate_eta":
@@ -293,7 +327,14 @@ class AgyHeadlessSensor(
                 and not (
                     isinstance(v, str)
                     and v.strip().lower()
-                    in ("unknown", "unavailable", "none", "null", "n/a")
+                    in (
+                        "unknown",
+                        "unavailable",
+                        "none",
+                        "null",
+                        "n/a",
+                        "antigravity",
+                    )
                 )
             }
         if self.entity_description.key == "cost_today_usd":

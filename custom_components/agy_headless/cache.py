@@ -19,6 +19,30 @@ _NON_TOS_STATUSES = frozenset(
 )
 
 
+_CLEARABLE_FIELDS = frozenset(
+    {
+        "gemini_reset",
+        "claude_reset",
+        "gemini_weekly_reset",
+        "claude_weekly_reset",
+        "claude_rem",
+        "claude_weekly_rem",
+        "family_group",
+        "tos_source_account",
+    }
+)
+
+
+def _to_percent(val: Any, scale: str | None = None) -> float | None:
+    """Normalize a quota value to 0.0..100.0 percentage respecting explicit scale."""
+    if not isinstance(val, (int, float)) or isinstance(val, bool):
+        return None
+    f = float(val)
+    if str(scale or "percent").strip().lower() == "fraction":
+        return f * 100.0
+    return f
+
+
 def _parse_iso_ts(val: Any) -> float | None:
     """Parse an ISO-8601 timestamp string into UTC epoch seconds."""
     if not isinstance(val, str) or not val.strip():
@@ -133,7 +157,10 @@ class AccountPoolCache:
             prev = self._accounts.get(email, {})
             prev_ts = float(prev.get("last_checked") or 0)
             info_ts = float(info.get("last_checked") or 0)
-            is_stale = prev_ts > 0 and info_ts > 0 and info_ts < prev_ts
+            incoming_stale = bool(info.get("stale", False))
+            is_stale = prev_ts > 0 and (
+                (info_ts > 0 and info_ts < prev_ts) or incoming_stale
+            )
             has_incoming_quota = (
                 info.get("gemini_rem") is not None
                 or info.get("gemini_weekly_rem") is not None
@@ -144,12 +171,20 @@ class AccountPoolCache:
             preserve_prev_quota = is_stale or (
                 not has_incoming_quota and not incoming_status_signal
             )
+            allow_clear = (
+                not incoming_stale
+                and not is_stale
+                and (info_ts > prev_ts or prev_ts == 0)
+                and (has_incoming_quota or incoming_status_signal)
+            )
 
             merged = dict(prev)
             for k, v in info.items():
                 if k == "last_checked":
                     continue
                 if v is None and merged.get(k) is not None:
+                    if allow_clear and k in _CLEARABLE_FIELDS:
+                        merged[k] = None
                     continue
                 if preserve_prev_quota and merged.get(k) is not None:
                     continue
@@ -234,25 +269,35 @@ class AccountPoolCache:
             "gemini_weekly_reset",
             "claude_weekly_reset",
         )
-        for gid, members in self.family_groups().items():
-            banned_source: tuple[str, str] | None = None
+        groups = self.family_groups()
+        grouped_emails = {em for members in groups.values() for em in members}
+        # Clear orphan auto-assigned family labels so accounts don't stay stuck forever.
+        for em, inf in self._accounts.items():
+            if not isinstance(inf, dict) or em in grouped_emails:
+                continue
+            fg_old = inf.get("family_group")
+            if isinstance(fg_old, str) and fg_old.startswith("family_"):
+                inf["family_group"] = None
+            if str(inf.get("tos_status") or "").lower() == "family_quota_exhausted":
+                inf["tos_status"] = "ok"
+            if str(inf.get("tos_status") or "").lower() == "family_tos_ban":
+                inf["tos_status"] = "ok"
+                inf["tos_healthy"] = True
+                inf.pop("tos_source_account", None)
+
+        for gid, members in groups.items():
+            banned_source: tuple[str, str, float] | None = None
             freshest_info: dict[str, Any] | None = None
             freshest_ts = -1.0
-            any_exhausted = False
             for em in members:
                 inf = self._accounts.get(em)
                 if not isinstance(inf, dict):
                     continue
-                st = str(inf.get("tos_status") or "ok").strip().lower()
-                if (
-                    inf.get("tos_healthy") is False
-                    and st not in _NON_TOS_STATUSES
-                    and banned_source is None
-                ):
-                    banned_source = (em, st)
-                if inf.get("quota_exhausted"):
-                    any_exhausted = True
                 ts = float(inf.get("last_checked") or 0)
+                st = str(inf.get("tos_status") or "ok").strip().lower()
+                if inf.get("tos_healthy") is False and st not in _NON_TOS_STATUSES:
+                    if banned_source is None or ts > banned_source[2]:
+                        banned_source = (em, st, ts)
                 has_q = (
                     inf.get("gemini_rem") is not None
                     or inf.get("claude_rem") is not None
@@ -260,6 +305,11 @@ class AccountPoolCache:
                 if has_q and ts >= freshest_ts:
                     freshest_ts = ts
                     freshest_info = inf
+
+            freshest_exhausted = (
+                bool(freshest_info.get("quota_exhausted")) if freshest_info else False
+            )
+            active_ban = banned_source is not None and banned_source[2] >= freshest_ts
 
             for em in members:
                 inf = self._accounts.get(em)
@@ -269,22 +319,31 @@ class AccountPoolCache:
                 if freshest_info is not None:
                     cur_ts = float(inf.get("last_checked") or 0)
                     for qk in quota_fields:
-                        if (
-                            inf.get(qk) is None or cur_ts < freshest_ts
-                        ) and freshest_info.get(qk) is not None:
-                            inf[qk] = freshest_info[qk]
-                if any_exhausted:
+                        if cur_ts < freshest_ts or (
+                            inf.get(qk) is None and freshest_info.get(qk) is not None
+                        ):
+                            inf[qk] = freshest_info.get(qk)
+                if freshest_exhausted and not active_ban:
                     inf["quota_exhausted"] = True
                     inf["eligible"] = False
-                    if (
-                        inf.get("gemini_rem") is None
-                        or float(inf.get("gemini_rem") or 0) > 0.05
-                    ):
+                    g_pct = _to_percent(inf.get("gemini_rem"), inf.get("quota_scale"))
+                    if g_pct is None or g_pct > 5.0:
                         inf["gemini_rem"] = 0.0
                     if str(inf.get("tos_status") or "ok").lower() == "ok":
                         inf["tos_status"] = "family_quota_exhausted"
-                if banned_source is not None:
-                    src_em, src_st = banned_source
+                elif (
+                    freshest_info is not None
+                    and not freshest_exhausted
+                    and not active_ban
+                ):
+                    inf["quota_exhausted"] = False
+                    if (
+                        str(inf.get("tos_status") or "").lower()
+                        == "family_quota_exhausted"
+                    ):
+                        inf["tos_status"] = "ok"
+                if active_ban and banned_source is not None:
+                    src_em, src_st, _ = banned_source
                     inf["tos_healthy"] = False
                     inf["eligible"] = False
                     if em != src_em:
@@ -387,8 +446,7 @@ class AccountPoolCache:
                 if pt == "free" or (sub and "free" in sub and "pro" not in sub):
                     continue
             g_rem = info.get("gemini_rem")
-            rem = float(g_rem) if isinstance(g_rem, (int, float)) else 0.0
-            rem_pct = rem * 100.0 if rem <= 1.0 else rem
+            rem_pct = _to_percent(g_rem, info.get("quota_scale")) or 0.0
             if g_rem is not None and rem_pct <= 5.0:
                 continue
             tier_rank = plan_tier_rank(info.get("plan_tier"), info.get("subscription"))

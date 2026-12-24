@@ -132,6 +132,64 @@ def _normalize_account_entry(
     }
 
 
+_PRESET_LABELS_EN = {
+    "今日": "Today",
+    "近 5 小时": "Last 5 hours",
+    "近 24 小时": "Last 24 hours",
+    "本周": "This week",
+    "近 7 天": "Last 7 days",
+    "近 14 天": "Last 14 days",
+    "近 30 天": "Last 30 days",
+    "当前周期": "Current cycle",
+    "全部时间": "All time",
+}
+
+
+def _compact_bucket(raw_obj: Any) -> dict[str, Any]:
+    if not isinstance(raw_obj, dict):
+        return {}
+    out: dict[str, Any] = {}
+    lbl = raw_obj.get("label")
+    if isinstance(lbl, str) and lbl.strip():
+        out["label"] = _PRESET_LABELS_EN.get(lbl.strip(), lbl.strip())
+    for k in ("total_tokens", "input_tokens", "output_tokens", "cached_tokens", "cost_usd", "requests", "sessions"):
+        val = raw_obj.get(k)
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            out[k] = val
+    return out
+
+
+def _compact_items(items: Any, limit: int = 5) -> list[dict[str, Any]]:
+    if not isinstance(items, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in items[:limit]:
+        if isinstance(item, dict):
+            out.append(
+                {
+                    "name": str(item.get("name") or item.get("label") or "unknown"),
+                    "calls": int(item.get("calls") or item.get("count") or 0),
+                    "total_tokens": int(item.get("total_tokens") or item.get("totalTokens") or 0),
+                    "cost_usd": round(float(item.get("cost_usd") or item.get("costUsd") or 0.0), 4),
+                }
+            )
+    return out
+
+
+def _compact_subagents(raw_sub: Any) -> dict[str, Any]:
+    if not isinstance(raw_sub, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in list(raw_sub.items())[:8]:
+        if isinstance(v, dict):
+            out[str(k)] = {
+                "calls": int(v.get("calls") or 0),
+                "total_tokens": int(v.get("total_tokens") or v.get("totalTokens") or 0),
+                "cost_usd": round(float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4),
+            }
+    return out
+
+
 def _normalize_quota_payload(
     raw: dict[str, Any], fallback_provider: str
 ) -> dict[str, Any]:
@@ -227,7 +285,16 @@ def _normalize_quota_payload(
     if cost_today is None and ctx_avail:
         cost_today = 0.0
 
-    sub_stats = _u("subagent_stats")
+    sub_stats = _compact_subagents(_u("subagent_stats"))
+    u7d = _compact_bucket(_u("usage_7d"))
+    u30d = _compact_bucket(_u("usage_30d"))
+    cost_30d = _u("cost_30d_usd")
+    if (cost_30d is None or float(cost_30d or 0.0) == 0.0) and isinstance(
+        u30d.get("cost_usd"), (int, float)
+    ):
+        cost_30d = round(float(u30d["cost_usd"]), 4)
+    if cost_30d is None and ctx_avail:
+        cost_30d = 0.0
     return {
         "quota_scale": "percent",
         "active_account": active_account,
@@ -268,7 +335,7 @@ def _normalize_quota_payload(
         "efficiency_score": _u("efficiency_score", 0.0 if ctx_avail else None),
         "burn_rate_eta": _u("burn_rate_eta") or ("Idle" if ctx_avail else None),
         "cost_today_usd": cost_today,
-        "cost_30d_usd": _u("cost_30d_usd", 0.0 if ctx_avail else None),
+        "cost_30d_usd": cost_30d,
         "cost_session_quota_pct": _u(
             "cost_session_quota_pct", 0.0 if ctx_avail else None
         ),
@@ -292,13 +359,11 @@ def _normalize_quota_payload(
         "ttft_ms": _u("ttft_ms"),
         "cache_hit_rate_pct": _u("cache_hit_rate_pct"),
         "today_tokens": int(_u("today_tokens", 0) or 0),
-        "usage_7d": _u("usage_7d") if isinstance(_u("usage_7d"), dict) else {},
-        "usage_30d": _u("usage_30d") if isinstance(_u("usage_30d"), dict) else {},
-        "top_models": _u("top_models") if isinstance(_u("top_models"), list) else [],
-        "top_projects": _u("top_projects")
-        if isinstance(_u("top_projects"), list)
-        else [],
-        "subagent_stats": sub_stats if isinstance(sub_stats, dict) else {},
+        "usage_7d": u7d,
+        "usage_30d": u30d,
+        "top_models": _compact_items(_u("top_models"), 5),
+        "top_projects": _compact_items(_u("top_projects"), 5),
+        "subagent_stats": sub_stats,
         "active_session_tokens": int(_u("active_session_tokens", 0) or 0),
         "usage_available": bool(usage.get("available", False))
         if usage

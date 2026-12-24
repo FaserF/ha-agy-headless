@@ -261,9 +261,12 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         if raw_rem is None:
             raw_rem = snap.get("gemini_rem")
         rem_pct: float | None = None
-        if isinstance(raw_rem, (int, float)):
+        if isinstance(raw_rem, (int, float)) and not isinstance(raw_rem, bool):
             rem_f = float(raw_rem)
-            rem_pct = round(rem_f * 100.0 if rem_f <= 1.0 else rem_f, 1)
+            raw_scale = str(
+                target_info.get("quota_scale") or snap.get("quota_scale") or "percent"
+            ).strip().lower()
+            rem_pct = round(rem_f * 100.0 if raw_scale == "fraction" else rem_f, 1)
         chooser_url = (
             "https://accounts.google.com/AccountChooser?continue="
             + quote("https://antigravity.google.com", safe="")

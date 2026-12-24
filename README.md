@@ -32,7 +32,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 > Explore the website & interactive documentation at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/) · [📄 Mcp](https://faserf.github.io/ha-agy-headless/mcp/)
+[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/) · [📄 Mcp](https://faserf.github.io/ha-agy-headless/mcp/) · [📄 Quota & Auto-Switch](https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/)
 <!-- readme:docs-end -->
 
 <!-- readme:auto-start -->
@@ -96,7 +96,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 - **Remote Headless Update Entity**: `AgyHeadlessUpdateEntity` supports `INSTALL | PROGRESS | RELEASE_NOTES` for triggering remote OTA/bundle updates on non-addon nodes alongside `AgyCliUpdateEntity`.
 - **Opt-In Fleet MCP Server (`/api/agy_headless/mcp`)**: Enable `mcp_enabled` in **Configure → Polling, Intervals & Endpoints** to expose unified multi-node status, quota/ready ETAs, account switching, cluster sync, smart routing (`agy_fleet_route_task`), chat control (`agy_fleet_chat`), and supervision (`agy_fleet_supervise`) via stateless Streamable HTTP MCP. See [`docs/mcp.md`](docs/mcp.md).
 - **A2A Endpoint (`/api/agy_headless/a2a`)**: Public secret-free discovery at `GET /api/agy_headless/.well-known/agent-card.json` and authenticated JSON-RPC 2.0 orchestration at `POST /api/agy_headless/a2a` (`agents/discover`, `agents/status`, `tasks/send`, `tasks/get`, `a2a_orchestrate`).
-- **Central Fleet Supervisor**: Singleton coordinator monitoring all `agy_headless` and `paseo` nodes for quota failover (respecting `excluded_accounts`), context auto-compaction, OmniRoute auto-replies for non-destructive idle questions (firing `agy_headless_approval_required` on destructive prompts), and bounded transient error self-healing (`agy_headless.run_supervisor_tick`).
+- **Central Fleet Supervisor**: Singleton coordinator monitoring all `agy_headless` and `paseo` nodes for quota failover (respecting `excluded_accounts`, `quota_scale`, freshest-wins family reconciliation, and deadlock-free local node fallback), context auto-compaction, OmniRoute auto-replies for non-destructive idle questions (firing `agy_headless_approval_required` on destructive prompts), and bounded transient error self-healing (`agy_headless.run_supervisor_tick`). See [`docs/quota-and-autoswitch.md`](docs/quota-and-autoswitch.md).
 - **Hardware- & Quota-Aware Smart Router**: `agy_headless.route_task` ranks live `agy_headless` and `paseo` nodes by health, quota, RAM/CPU/disk/battery/thermal telemetry, and `preferred_domains`, with optional `auto_wake`, `auto_compact`, and `dry_run`.
 - **Companion `agy-fleet` Plugin**: Pairs directly with the `/api/agy_headless/mcp` and `/api/agy_headless/a2a` endpoints for IDE/CLI fleet orchestration.
 

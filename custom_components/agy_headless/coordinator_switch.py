@@ -81,11 +81,13 @@ class AutoSwitchMixin:
             self._record_switch_diag("disabled", reason="auto_switch_disabled")
             return
         g_raw = data.get("gemini_rem")
-        g_pct = (
-            (float(g_raw) * 100.0 if float(g_raw) <= 1.0 else float(g_raw))
-            if isinstance(g_raw, (int, float))
-            else None
-        )
+        scale = str(data.get("quota_scale") or "percent").strip().lower()
+        if isinstance(g_raw, (int, float)) and not isinstance(g_raw, bool):
+            g_pct: float | None = (
+                float(g_raw) * 100.0 if scale == "fraction" else float(g_raw)
+            )
+        else:
+            g_pct = None
         low_quota = g_pct is not None and g_pct <= 5.0
         if not (
             data.get("quota_exhausted")
