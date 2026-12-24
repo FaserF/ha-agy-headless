@@ -65,6 +65,37 @@ export interface AccountQuota {
   used_by_nodes?: string[];
 }
 
+export interface OsUpdateItem {
+  source: "apt" | "pip" | "npm" | "tool" | string;
+  name: string;
+  current: string;
+  latest: string;
+}
+
+export interface OsUpdatesInfo {
+  entity_id?: string | null;
+  pending_count: number;
+  fingerprint?: string;
+  installed_version?: string;
+  latest_version?: string;
+  checked_at?: number;
+  os_name?: string;
+  sources?: Record<string, number>;
+  updates?: OsUpdateItem[];
+  warnings?: string[];
+  changelog_md?: string;
+  skipped?: boolean;
+  skipped_version?: string | null;
+  in_progress?: boolean;
+  last_install?: {
+    at?: number | null;
+    ok?: boolean | null;
+    upgraded?: string[];
+    services_restarted?: string[];
+    error?: string | null;
+  };
+}
+
 export interface AgyInstance {
   entry_id: string;
   name: string;
@@ -90,6 +121,7 @@ export interface AgyInstance {
   cluster_summary?: ClusterSummary | null;
   last_task_summary?: string;
   last_diagnosis?: { diag_id?: string; summary?: string; root_cause?: string };
+  os_updates?: OsUpdatesInfo | null;
   accounts?: AccountQuota[];
 }
 
