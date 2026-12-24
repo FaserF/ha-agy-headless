@@ -47,16 +47,16 @@ from custom_components.agy_headless import (  # noqa: E402
     services,
     switch,
 )
-from custom_components.agy_headless.const import (
+from custom_components.agy_headless.const import (  # noqa: E402
     CONF_API_TOKEN,
     CONF_AUTO_RESUME,
     DOMAIN,
     INSTANCE_TYPE_ADDON,
-)  # noqa: E402
-from custom_components.agy_headless.exceptions import (
+)
+from custom_components.agy_headless.exceptions import (  # noqa: E402
     CannotConnectError,
     InvalidAuthError,
-)  # noqa: E402
+)
 from custom_components.agy_headless.supervisor import async_ensure_supervisor  # noqa: E402
 
 _OK_CMDS = (
