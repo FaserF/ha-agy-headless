@@ -59,9 +59,7 @@ class ProgressFlowMixin:
                         asyncio.shield(self._progress_task), timeout=fast_timeout
                     )
                 except TimeoutError:
-                    _LOGGER.debug(
-                        "Progress task %s exceeded fast_timeout=%ss", name, fast_timeout
-                    )
+                    pass
                 except Exception as exc:  # noqa: BLE001
                     self._progress_task = None
                     handler, self._progress_on_error = self._progress_on_error, None

@@ -90,3 +90,12 @@ When an `agx` MCP server is available (separate Gemini Web Agent quota), offload
   * Pass only minimal relevant snippets or errors — never dump a full repository.
   * Never poll `agx_task_status` in the main conversation context; consume condensed results instead of echoing them verbatim.
   * If `agx_task_status` returns `needs_approval` or `needs_input`, pause, summarize the question/risk, and obtain explicit user approval before calling `agx_task_reply(user_confirmed=True)`.
+---
+
+<!-- faserf-vector-memory-v10 -->
+
+## Vector-First Knowledge Lookup (`faserf-agy-memory`)
+
+* **Use Injected Context First:** When `<VECTOR_MEMORY_CONTEXT>` is injected at Turn 0, reuse its prior solutions, file paths, and lessons learned before broad file scanning.
+* **Query Before Blind Exploration:** When starting an unfamiliar or multi-file topic without a high-confidence match, run `agy-vector-query "<topic>"` (see `.agents/skills/vector-memory/SKILL.md`) before reading more than 3 files.
+* **Opt-In Learning Only:** Continuous chat upload to pgvector stays strictly opt-in (`AGY_VECTOR_SYNC_ENABLED=true`). Never commit private endpoints or credentials.
