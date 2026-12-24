@@ -16,11 +16,14 @@ import {
   type HaChatSessionItem,
 } from "@faserf/ha-ui";
 import {
+  checkOsUpdates,
   forceQuotaProbe,
+  installOsUpdates,
   loadAdminSettings,
   renameNode,
   runAdminAction,
   saveAdminSettings,
+  skipOsUpdates,
   type NormalizedAdminSettings,
 } from "./admin-actions";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
@@ -245,6 +248,9 @@ export class AgyHeadlessPanel extends LitElement {
   private _saveAdminSettings(patch: Record<string, unknown>, entryId?: string): Promise<void> { return saveAdminSettings(this, patch, entryId); }
   private _runAdminAction(action: string, args: Record<string, unknown> = {}, entryId?: string): Promise<void> { return runAdminAction(this, action, args, entryId); }
   private _forceQuotaProbe(entryId?: string): Promise<void> { return forceQuotaProbe(this, entryId); }
+  private _checkOsUpdates(entryId?: string): Promise<void> { return checkOsUpdates(this, entryId); }
+  private _installOsUpdates(entryId?: string): Promise<void> { return installOsUpdates(this, entryId); }
+  private _skipOsUpdates(entryId?: string, clear = false): Promise<void> { return skipOsUpdates(this, entryId, clear); }
 
   render() {
     return renderPanel(this);

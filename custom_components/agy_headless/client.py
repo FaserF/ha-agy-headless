@@ -225,6 +225,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                 "quotanap": local.get("quotanap"),
                 "last_account_switch": local.get("last_account_switch"),
                 "last_auth_issue": local.get("last_auth_issue"),
+                "os_updates": local.get("os_updates"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -267,6 +268,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "quotanap": data.get("quotanap"),
             "last_account_switch": data.get("last_account_switch"),
             "last_auth_issue": data.get("last_auth_issue"),
+            "os_updates": data.get("os_updates"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:
@@ -350,3 +352,19 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
         except (aiohttp.ClientError, TimeoutError) as err:
             detail = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
             raise CannotConnectError(f"{action} request failed ({detail})") from err
+
+    async def async_get_os_updates(self) -> dict[str, Any]:
+        """Fetch cached OS & system package update status from the target node."""
+        await self.async_resolve_base_url()
+        url = self._action_url("api/os-updates")
+        return await self._get_json(url)
+
+    async def async_check_os_updates(self) -> dict[str, Any]:
+        """Trigger an immediate OS & system package update check on the target node."""
+        await self.async_resolve_base_url()
+        return await self._post_action("api/os-updates/check", payload={}, timeout=120)
+
+    async def async_install_os_updates(self) -> dict[str, Any]:
+        """Trigger silent in-place OS & system package upgrades on the target node."""
+        await self.async_resolve_base_url()
+        return await self._post_action("api/os-updates/install", payload={}, timeout=600)

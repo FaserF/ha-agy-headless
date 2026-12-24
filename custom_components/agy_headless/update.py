@@ -33,6 +33,7 @@ from .update_base import (
     extract_release_summary,
     version_is_newer,
 )
+from .update_os import AgyOsUpdateEntity
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -52,6 +53,7 @@ async def async_setup_entry(
     entities: list[UpdateEntity] = [AgyCliUpdateEntity(runtime, entry.entry_id)]
     if runtime.instance_type != INSTANCE_TYPE_ADDON:
         entities.append(AgyHeadlessUpdateEntity(runtime, entry.entry_id))
+    entities.append(AgyOsUpdateEntity(runtime, entry.entry_id))
     async_add_entities(entities)
     await async_setup_self_update(hass, entry, async_add_entities)
 

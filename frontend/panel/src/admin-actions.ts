@@ -143,3 +143,62 @@ export async function forceQuotaProbe(host: AdminHost, entryId?: string): Promis
     host._busy = false;
   }
 }
+
+export async function checkOsUpdates(host: AdminHost, entryId?: string): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    const res = await host.hass.callWS<{ os_updates?: { pending_count?: number } }>({
+      type: "agy_headless/os_updates_check",
+      entry_id: target,
+    });
+    const pending = Number(res?.os_updates?.pending_count ?? 0);
+    host._msg = pending > 0 ? `OS update check complete: ${pending} pending.` : "OS & packages are up to date.";
+    await host._load(true);
+  } catch (err) {
+    host._err = `OS update check failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function installOsUpdates(host: AdminHost, entryId?: string): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    await host.hass.callWS({
+      type: "agy_headless/os_updates_install",
+      entry_id: target,
+    });
+    host._msg = "OS & package upgrades completed.";
+    await host._load(true);
+  } catch (err) {
+    host._err = `OS update install failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function skipOsUpdates(host: AdminHost, entryId?: string, clear = false): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    await host.hass.callWS({
+      type: "agy_headless/os_updates_skip",
+      entry_id: target,
+      clear,
+    });
+    host._msg = clear ? "Cleared skipped OS updates." : "Current OS update set skipped.";
+    await host._load(true);
+  } catch (err) {
+    host._err = `OS update skip failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}

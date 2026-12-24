@@ -295,6 +295,38 @@ def ws_snapshot(
         )
         entry_opts = (cfg_entry.options if cfg_entry else {}) or {}
         entry_data = (cfg_entry.data if cfg_entry else {}) or {}
+        raw_os_updates = health.get("os_updates")
+        os_updates_info: dict[str, Any] = (
+            dict(raw_os_updates) if isinstance(raw_os_updates, dict) else {}
+        )
+        os_entity_id: str | None = None
+        skipped_version: str | None = None
+        os_in_progress = bool(os_updates_info.get("in_progress"))
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            ent_reg = er.async_get(hass)
+            os_entity_id = ent_reg.async_get_entity_id(
+                "update", DOMAIN, f"{entry_id}_os_system_update"
+            )
+            if os_entity_id:
+                st_obj = hass.states.get(os_entity_id)
+                if st_obj is not None:
+                    sv = st_obj.attributes.get("skipped_version")
+                    skipped_version = str(sv).strip() if sv else None
+                    os_in_progress = bool(
+                        st_obj.attributes.get("in_progress") or os_in_progress
+                    )
+        except Exception as err:
+            _LOGGER.debug("Could not resolve OS update entity for %s: %s", entry_id, err)
+        latest_os_ver = str(os_updates_info.get("latest_version") or "").strip()
+        os_updates_info.setdefault("pending_count", len(os_updates_info.get("updates") or []))
+        os_updates_info["entity_id"] = os_entity_id
+        os_updates_info["skipped_version"] = skipped_version
+        os_updates_info["skipped"] = bool(
+            skipped_version and latest_os_ver and skipped_version == latest_os_ver
+        )
+        os_updates_info["in_progress"] = os_in_progress
         instances.append(
             {
                 "entry_id": entry_id,
@@ -339,6 +371,7 @@ def ws_snapshot(
                 or health.get("cluster_summary"),
                 "last_task_summary": health.get("last_task_summary"),
                 "last_diagnosis": health.get("last_diagnosis"),
+                "os_updates": os_updates_info,
                 "accounts": account_items,
             }
         )

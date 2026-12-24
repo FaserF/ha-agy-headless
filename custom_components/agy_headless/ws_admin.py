@@ -209,6 +209,135 @@ async def ws_node_force_quota(
     connection.send_result(msg["id"], {"ok": True, "entry_id": entry_id, "quotas": res})
 
 
+def _resolve_os_update_entity_id(hass: HomeAssistant, entry_id: str) -> str | None:
+    try:
+        from homeassistant.helpers import entity_registry as er
+
+        return er.async_get(hass).async_get_entity_id(
+            "update", DOMAIN, f"{entry_id}_os_system_update"
+        )
+    except Exception:
+        return None
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/os_updates_check",
+            vol.Required("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_os_updates_check(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Trigger an immediate OS & system package update check on a node."""
+    entry_id = str(msg["entry_id"])
+    rt = _get_runtime(hass, entry_id)
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
+        return
+    try:
+        res = await rt.client.async_check_os_updates()
+    except AgyHeadlessError as err:
+        connection.send_error(msg["id"], "request_failed", str(err))
+        return
+    if hasattr(rt.health_coordinator, "async_request_refresh"):
+        await rt.health_coordinator.async_request_refresh()
+    connection.send_result(
+        msg["id"], {"ok": True, "entry_id": entry_id, "os_updates": res}
+    )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/os_updates_install",
+            vol.Required("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_os_updates_install(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Trigger silent OS & system package upgrades via HA UpdateEntity (or direct client)."""
+    entry_id = str(msg["entry_id"])
+    rt = _get_runtime(hass, entry_id)
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
+        return
+    entity_id = _resolve_os_update_entity_id(hass, entry_id)
+    if entity_id:
+        try:
+            await hass.services.async_call(
+                "update", "install", {"entity_id": entity_id}, blocking=True
+            )
+            connection.send_result(
+                msg["id"], {"ok": True, "entry_id": entry_id, "entity_id": entity_id}
+            )
+            return
+        except Exception as err:
+            connection.send_error(msg["id"], "install_failed", str(err))
+            return
+    try:
+        res = await rt.client.async_install_os_updates()
+    except AgyHeadlessError as err:
+        connection.send_error(msg["id"], "request_failed", str(err))
+        return
+    if hasattr(rt.health_coordinator, "async_request_refresh"):
+        await rt.health_coordinator.async_request_refresh()
+    connection.send_result(
+        msg["id"], {"ok": bool(res.get("ok", True)), "entry_id": entry_id, "os_updates": res}
+    )
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/os_updates_skip",
+            vol.Required("entry_id"): str,
+            vol.Optional("clear", default=False): bool,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_os_updates_skip(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Skip or clear-skip the current pending OS update set on HA's UpdateEntity."""
+    entry_id = str(msg["entry_id"])
+    clear = bool(msg.get("clear", False))
+    entity_id = _resolve_os_update_entity_id(hass, entry_id)
+    if not entity_id:
+        connection.send_error(
+            msg["id"], "not_found", f"OS update entity not found for {entry_id}"
+        )
+        return
+    service = "clear_skipped" if clear else "skip"
+    try:
+        await hass.services.async_call(
+            "update", service, {"entity_id": entity_id}, blocking=True
+        )
+    except Exception as err:
+        connection.send_error(msg["id"], "skip_failed", str(err))
+        return
+    connection.send_result(
+        msg["id"],
+        {"ok": True, "entry_id": entry_id, "entity_id": entity_id, "cleared": clear},
+    )
+
+
 def async_register_admin_ws(hass: HomeAssistant) -> None:
     """Register Fleet Admin WebSocket commands."""
     for cmd in (
@@ -216,5 +345,8 @@ def async_register_admin_ws(hass: HomeAssistant) -> None:
         ws_node_settings_set,
         ws_node_rename,
         ws_node_force_quota,
+        ws_os_updates_check,
+        ws_os_updates_install,
+        ws_os_updates_skip,
     ):
         websocket_api.async_register_command(hass, cmd)
