@@ -23,7 +23,9 @@ from custom_components.agy_headless.mcp_tools import (
 
 def _fake_hass() -> SimpleNamespace:
     client = SimpleNamespace(
-        async_switch_account=AsyncMock(return_value={"ok": True, "switched_to": "b@example.com"}),
+        async_switch_account=AsyncMock(
+            return_value={"ok": True, "switched_to": "b@example.com"}
+        ),
         async_cluster_sync=AsyncMock(return_value={"ok": True}),
         async_restart=AsyncMock(return_value=None),
         async_resume_task=AsyncMock(return_value={"ok": True}),
@@ -73,7 +75,11 @@ def _fake_hass() -> SimpleNamespace:
         ),
     )
     entry = SimpleNamespace(
-        data={CONF_MCP_ENABLED: True, CONF_MCP_API_TOKEN: "fleet-tok", CONF_MCP_READ_ONLY: False},
+        data={
+            CONF_MCP_ENABLED: True,
+            CONF_MCP_API_TOKEN: "fleet-tok",
+            CONF_MCP_READ_ONLY: False,
+        },
         options={},
     )
     return SimpleNamespace(
@@ -91,19 +97,35 @@ async def test_fleet_mcp_tools_and_switch() -> None:
     assert cfg.api_token == "fleet-tok"
 
     core = build_agy_fleet_mcp_core(hass)  # type: ignore[arg-type]
-    listed = await core.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    listed = await core.handle_jsonrpc(
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    )
     names = {t["name"] for t in listed["result"]["tools"]}  # type: ignore[index]
-    assert {"agy_fleet_status", "agy_fleet_quota_summary", "agy_fleet_switch_account"} <= names
+    assert {
+        "agy_fleet_status",
+        "agy_fleet_quota_summary",
+        "agy_fleet_switch_account",
+    } <= names
 
     status_res = await core.handle_jsonrpc(
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "agy_fleet_status"}}
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "agy_fleet_status"},
+        }
     )
     status_data = json.loads(status_res["result"]["content"][0]["text"])  # type: ignore[index]
     assert status_data["total_nodes"] == 1
     assert status_data["online_nodes"] == 1
 
     quota_res = await core.handle_jsonrpc(
-        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "agy_fleet_quota_summary"}}
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "agy_fleet_quota_summary"},
+        }
     )
     quota_data = json.loads(quota_res["result"]["content"][0]["text"])  # type: ignore[index]
     assert quota_data["ready_accounts"] == ["b@example.com"]
@@ -115,7 +137,10 @@ async def test_fleet_mcp_tools_and_switch() -> None:
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
-            "params": {"name": "agy_fleet_switch_account", "arguments": {"account_email": "b@example.com", "node": "all"}},
+            "params": {
+                "name": "agy_fleet_switch_account",
+                "arguments": {"account_email": "b@example.com", "node": "all"},
+            },
         }
     )
     switch_data = json.loads(switch_res["result"]["content"][0]["text"])  # type: ignore[index]
@@ -130,7 +155,10 @@ async def test_fleet_mcp_tools_and_switch() -> None:
             "jsonrpc": "2.0",
             "id": 5,
             "method": "tools/call",
-            "params": {"name": "agy_fleet_switch_account", "arguments": {"account_email": "b@example.com"}},
+            "params": {
+                "name": "agy_fleet_switch_account",
+                "arguments": {"account_email": "b@example.com"},
+            },
         },
         read_only=True,
     )

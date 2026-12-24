@@ -128,29 +128,17 @@ class AgyConversationEntity(
         """Start a fresh chat in 'Home Assistant Chats' and prune older chats strictly in that project."""
         client = self._runtime.client
         try:
-            url = (
-                f"{client._base_url}/api/sessions/ha-chat/rotate"
-                if hasattr(client, "_base_url")
-                else ""
+            data = await client.async_rotate_ha_chat(
+                project=self.project_name,
+                keep=self.max_keep,
+                reason=reason,
             )
-            if url:
-                async with client._session.post(
-                    url,
-                    json={
-                        "project": self.project_name,
-                        "keep": self.max_keep,
-                        "reason": reason,
-                    },
-                    headers=client._headers() if hasattr(client, "_headers") else {},
-                    timeout=15,
-                ) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        self._active_session_id = data.get("session_id")
-                        self._message_count = 0
-                        self._history.clear()
-                        self.async_write_ha_state()
-                        return dict(data)
+            if isinstance(data, dict) and data.get("ok", True):
+                self._active_session_id = data.get("session_id")
+                self._message_count = 0
+                self._history.clear()
+                self.async_write_ha_state()
+                return dict(data)
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("HA chat rotation skipped (%s): %s", reason, err)
         self._message_count = 0
@@ -185,29 +173,23 @@ class AgyConversationEntity(
         client = self._runtime.client
         model = str(self._cfg.get(CONF_CHAT_MODEL) or "").strip() or None
         try:
-            base = getattr(client, "_base_url", "")
-            headers = client._headers() if hasattr(client, "_headers") else {}
-            if base:
-                payload: dict[str, Any] = {
-                    "prompt": full_prompt,
-                    "cwd": "/homeassistant",
-                }
-                if model:
-                    payload["model"] = model
-                async with client._session.post(
-                    f"{base}/api/sdk/run",
-                    json=payload,
-                    headers=headers,
-                    timeout=90,
-                ) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        reply = str(
-                            data.get("output")
-                            or data.get("text")
-                            or data.get("response")
-                            or ""
-                        ).strip()
+            data = await client.async_run_prompt(
+                full_prompt,
+                model=model,
+                cwd="/homeassistant",
+                session_id=self._active_session_id,
+                timeout=90,
+            )
+            if isinstance(data, dict):
+                if data.get("session_id"):
+                    self._active_session_id = str(data["session_id"])
+                if data.get("ok"):
+                    reply = str(
+                        data.get("text")
+                        or data.get("output")
+                        or data.get("response")
+                        or ""
+                    ).strip()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Antigravity conversation request failed: %s", err)
 

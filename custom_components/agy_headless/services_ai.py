@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
-import aiohttp
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
-
-if TYPE_CHECKING:
-    pass
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,43 +22,60 @@ async def async_register_ai_services(
     _iter_runtimes = iter_runtimes
 
     async def _run_sdk_prompt(
-        rt: Any, prompt: str, model: str | None = None
+        rt: Any,
+        prompt: str,
+        model: str | None = None,
+        *,
+        session_id: str | None = None,
+        system_prompt: str | None = None,
+        auto_compact_threshold_pct: float | None = None,
     ) -> dict[str, Any]:
-        client = rt.client
-        base = getattr(client, "_base_url", "")
-        headers = client._headers() if hasattr(client, "_headers") else {}
-        if not base:
-            return {"ok": False, "error": "no_base_url"}
-        payload: dict[str, Any] = {"prompt": prompt, "cwd": "/homeassistant"}
-        if model:
-            payload["model"] = model
-        try:
-            async with client._session.post(
-                f"{base}/api/sdk/run",
-                json=payload,
-                headers=headers,
-                timeout=aiohttp.ClientTimeout(total=90),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    return {
-                        "ok": True,
-                        "text": str(
-                            data.get("output") or data.get("text") or ""
-                        ).strip(),
-                        "raw": data,
-                    }
-                return {"ok": False, "error": f"HTTP {resp.status}"}
-        except (aiohttp.ClientError, TimeoutError) as err:
-            return {"ok": False, "error": str(err)}
+        res = await rt.client.async_run_prompt(
+            prompt,
+            model=model,
+            cwd="/homeassistant",
+            session_id=session_id,
+            system_prompt=system_prompt,
+            auto_compact_threshold_pct=auto_compact_threshold_pct,
+            timeout=90,
+        )
+        if isinstance(res, dict) and res.get("ok"):
+            return {
+                "ok": True,
+                "text": str(
+                    res.get("text") or res.get("output") or res.get("response") or ""
+                ).strip(),
+                "session_id": res.get("session_id"),
+                "raw": res,
+            }
+        return (
+            dict(res)
+            if isinstance(res, dict)
+            else {"ok": False, "error": "invalid_response"}
+        )
 
     async def _handle_execute_ai_task(call: ServiceCall) -> dict[str, Any]:
         prompt = str(call.data["prompt"])
-        sys_p = str(call.data.get("system_prompt") or "").strip()
-        full = f"{sys_p}\n\n{prompt}" if sys_p else prompt
+        sys_p = str(call.data.get("system_prompt") or "").strip() or None
         model = str(call.data.get("model") or "").strip() or None
+        session_id = (
+            str(
+                call.data.get("session_id") or call.data.get("conversation_id") or ""
+            ).strip()
+            or None
+        )
+        threshold = call.data.get("auto_compact_threshold_pct")
         for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
-            return await _run_sdk_prompt(rt, full, model=model)
+            return await _run_sdk_prompt(
+                rt,
+                prompt,
+                model=model,
+                session_id=session_id,
+                system_prompt=sys_p,
+                auto_compact_threshold_pct=float(threshold)
+                if threshold is not None
+                else None,
+            )
         return {"ok": False, "error": "no_instance"}
 
     async def _handle_analyze_camera(call: ServiceCall) -> dict[str, Any]:
@@ -118,41 +131,46 @@ async def async_register_ai_services(
         project = str(call.data.get("project") or "Home Assistant Chats").strip()
         keep = max(1, int(call.data.get("keep", 2)))
         for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
-            base = getattr(rt.client, "_base_url", "")
-            headers = rt.client._headers() if hasattr(rt.client, "_headers") else {}
-            if base:
-                async with rt.client._session.post(
-                    f"{base}/api/sessions/ha-chat/rotate",
-                    json={"project": project, "keep": keep, "reason": "service_call"},
-                    headers=headers,
-                    timeout=aiohttp.ClientTimeout(total=15),
-                ) as resp:
-                    return (
-                        dict(await resp.json())
-                        if resp.status == 200
-                        else {"ok": False, "error": f"HTTP {resp.status}"}
-                    )
+            try:
+                res = await rt.client.async_rotate_ha_chat(
+                    project=project, keep=keep, reason="service_call"
+                )
+                return dict(res) if isinstance(res, dict) else {"ok": True}
+            except Exception as err:  # noqa: BLE001
+                return {"ok": False, "error": str(err)}
         return {"ok": False, "error": "no_instance"}
 
     async def _handle_cleanup_ha_chats(call: ServiceCall) -> dict[str, Any]:
-        from urllib.parse import quote
-
         project = str(call.data.get("project") or "Home Assistant Chats").strip()
         keep = max(0, int(call.data.get("keep", 2)))
         for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
-            base = getattr(rt.client, "_base_url", "")
-            headers = rt.client._headers() if hasattr(rt.client, "_headers") else {}
-            if base:
-                async with rt.client._session.delete(
-                    f"{base}/api/sessions/project/{quote(project, safe='')}/prune?keep={keep}",
-                    headers=headers,
-                    timeout=aiohttp.ClientTimeout(total=15),
-                ) as resp:
-                    return (
-                        dict(await resp.json())
-                        if resp.status == 200
-                        else {"ok": False, "error": f"HTTP {resp.status}"}
-                    )
+            try:
+                res = await rt.client.async_prune_project_sessions(
+                    project=project, keep=keep
+                )
+                return dict(res) if isinstance(res, dict) else {"ok": True}
+            except Exception as err:  # noqa: BLE001
+                return {"ok": False, "error": str(err)}
+        return {"ok": False, "error": "no_instance"}
+
+    async def _handle_compact_session(call: ServiceCall) -> dict[str, Any]:
+        sid = str(call.data["session_id"]).strip()
+        for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            try:
+                res = await rt.client.async_compact_session(sid)
+                return {
+                    "ok": True,
+                    "entry_id": eid,
+                    "session_id": sid,
+                    **(res if isinstance(res, dict) else {}),
+                }
+            except Exception as err:  # noqa: BLE001
+                return {
+                    "ok": False,
+                    "entry_id": eid,
+                    "session_id": sid,
+                    "error": str(err),
+                }
         return {"ok": False, "error": "no_instance"}
 
     hass.services.async_register(
@@ -168,6 +186,26 @@ async def async_register_ai_services(
                     vol.Required("prompt"): cv.string,
                     vol.Optional("model"): cv.string,
                     vol.Optional("system_prompt"): cv.string,
+                    vol.Optional("session_id"): cv.string,
+                    vol.Optional("conversation_id"): cv.string,
+                    vol.Optional("auto_compact_threshold_pct"): vol.All(
+                        vol.Coerce(float), vol.Range(min=10.0, max=99.0)
+                    ),
+                }
+            ),
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "compact_session",
+        _handle_compact_session,
+        supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Required("session_id"): cv.string,
                 }
             ),
         ),

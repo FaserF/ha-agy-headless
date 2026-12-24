@@ -253,6 +253,18 @@ execute_ai_task:
       selector:
         text:
           multiline: true
+    session_id:
+      name: Session ID
+      description: Optional existing session ID to resume.
+      selector: { text: {} }
+    conversation_id:
+      name: Conversation ID (Alias)
+      description: Alias for session_id.
+      selector: { text: {} }
+    auto_compact_threshold_pct:
+      name: Auto-Compact Threshold (%)
+      description: Optional context percentage threshold for automatic compaction.
+      selector: { number: { min: 10, max: 99, unit_of_measurement: "%" } }
 
 analyze_camera:
   name: Analyze Camera
@@ -418,3 +430,33 @@ cleanup_sessions:
       default: true
       selector:
         boolean:
+
+compact_session:
+  name: Compact Session
+  description: Compact an active conversation session to free context window space.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    session_id: { name: Session ID, required: true, selector: { text: {} } }
+
+route_task:
+  name: Route Task (Smart Router)
+  description: Select the best Antigravity or Paseo node using hardware, quota, and domain scoring and optionally execute the task.
+  fields:
+    prompt: { name: Prompt, required: true, selector: { text: { multiline: true } } }
+    title: { name: Title, selector: { text: {} } }
+    domain_hint: { name: Domain Hint, selector: { text: {} } }
+    workload_type: { name: Workload Type, selector: { text: {} } }
+    repo: { name: Repository, selector: { text: {} } }
+    prefer_runtime: { name: Preferred Runtime, default: auto, selector: { select: { options: [auto, agy, paseo] } } }
+    target_node: { name: Target Node, selector: { text: {} } }
+    session_id: { name: Session ID, selector: { text: {} } }
+    model: { name: Model, selector: { text: {} } }
+    auto_compact: { name: Auto-Compact Before Dispatch, default: true, selector: { boolean: {} } }
+    auto_wake: { name: Auto-Wake Sleeping Node, default: true, selector: { boolean: {} } }
+    dry_run: { name: Dry Run, default: false, selector: { boolean: {} } }
+
+run_supervisor_tick:
+  name: Run Fleet Supervisor Tick
+  description: Run one cycle of the central fleet supervisor (quota failover, auto-compact, idle auto-reply, and transient error self-healing).
+  fields:
+    dry_run: { name: Dry Run, default: false, selector: { boolean: {} } }

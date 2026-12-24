@@ -21,7 +21,18 @@
           "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)",
           "mcp_enabled": "Enable Fleet MCP Server (/api/agy_headless/mcp)",
           "mcp_api_token": "MCP API Token (auto-generated if empty when enabled)",
-          "mcp_read_only": "MCP Read-Only Mode"
+          "mcp_read_only": "MCP Read-Only Mode",
+          "supervisor_enabled": "Enable Central Fleet Supervisor",
+          "supervisor_interval_seconds": "Supervisor Interval (seconds, 30-1800)",
+          "auto_reply_enabled": "Enable Idle Question Auto-Reply (via OmniRoute)",
+          "idle_auto_reply_minutes": "Idle Threshold Before Auto-Reply (minutes)",
+          "omniroute_model": "OmniRoute Model for Auto-Reply",
+          "auto_compact_enabled": "Enable Automatic Session Compaction",
+          "compact_threshold_pct": "Context Compaction Threshold (%)",
+          "auto_heal_errors": "Enable Transient Error Self-Healing",
+          "max_auto_retries": "Max Auto-Retries Per Session/Hour",
+          "excluded_accounts": "Excluded Accounts (comma-separated emails)",
+          "preferred_domains": "Preferred Domain Tags (comma-separated)"
         }
       },
       "reauth_confirm": {
@@ -111,7 +122,18 @@
           "free_tier_scan_interval": "Free-Tier Re-Check Interval (seconds, default 7d)",
           "mcp_enabled": "Enable Fleet MCP Server (/api/agy_headless/mcp)",
           "mcp_api_token": "MCP API Token (auto-generated if empty when enabled)",
-          "mcp_read_only": "MCP Read-Only Mode"
+          "mcp_read_only": "MCP Read-Only Mode",
+          "supervisor_enabled": "Enable Central Fleet Supervisor",
+          "supervisor_interval_seconds": "Supervisor Interval (seconds, 30-1800)",
+          "auto_reply_enabled": "Enable Idle Question Auto-Reply (via OmniRoute)",
+          "idle_auto_reply_minutes": "Idle Threshold Before Auto-Reply (minutes)",
+          "omniroute_model": "OmniRoute Model for Auto-Reply",
+          "auto_compact_enabled": "Enable Automatic Session Compaction",
+          "compact_threshold_pct": "Context Compaction Threshold (%)",
+          "auto_heal_errors": "Enable Transient Error Self-Healing",
+          "max_auto_retries": "Max Auto-Retries Per Session/Hour",
+          "excluded_accounts": "Excluded Accounts (comma-separated emails)",
+          "preferred_domains": "Preferred Domain Tags (comma-separated)"
         }
       },
       "integrations": {

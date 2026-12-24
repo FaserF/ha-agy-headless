@@ -11,7 +11,16 @@ from homeassistant.helpers import issue_registry as ir
 
 from .cache import AccountPoolCache, QuotaCache
 from .client import AgyHeadlessClient
+
+try:
+    from faserf_ha_templates.agent_supervisor_base import (  # type: ignore[import-not-found]
+        parse_csv_set,
+    )
+except ImportError:
+    from .agent_supervisor_base import parse_csv_set
+
 from .const import (
+    CONF_EXCLUDED_ACCOUNTS,
     DEFAULT_AUTO_SWITCH_COOLDOWN,
     DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS,
     DOMAIN,
@@ -107,6 +116,13 @@ class AutoSwitchMixin:
             if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
         }
         recent_excluded = set(self._last_switched_from.keys())
+        manual_excluded: set[str] = set()
+        ce = getattr(self.hass, "config_entries", None)
+        if ce is not None:
+            for entry in ce.async_entries(DOMAIN):
+                opts = {**(entry.data or {}), **(entry.options or {})}
+                manual_excluded |= parse_csv_set(opts.get(CONF_EXCLUDED_ACCOUNTS))
+        recent_excluded |= manual_excluded
         allowed_emails = {
             str(a).strip() for a in (data.get("accounts") or []) if a
         } or None
@@ -163,7 +179,7 @@ class AutoSwitchMixin:
             )
         if not candidate and recent_excluded:
             candidate = self._account_pool.best_switch_candidate(
-                exclude_emails={cur} if cur else set(),
+                exclude_emails=({cur} if cur else set()) | manual_excluded,
                 paid_only=not self._allow_free_accounts,
                 allowed_emails=allowed_emails,
             )

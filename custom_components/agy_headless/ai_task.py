@@ -60,18 +60,15 @@ class AgyAITaskEntity(CoordinatorEntity[AgyHealthCoordinator], AITaskEntity):
         client = self._runtime.client
         text = ""
         try:
-            base = getattr(client, "_base_url", "")
-            headers = client._headers() if hasattr(client, "_headers") else {}
-            if base:
-                async with client._session.post(
-                    f"{base}/api/sdk/run",
-                    json={"prompt": prompt, "cwd": "/homeassistant"},
-                    headers=headers,
-                    timeout=90,
-                ) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        text = str(data.get("output") or data.get("text") or "").strip()
+            data = await client.async_run_prompt(
+                prompt,
+                cwd="/homeassistant",
+                timeout=90,
+            )
+            if isinstance(data, dict) and data.get("ok"):
+                text = str(
+                    data.get("text") or data.get("output") or data.get("response") or ""
+                ).strip()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Antigravity AI task failed: %s", err)
         parsed: Any = text

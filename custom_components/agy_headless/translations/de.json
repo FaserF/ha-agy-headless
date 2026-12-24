@@ -21,7 +21,18 @@
           "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)",
           "mcp_enabled": "Fleet-MCP-Server aktivieren (/api/agy_headless/mcp)",
           "mcp_api_token": "MCP-API-Token (wird bei Aktivierung automatisch erzeugt, wenn leer)",
-          "mcp_read_only": "MCP-Schreibschutzmodus"
+          "mcp_read_only": "MCP-Schreibschutzmodus",
+          "supervisor_enabled": "Zentralen Fleet-Supervisor aktivieren",
+          "supervisor_interval_seconds": "Supervisor-Intervall (Sekunden, 30-1800)",
+          "auto_reply_enabled": "Auto-Antwort bei inaktiven Rückfragen (über OmniRoute)",
+          "idle_auto_reply_minutes": "Wartezeit vor Auto-Antwort (Minuten)",
+          "omniroute_model": "OmniRoute-Modell für Auto-Antwort",
+          "auto_compact_enabled": "Automatische Sitzungskompaktierung aktivieren",
+          "compact_threshold_pct": "Schwellenwert für Kontext-Kompaktierung (%)",
+          "auto_heal_errors": "Selbstheilung bei temporären Fehlern aktivieren",
+          "max_auto_retries": "Max. Auto-Wiederholungen pro Sitzung/Stunde",
+          "excluded_accounts": "Ausgeschlossene Konten (kommagetrennte E-Mails)",
+          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)"
         }
       },
       "reauth_confirm": {
@@ -111,7 +122,18 @@
           "free_tier_scan_interval": "Free-Tier-Pruefintervall (Sekunden, Standard 7 Tage)",
           "mcp_enabled": "Fleet-MCP-Server aktivieren (/api/agy_headless/mcp)",
           "mcp_api_token": "MCP-API-Token (wird bei Aktivierung automatisch erzeugt, wenn leer)",
-          "mcp_read_only": "MCP-Schreibschutzmodus"
+          "mcp_read_only": "MCP-Schreibschutzmodus",
+          "supervisor_enabled": "Zentralen Fleet-Supervisor aktivieren",
+          "supervisor_interval_seconds": "Supervisor-Intervall (Sekunden, 30-1800)",
+          "auto_reply_enabled": "Auto-Antwort bei inaktiven Rückfragen (über OmniRoute)",
+          "idle_auto_reply_minutes": "Wartezeit vor Auto-Antwort (Minuten)",
+          "omniroute_model": "OmniRoute-Modell für Auto-Antwort",
+          "auto_compact_enabled": "Automatische Sitzungskompaktierung aktivieren",
+          "compact_threshold_pct": "Schwellenwert für Kontext-Kompaktierung (%)",
+          "auto_heal_errors": "Selbstheilung bei temporären Fehlern aktivieren",
+          "max_auto_retries": "Max. Auto-Wiederholungen pro Sitzung/Stunde",
+          "excluded_accounts": "Ausgeschlossene Konten (kommagetrennte E-Mails)",
+          "preferred_domains": "Bevorzugte Domain-Tags (kommagetrennt)"
         }
       },
       "integrations": {

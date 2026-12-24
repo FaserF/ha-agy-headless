@@ -15,6 +15,7 @@ from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
 from .ws_admin import async_register_admin_ws
 from .ws_chat import (
     ws_cleanup_sessions,
+    ws_compact_session,
     ws_send_prompt,
     ws_session_action,
     ws_session_history,
@@ -360,6 +361,7 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_session_history,
         ws_session_action,
         ws_cleanup_sessions,
+        ws_compact_session,
         ws_send_prompt,
         ws_oauth_login,
         ws_usage,

@@ -15,9 +15,14 @@ from .config_flow_base import (
 from .const import (
     CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
+    CONF_AUTO_COMPACT_ENABLED,
+    CONF_AUTO_HEAL_ERRORS,
+    CONF_AUTO_REPLY_ENABLED,
     CONF_AUTO_SYNC_INTEGRATIONS,
     CONF_CHAT_MODEL,
+    CONF_COMPACT_THRESHOLD_PCT,
     CONF_ENABLE_QUOTA_PROBE,
+    CONF_EXCLUDED_ACCOUNTS,
     CONF_FALLBACK_PROVIDER,
     CONF_FREE_TIER_SCAN_INTERVAL,
     CONF_HA_CHAT_AUTO_CLEANUP,
@@ -25,7 +30,9 @@ from .const import (
     CONF_HA_CHAT_PROJECT_NAME,
     CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
     CONF_HEALTH_SCAN_INTERVAL,
+    CONF_IDLE_AUTO_REPLY_MINUTES,
     CONF_JITTER_SECONDS,
+    CONF_MAX_AUTO_RETRIES,
     CONF_MCP_API_TOKEN,
     CONF_MCP_ENABLED,
     CONF_MCP_READ_ONLY,
@@ -33,13 +40,21 @@ from .const import (
     CONF_MCPHUB_ENABLED,
     CONF_MCPHUB_URL,
     CONF_NEGATIVE_CACHE_SECONDS,
+    CONF_OMNIROUTE_MODEL,
     CONF_PASEO_API_KEY,
     CONF_PASEO_ENABLED,
     CONF_PASEO_URL,
+    CONF_PREFERRED_DOMAINS,
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
+    CONF_SUPERVISOR_ENABLED,
+    CONF_SUPERVISOR_INTERVAL_SECONDS,
     CONF_SYSTEM_PROMPT,
+    DEFAULT_AUTO_COMPACT_ENABLED,
+    DEFAULT_AUTO_HEAL_ERRORS,
+    DEFAULT_AUTO_REPLY_ENABLED,
+    DEFAULT_COMPACT_THRESHOLD_PCT,
     DEFAULT_FALLBACK_PROVIDER,
     DEFAULT_FREE_TIER_SCAN_INTERVAL,
     DEFAULT_HA_CHAT_AUTO_CLEANUP,
@@ -47,10 +62,15 @@ from .const import (
     DEFAULT_HA_CHAT_PROJECT_NAME,
     DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES,
     DEFAULT_HEALTH_SCAN_INTERVAL,
+    DEFAULT_IDLE_AUTO_REPLY_MINUTES,
     DEFAULT_JITTER_SECONDS,
+    DEFAULT_MAX_AUTO_RETRIES,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
+    DEFAULT_OMNIROUTE_MODEL,
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
+    DEFAULT_SUPERVISOR_ENABLED,
+    DEFAULT_SUPERVISOR_INTERVAL_SECONDS,
     DEFAULT_SYSTEM_PROMPT,
     DOMAIN,
     MAX_JITTER_SECONDS,
@@ -178,6 +198,77 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_MCP_READ_ONLY,
                 default=bool(defaults.get(CONF_MCP_READ_ONLY, False)),
             ): bool,
+            vol.Optional(
+                CONF_SUPERVISOR_ENABLED,
+                default=bool(
+                    defaults.get(CONF_SUPERVISOR_ENABLED, DEFAULT_SUPERVISOR_ENABLED)
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_SUPERVISOR_INTERVAL_SECONDS,
+                default=int(
+                    defaults.get(
+                        CONF_SUPERVISOR_INTERVAL_SECONDS,
+                        DEFAULT_SUPERVISOR_INTERVAL_SECONDS,
+                    )
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=30, max=1800)),
+            vol.Optional(
+                CONF_AUTO_REPLY_ENABLED,
+                default=bool(
+                    defaults.get(CONF_AUTO_REPLY_ENABLED, DEFAULT_AUTO_REPLY_ENABLED)
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_IDLE_AUTO_REPLY_MINUTES,
+                default=int(
+                    defaults.get(
+                        CONF_IDLE_AUTO_REPLY_MINUTES, DEFAULT_IDLE_AUTO_REPLY_MINUTES
+                    )
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
+            vol.Optional(
+                CONF_OMNIROUTE_MODEL,
+                default=str(
+                    defaults.get(CONF_OMNIROUTE_MODEL) or DEFAULT_OMNIROUTE_MODEL
+                ),
+            ): str,
+            vol.Optional(
+                CONF_AUTO_COMPACT_ENABLED,
+                default=bool(
+                    defaults.get(
+                        CONF_AUTO_COMPACT_ENABLED, DEFAULT_AUTO_COMPACT_ENABLED
+                    )
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_COMPACT_THRESHOLD_PCT,
+                default=int(
+                    defaults.get(
+                        CONF_COMPACT_THRESHOLD_PCT, DEFAULT_COMPACT_THRESHOLD_PCT
+                    )
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=40, max=95)),
+            vol.Optional(
+                CONF_AUTO_HEAL_ERRORS,
+                default=bool(
+                    defaults.get(CONF_AUTO_HEAL_ERRORS, DEFAULT_AUTO_HEAL_ERRORS)
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_MAX_AUTO_RETRIES,
+                default=int(
+                    defaults.get(CONF_MAX_AUTO_RETRIES, DEFAULT_MAX_AUTO_RETRIES)
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=10)),
+            vol.Optional(
+                CONF_EXCLUDED_ACCOUNTS,
+                default=str(defaults.get(CONF_EXCLUDED_ACCOUNTS) or ""),
+            ): str,
+            vol.Optional(
+                CONF_PREFERRED_DOMAINS,
+                default=str(defaults.get(CONF_PREFERRED_DOMAINS) or ""),
+            ): str,
         }
     )
 

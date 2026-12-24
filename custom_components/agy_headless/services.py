@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
+from .router_service import async_register_router_service
 from .services_ai import async_register_ai_services
 
 if TYPE_CHECKING:
@@ -165,9 +166,20 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 if host:
                     base_url = f"http://{host}:{port}"
             web_url = str(cfg.get("web_url") or "").strip().rstrip("/")
+            rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            if not base_url and rt is not None and hasattr(rt, "client"):
+                client = rt.client
+                if hasattr(client, "async_resolve_base_url"):
+                    try:
+                        base_url = (await client.async_resolve_base_url()).rstrip("/")
+                    except Exception as err:  # noqa: BLE001
+                        _LOGGER.debug(
+                            "Could not resolve base URL for %s: %s", entry.entry_id, err
+                        )
+                elif getattr(client, "base_url", ""):
+                    base_url = str(client.base_url).rstrip("/")
             if not web_url and base_url:
                 web_url = base_url
-            rt = hass.data.get(DOMAIN, {}).get(entry.entry_id)
             q_coord = getattr(rt, "quota_coordinator", None)
             active_acc = str(
                 ((q_coord.data if q_coord else None) or {}).get("active_account") or ""
@@ -476,3 +488,4 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
 
     await async_register_ai_services(hass, _iter_runtimes)
+    await async_register_router_service(hass)

@@ -39,11 +39,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
-    descriptions = list(SENSORS)
-    if runtime.instance_type == "addon" or (runtime.quota_coordinator.data or {}).get(
-        "context_plugin_available"
-    ):
-        descriptions.extend(CONTEXT_SENSORS)
+    descriptions = list(SENSORS) + list(CONTEXT_SENSORS)
     entities = [
         AgyHeadlessSensor(
             runtime.quota_coordinator
@@ -69,17 +65,34 @@ _COMPACT_USAGE_KEYS = (
     "requests",
     "sessions",
     "days",
+    "totalTokens",
+    "inputTokens",
+    "outputTokens",
+    "costUsd",
+    "calls",
+    "conversationsCount",
 )
 
 
 def _compact_usage_bucket(obj: Any) -> dict[str, Any]:
     if not isinstance(obj, dict):
         return {}
-    return {
+    out: dict[str, Any] = {
         k: obj[k]
         for k in _COMPACT_USAGE_KEYS
         if k in obj and isinstance(obj[k], (int, float, str, bool))
     }
+    for sub_key in ("account", "session"):
+        sub = obj.get(sub_key)
+        if isinstance(sub, dict):
+            nested = {
+                k: sub[k]
+                for k in _COMPACT_USAGE_KEYS
+                if k in sub and isinstance(sub[k], (int, float, str, bool))
+            }
+            if nested:
+                out[sub_key] = nested
+    return out
 
 
 def _trim_top_items(items: Any, limit: int = 5) -> list[Any]:
@@ -165,11 +178,24 @@ class AgyHeadlessSensor(
                 )
             }
         if self.entity_description.key == "agents_running":
-            return {
+            raw_hw = data.get("hardware")
+            hw: dict[str, Any] = raw_hw if isinstance(raw_hw, dict) else {}
+            attrs: dict[str, Any] = {
                 "running": bool(data.get("running", False)),
                 "reachable": bool(data.get("reachable", False)),
                 "remote_control_active": bool(data.get("remote_control_active", False)),
             }
+            for hw_key in (
+                "cpu_load_pct",
+                "ram_free_mb",
+                "ram_used_pct",
+                "disk_free_gb",
+                "battery_pct",
+                "thermal_c",
+            ):
+                if hw.get(hw_key) is not None:
+                    attrs[hw_key] = hw[hw_key]
+            return attrs
         if self.entity_description.key == "claude_quota":
             c_val = _active_quota_field(data, "claude_rem")
             return {"included": c_val is not None and float(c_val or 0) > 0}
@@ -219,7 +245,11 @@ class AgyHeadlessSensor(
                 "longest_streak_days": int(data.get("longest_streak_days") or 0),
                 "tool_calls_total": int(data.get("tool_calls_total") or 0),
                 "errors_total": int(data.get("errors_total") or 0),
-                "subagent_stats": data.get("subagent_stats") or {},
+                "subagent_stats": (
+                    data.get("subagent_stats")
+                    if isinstance(data.get("subagent_stats"), dict)
+                    else {}
+                ),
             }
         if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
             raw = {

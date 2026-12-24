@@ -226,6 +226,9 @@ async def ws_session_action(
             vol.Optional("entry_id"): str,
             vol.Optional("model"): str,
             vol.Optional("cwd"): str,
+            vol.Optional("session_id"): str,
+            vol.Optional("conversation_id"): str,
+            vol.Optional("auto_compact_threshold_pct"): vol.Coerce(float),
         },
     )
 )
@@ -240,18 +243,53 @@ async def ws_send_prompt(
     if rt is None:
         connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
         return
-    payload: dict[str, Any] = {"prompt": str(msg["prompt"])}
-    if msg.get("model"):
-        payload["model"] = str(msg["model"])
-    if msg.get("cwd"):
-        payload["cwd"] = str(msg["cwd"])
+    session_id = msg.get("session_id") or msg.get("conversation_id")
+    threshold = msg.get("auto_compact_threshold_pct")
     try:
-        res = await rt.client.async_scrum_request(
-            "POST", "api/sdk/run", payload=payload
+        res = await rt.client.async_run_prompt(
+            str(msg["prompt"]),
+            model=str(msg["model"]) if msg.get("model") else None,
+            cwd=str(msg["cwd"]) if msg.get("cwd") else None,
+            session_id=str(session_id) if session_id else None,
+            auto_compact_threshold_pct=float(threshold)
+            if threshold is not None
+            else None,
         )
         connection.send_result(
             msg["id"],
-            {"ok": True, **(res if isinstance(res, dict) else {"output": str(res)})},
+            res if isinstance(res, dict) else {"ok": True, "output": str(res)},
+        )
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/compact_session",
+            vol.Required("session_id"): str,
+            vol.Optional("entry_id"): str,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_compact_session(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Compact an active conversation session on the target instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    sid = str(msg["session_id"]).strip()
+    try:
+        res = await rt.client.async_compact_session(sid)
+        connection.send_result(
+            msg["id"],
+            {"ok": True, **(res if isinstance(res, dict) else {})},
         )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})

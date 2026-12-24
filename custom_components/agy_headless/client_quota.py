@@ -39,10 +39,110 @@ def _parse_reset_iso(value: Any) -> str | None:
     return None
 
 
+def _normalize_pct(
+    raw_val: Any,
+    *,
+    explicit_pct: Any = None,
+    scale: str | None = None,
+) -> float | None:
+    """Normalize quota remaining value to a 0.0..100.0 percentage."""
+    if isinstance(explicit_pct, (int, float)) and not isinstance(explicit_pct, bool):
+        return round(float(explicit_pct), 1)
+    if not isinstance(raw_val, (int, float)) or isinstance(raw_val, bool):
+        return None
+    val = float(raw_val)
+    norm_scale = str(scale or "").strip().lower()
+    if norm_scale == "fraction":
+        return round(val * 100.0, 1)
+    if norm_scale == "percent":
+        return round(val, 1)
+    if 0.0 <= val <= 1.0:
+        return round(val * 100.0, 1)
+    return round(val, 1)
+
+
+def _normalize_account_entry(
+    em: str, info: dict[str, Any], top_scale: str | None
+) -> dict[str, Any]:
+    """Normalize a single account_quotas entry to percentage scale."""
+    scale = str(info.get("quota_scale") or top_scale or "").strip() or None
+    return {
+        "email": em,
+        "quota_scale": "percent",
+        "gemini_rem": _normalize_pct(
+            info.get("gemini_rem"),
+            explicit_pct=(
+                info.get("gemini_5h_pct")
+                if info.get("gemini_5h_pct") is not None
+                else info.get("gemini_rem_pct")
+            ),
+            scale=scale,
+        ),
+        "claude_rem": _normalize_pct(
+            info.get("claude_rem"),
+            explicit_pct=(
+                info.get("claude_5h_pct")
+                if info.get("claude_5h_pct") is not None
+                else info.get("claude_rem_pct")
+            ),
+            scale=scale,
+        ),
+        "gemini_weekly_rem": _normalize_pct(
+            info.get("gemini_weekly_rem"),
+            explicit_pct=(
+                info.get("gemini_weekly_pct")
+                if info.get("gemini_weekly_pct") is not None
+                else info.get("gemini_weekly_rem_pct")
+            ),
+            scale=scale,
+        ),
+        "claude_weekly_rem": _normalize_pct(
+            info.get("claude_weekly_rem"),
+            explicit_pct=(
+                info.get("claude_weekly_pct")
+                if info.get("claude_weekly_pct") is not None
+                else info.get("claude_weekly_rem_pct")
+            ),
+            scale=scale,
+        ),
+        "gemini_reset": _parse_reset_iso(info.get("gemini_reset")),
+        "claude_reset": _parse_reset_iso(info.get("claude_reset")),
+        "gemini_weekly_reset": _parse_reset_iso(info.get("gemini_weekly_reset")),
+        "claude_weekly_reset": _parse_reset_iso(info.get("claude_weekly_reset")),
+        "tos_healthy": bool(info.get("tos_healthy", True)),
+        "tos_status": info.get("tos_status", "ok"),
+        "tos_source_account": info.get("tos_source_account"),
+        "quota_exhausted": bool(info.get("quota_exhausted", False)),
+        "eligible": bool(info.get("eligible", True)),
+        "subscription": info.get("subscription"),
+        "plan_tier": info.get("plan_tier"),
+        "weekly_budget_usd": info.get("weekly_budget_usd"),
+        "five_hour_budget_usd": info.get("five_hour_budget_usd"),
+        "family_group": info.get("family_group"),
+        "assigned_node": info.get("assigned_node"),
+        "last_checked": info.get("last_checked"),
+        "token_status": info.get("token_status"),
+        "token_expires_at": info.get("token_expires_at"),
+        "has_refresh_token": info.get("has_refresh_token"),
+        "stale": bool(info.get("stale", False)),
+        "quota_source": info.get("quota_source"),
+    }
+
+
 def _normalize_quota_payload(
     raw: dict[str, Any], fallback_provider: str
 ) -> dict[str, Any]:
     """Normalize quota, ToS, and AGY-Context-Plugin fields from any backend payload."""
+    raw_usage = raw.get("usage")
+    usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
+
+    def _u(key: str, default: Any = None) -> Any:
+        val = usage.get(key)
+        if val is not None:
+            return val
+        val = raw.get(key)
+        return default if val is None else val
+
     reason = str(raw.get("reason") or raw.get("reason_code") or "").lower()
     tos_status = str(
         raw.get("tos_status") or ("violation" if reason in TOS_SIGNAL_REASONS else "ok")
@@ -53,11 +153,51 @@ def _normalize_quota_payload(
             tos_status = "violation"
     else:
         tos_healthy = tos_status in {"ok", "disabled"}
+
+    top_scale = str(raw.get("quota_scale") or "").strip() or None
+    g_val = _normalize_pct(
+        raw.get("gemini_rem"),
+        explicit_pct=(
+            raw.get("gemini_5h_pct")
+            if raw.get("gemini_5h_pct") is not None
+            else raw.get("gemini_rem_pct")
+        ),
+        scale=top_scale,
+    )
+    gw_val = _normalize_pct(
+        raw.get("gemini_weekly_rem"),
+        explicit_pct=(
+            raw.get("gemini_weekly_pct")
+            if raw.get("gemini_weekly_pct") is not None
+            else raw.get("gemini_weekly_rem_pct")
+        ),
+        scale=top_scale,
+    )
+    c_val = _normalize_pct(
+        raw.get("claude_rem"),
+        explicit_pct=(
+            raw.get("claude_5h_pct")
+            if raw.get("claude_5h_pct") is not None
+            else raw.get("claude_rem_pct")
+        ),
+        scale=top_scale,
+    )
+    cw_val = _normalize_pct(
+        raw.get("claude_weekly_rem"),
+        explicit_pct=(
+            raw.get("claude_weekly_pct")
+            if raw.get("claude_weekly_pct") is not None
+            else raw.get("claude_weekly_rem_pct")
+        ),
+        scale=top_scale,
+    )
+
     exhausted = bool(raw.get("quota_exhausted", False))
-    gemini_rem = raw.get("gemini_rem")
-    claude_rem = raw.get("claude_rem")
-    if isinstance(gemini_rem, (int, float)) and gemini_rem <= 0.05:
+    if isinstance(g_val, (int, float)) and g_val <= 5.0:
         exhausted = True
+    if g_val is None and exhausted:
+        g_val = 0.0
+
     backoff_state = str(
         raw.get("backoff_state")
         or ("paused" if not tos_healthy else ("fallback" if exhausted else "active"))
@@ -74,60 +214,19 @@ def _normalize_quota_payload(
     account_quotas: dict[str, dict[str, Any]] = {}
     if isinstance(raw_quotas, dict):
         for em, info in raw_quotas.items():
-            if not isinstance(info, dict):
-                continue
-            g = info.get("gemini_rem")
-            c = info.get("claude_rem")
-            account_quotas[em] = {
-                "email": em,
-                "gemini_rem": round(float(g) * 100, 1)
-                if isinstance(g, (int, float)) and g <= 1.0
-                else g,
-                "claude_rem": round(float(c) * 100, 1)
-                if isinstance(c, (int, float)) and c <= 1.0
-                else c,
-                "gemini_reset": _parse_reset_iso(info.get("gemini_reset")),
-                "claude_reset": _parse_reset_iso(info.get("claude_reset")),
-                "gemini_weekly_reset": _parse_reset_iso(
-                    info.get("gemini_weekly_reset")
-                ),
-                "claude_weekly_reset": _parse_reset_iso(
-                    info.get("claude_weekly_reset")
-                ),
-                "tos_healthy": bool(info.get("tos_healthy", True)),
-                "tos_status": info.get("tos_status", "ok"),
-                "tos_source_account": info.get("tos_source_account"),
-                "quota_exhausted": bool(info.get("quota_exhausted", False)),
-                "eligible": bool(info.get("eligible", True)),
-                "subscription": info.get("subscription"),
-                "plan_tier": info.get("plan_tier"),
-                "weekly_budget_usd": info.get("weekly_budget_usd"),
-                "five_hour_budget_usd": info.get("five_hour_budget_usd"),
-                "family_group": info.get("family_group"),
-                "gemini_weekly_rem": info.get("gemini_weekly_rem"),
-                "claude_weekly_rem": info.get("claude_weekly_rem"),
-                "assigned_node": info.get("assigned_node"),
-                "last_checked": info.get("last_checked"),
-                "token_status": info.get("token_status"),
-                "token_expires_at": info.get("token_expires_at"),
-                "has_refresh_token": info.get("has_refresh_token"),
-                "stale": bool(info.get("stale", False)),
-                "quota_source": info.get("quota_source"),
-            }
-    ctx_avail = bool(raw.get("context_plugin_available", False))
-    g_val = (
-        round(float(gemini_rem) * 100, 1)
-        if isinstance(gemini_rem, (int, float)) and gemini_rem <= 1.0
-        else gemini_rem
-    )
-    if g_val is None and exhausted:
-        g_val = 0.0
-    c_val = (
-        round(float(claude_rem) * 100, 1)
-        if isinstance(claude_rem, (int, float)) and claude_rem <= 1.0
-        else claude_rem
-    )
+            if isinstance(info, dict):
+                account_quotas[em] = _normalize_account_entry(em, info, top_scale)
+
+    ctx_avail = bool(raw.get("context_plugin_available") or usage.get("available"))
+    cost_today = _u("cost_today_usd")
+    if cost_today is None:
+        cost_today = _u("today_cost_usd")
+    if cost_today is None and ctx_avail:
+        cost_today = 0.0
+
+    sub_stats = _u("subagent_stats")
     return {
+        "quota_scale": "percent",
         "active_account": active_account,
         "subscription": raw.get("subscription"),
         "plan_tier": raw.get("plan_tier"),
@@ -137,7 +236,9 @@ def _normalize_quota_payload(
         "accounts_count": accounts_count,
         "account_quotas": account_quotas,
         "gemini_rem": g_val,
+        "gemini_weekly_rem": gw_val,
         "claude_rem": c_val,
+        "claude_weekly_rem": cw_val,
         "gemini_reset": _parse_reset_iso(raw.get("gemini_reset")),
         "claude_reset": _parse_reset_iso(raw.get("claude_reset")),
         "gemini_weekly_reset": _parse_reset_iso(raw.get("gemini_weekly_reset")),
@@ -153,37 +254,28 @@ def _normalize_quota_payload(
         "reason": reason or None,
         "last_probe": _parse_reset_iso(raw.get("last_probe")),
         "context_plugin_available": ctx_avail,
-        "context_usage_pct": raw.get("context_usage_pct")
-        if raw.get("context_usage_pct") is not None
-        else (0.0 if ctx_avail else None),
-        "context_tokens_used": raw.get("context_tokens_used")
-        if raw.get("context_tokens_used") is not None
-        else (0 if ctx_avail else None),
-        "context_limit": raw.get("context_limit")
-        if raw.get("context_limit") is not None
-        else (0 if ctx_avail else None),
-        "prompt_cache_hit_pct": raw.get("prompt_cache_hit_pct")
-        if raw.get("prompt_cache_hit_pct") is not None
-        else (0.0 if ctx_avail else None),
-        "efficiency_score": raw.get("efficiency_score")
-        if raw.get("efficiency_score") is not None
-        else (0.0 if ctx_avail else None),
-        "burn_rate_eta": raw.get("burn_rate_eta") or ("Idle" if ctx_avail else None),
-        "cost_today_usd": raw.get("cost_today_usd")
-        if raw.get("cost_today_usd") is not None
-        else (0.0 if ctx_avail else None),
-        "cost_30d_usd": raw.get("cost_30d_usd")
-        if raw.get("cost_30d_usd") is not None
-        else (0.0 if ctx_avail else None),
-        "cost_session_quota_pct": raw.get("cost_session_quota_pct")
-        if raw.get("cost_session_quota_pct") is not None
-        else (0.0 if ctx_avail else None),
-        "active_conversations": raw.get("active_conversations")
-        if raw.get("active_conversations") is not None
-        else (0 if ctx_avail else None),
-        "accounts_usage": raw.get("accounts_usage")
-        if raw.get("accounts_usage") is not None
-        else ({} if ctx_avail else None),
+        "context_usage_pct": _u("context_usage_pct", 0.0 if ctx_avail else None),
+        "context_tokens_used": _u("context_tokens_used", 0 if ctx_avail else None),
+        "context_limit": _u("context_limit", 0 if ctx_avail else None),
+        "prompt_cache_hit_pct": _u("prompt_cache_hit_pct", 0.0 if ctx_avail else None),
+        "cached_tokens": int(_u("cached_tokens", 0) or 0),
+        "fresh_tokens": int(_u("fresh_tokens", 0) or 0),
+        "cache_freshness": _u("cache_freshness"),
+        "cache_ttl_remaining_sec": _u("cache_ttl_remaining_sec"),
+        "efficiency_score": _u("efficiency_score", 0.0 if ctx_avail else None),
+        "burn_rate_eta": _u("burn_rate_eta") or ("Idle" if ctx_avail else None),
+        "cost_today_usd": cost_today,
+        "cost_30d_usd": _u("cost_30d_usd", 0.0 if ctx_avail else None),
+        "cost_session_quota_pct": _u(
+            "cost_session_quota_pct", 0.0 if ctx_avail else None
+        ),
+        "active_conversations": _u("active_conversations", 0 if ctx_avail else None),
+        "accounts_usage": _u("accounts_usage", {} if ctx_avail else None),
+        "total_sessions": int(_u("total_sessions", 0) or 0),
+        "days_active": int(_u("days_active", 0) or 0),
+        "longest_streak_days": int(_u("longest_streak_days", 0) or 0),
+        "tool_calls_total": int(_u("tool_calls_total", 0) or 0),
+        "errors_total": int(_u("errors_total", 0) or 0),
         "unfinished_tasks_count": int(raw.get("unfinished_tasks_count") or 0),
         "unfinished_task_id": raw.get("unfinished_task_id"),
         "unfinished_task_age_minutes": raw.get("unfinished_task_age_minutes"),
@@ -191,49 +283,24 @@ def _normalize_quota_payload(
         "auto_resume_enabled": bool(raw.get("auto_resume_enabled", True)),
         "last_resumed_task_id": raw.get("last_resumed_task_id"),
         "last_resumed_at": raw.get("last_resumed_at"),
-        "tokens_per_second": (raw.get("usage") or {}).get("tps")
-        if isinstance(raw.get("usage"), dict)
-        else raw.get("tokens_per_second"),
-        "ttft_ms": (raw.get("usage") or {}).get("ttft_ms")
-        if isinstance(raw.get("usage"), dict)
-        else raw.get("ttft_ms"),
-        "cache_hit_rate_pct": (raw.get("usage") or {}).get("cache_hit_rate_pct")
-        if isinstance(raw.get("usage"), dict)
-        else raw.get("cache_hit_rate_pct"),
-        "today_tokens": int(
-            (
-                (raw.get("usage") or {}).get("today_tokens")
-                if isinstance(raw.get("usage"), dict)
-                else raw.get("today_tokens")
-            )
-            or 0
-        ),
-        "usage_7d": (raw.get("usage") or {}).get("usage_7d")
-        if isinstance(raw.get("usage"), dict)
-        else (raw.get("usage_7d") or {}),
-        "usage_30d": (raw.get("usage") or {}).get("usage_30d")
-        if isinstance(raw.get("usage"), dict)
-        else (raw.get("usage_30d") or {}),
-        "top_models": (raw.get("usage") or {}).get("top_models")
-        if isinstance(raw.get("usage"), dict)
-        else (raw.get("top_models") or []),
-        "top_projects": (raw.get("usage") or {}).get("top_projects")
-        if isinstance(raw.get("usage"), dict)
-        else (raw.get("top_projects") or []),
-        "subagent_stats": (raw.get("usage") or {}).get("subagent_stats")
-        if isinstance(raw.get("usage"), dict)
-        else (raw.get("subagent_stats") or {}),
-        "active_session_tokens": int(
-            (
-                (raw.get("usage") or {}).get("active_session_tokens")
-                if isinstance(raw.get("usage"), dict)
-                else raw.get("active_session_tokens")
-            )
-            or 0
-        ),
-        "usage_available": bool((raw.get("usage") or {}).get("available", False))
-        if isinstance(raw.get("usage"), dict)
+        "tokens_per_second": _u("tps")
+        if _u("tps") is not None
+        else _u("tokens_per_second"),
+        "ttft_ms": _u("ttft_ms"),
+        "cache_hit_rate_pct": _u("cache_hit_rate_pct"),
+        "today_tokens": int(_u("today_tokens", 0) or 0),
+        "usage_7d": _u("usage_7d") if isinstance(_u("usage_7d"), dict) else {},
+        "usage_30d": _u("usage_30d") if isinstance(_u("usage_30d"), dict) else {},
+        "top_models": _u("top_models") if isinstance(_u("top_models"), list) else [],
+        "top_projects": _u("top_projects")
+        if isinstance(_u("top_projects"), list)
+        else [],
+        "subagent_stats": sub_stats if isinstance(sub_stats, dict) else {},
+        "active_session_tokens": int(_u("active_session_tokens", 0) or 0),
+        "usage_available": bool(usage.get("available", False))
+        if usage
         else bool(raw.get("usage_available", False)),
+        "hardware": _u("hardware") if isinstance(_u("hardware"), dict) else None,
         "auto_switch_diagnostics": raw.get("auto_switch_diagnostics"),
         "cluster_summary": raw.get("cluster_summary"),
     }

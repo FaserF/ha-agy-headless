@@ -7,6 +7,7 @@ import logging
 import re
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -39,6 +40,9 @@ class AgyHeadlessActionsMixin:
         raise NotImplementedError
 
     async def _hassio_addon_info(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    async def async_resolve_base_url(self) -> str:
         raise NotImplementedError
 
     async def async_restart(self) -> None:
@@ -350,3 +354,135 @@ class AgyHeadlessActionsMixin:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise CannotConnectError(f"Scrum request {method} {path} failed") from err
+
+    async def async_run_prompt(
+        self,
+        prompt: str,
+        *,
+        model: str | None = None,
+        cwd: str | None = None,
+        session_id: str | None = None,
+        system_prompt: str | None = None,
+        auto_compact_threshold_pct: float | None = None,
+        timeout: int = 120,
+    ) -> dict[str, Any]:
+        """Run a prompt via POST api/sdk/run (returns structured dict even on HTTP 409 busy)."""
+        base = await self.async_resolve_base_url()
+        if not base:
+            return {"ok": False, "error": "no_base_url"}
+        payload: dict[str, Any] = {"prompt": prompt}
+        if model:
+            payload["model"] = model
+        if cwd:
+            payload["cwd"] = cwd
+        if session_id:
+            payload["session_id"] = session_id
+        if system_prompt:
+            payload["system_prompt"] = system_prompt
+        if auto_compact_threshold_pct is not None:
+            payload["auto_compact_threshold_pct"] = float(auto_compact_threshold_pct)
+        url = self._ingress_api_url("api/sdk/run")
+        try:
+            async with asyncio.timeout(timeout):
+                async with self._session.post(
+                    url,
+                    headers=self._headers(),
+                    json=payload,
+                    allow_redirects=False,
+                ) as resp:
+                    try:
+                        data = await resp.json()
+                    except (aiohttp.ContentTypeError, ValueError):
+                        data = {}
+                    body = data if isinstance(data, dict) else {}
+                    if resp.status == 409:
+                        return {
+                            "ok": False,
+                            "status": 409,
+                            "error": str(
+                                body.get("error")
+                                or body.get("detail")
+                                or "busy_active_turn"
+                            ),
+                            **body,
+                        }
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(
+                            f"api/sdk/run unauthorized ({resp.status})"
+                        )
+                    if resp.status >= 400:
+                        return {
+                            "ok": False,
+                            "status": resp.status,
+                            "error": str(
+                                body.get("error")
+                                or body.get("detail")
+                                or f"HTTP {resp.status}"
+                            ),
+                            **body,
+                        }
+                    text = str(
+                        body.get("output")
+                        or body.get("text")
+                        or body.get("response")
+                        or ""
+                    ).strip()
+                    return {"ok": body.get("ok", True), "text": text, **body}
+        except InvalidAuthError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            return {"ok": False, "error": str(err)}
+
+    async def async_compact_session(self, session_id: str) -> dict[str, Any]:
+        """Compact a conversation session via POST api/sessions/{session_id}/compact."""
+        sid = quote(str(session_id).strip(), safe="")
+        return await self.async_scrum_request(
+            "POST", f"api/sessions/{sid}/compact", payload={}, timeout=60
+        )
+
+    async def async_rotate_ha_chat(
+        self, project: str, keep: int, reason: str = "manual"
+    ) -> dict[str, Any]:
+        """Rotate HA chat session via POST api/sessions/ha-chat/rotate."""
+        return await self.async_scrum_request(
+            "POST",
+            "api/sessions/ha-chat/rotate",
+            payload={"project": project, "keep": int(keep), "reason": reason},
+            timeout=20,
+        )
+
+    async def async_prune_project_sessions(
+        self, project: str, keep: int
+    ) -> dict[str, Any]:
+        """Prune older sessions within a single project."""
+        proj = quote(str(project).strip(), safe="")
+        return await self.async_scrum_request(
+            "DELETE",
+            f"api/sessions/project/{proj}/prune?keep={int(keep)}",
+            timeout=20,
+        )
+
+    async def async_a2a_rpc(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        timeout: int = 90,
+    ) -> dict[str, Any]:
+        """Send an A2A JSON-RPC 2.0 request to POST a2a."""
+        return await self.async_scrum_request(
+            "POST",
+            "a2a",
+            payload={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": method,
+                "params": params or {},
+            },
+            timeout=timeout,
+        )
+
+    async def async_get_agent_card(self) -> dict[str, Any]:
+        """Fetch node A2A agent card via GET .well-known/agent-card.json."""
+        return await self.async_scrum_request(
+            "GET", ".well-known/agent-card.json", timeout=15
+        )

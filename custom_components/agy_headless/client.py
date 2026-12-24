@@ -53,6 +53,28 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
         """Expose configured Bearer API token for Reverse-WS node auth."""
         return self._api_token
 
+    @property
+    def base_url(self) -> str:
+        """Return resolved HTTP base URL without trailing /status or /health."""
+        raw = (self._status_url or self._addon_status_url or "").strip().rstrip("/")
+        if not raw:
+            return ""
+        if "/api/agy/status/" in raw:
+            prefix, node = raw.rsplit("/api/agy/status/", 1)
+            return f"{prefix}/api/agy/proxy/{node.strip('/')}"
+        return raw.removesuffix("/status").removesuffix("/health").rstrip("/")
+
+    async def async_resolve_base_url(self) -> str:
+        """Resolve and cache the base URL (querying Supervisor for add-on hostname if needed)."""
+        if not self.base_url and self._instance_type == INSTANCE_TYPE_ADDON:
+            info = await self._hassio_addon_info()
+            hostname = str(
+                info.get("hostname") or self._addon_slug.replace("_", "-")
+            ).strip()
+            if hostname:
+                self._addon_status_url = f"http://{hostname}:7681/status"
+        return self.base_url
+
     def _headers(self) -> dict[str, str]:
         hdrs: dict[str, str] = {"X-Agy-Coordinator": "ha"}
         if self._api_token:
@@ -194,6 +216,15 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                 "last_diagnosis": local.get("last_diagnosis"),
                 "last_task_summary": local.get("last_task_summary"),
                 "last_routine_triggered_at": local.get("last_routine_triggered_at"),
+                "node": local.get("node"),
+                "remote_name": local.get("remote_name"),
+                "acp_connected": bool(local.get("acp_connected", False)),
+                "active_session_id": local.get("active_session_id"),
+                "hardware": local.get("hardware"),
+                "auto_switch_diagnostics": local.get("auto_switch_diagnostics"),
+                "quotanap": local.get("quotanap"),
+                "last_account_switch": local.get("last_account_switch"),
+                "last_auth_issue": local.get("last_auth_issue"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -227,6 +258,15 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "last_diagnosis": data.get("last_diagnosis"),
             "last_task_summary": data.get("last_task_summary"),
             "last_routine_triggered_at": data.get("last_routine_triggered_at"),
+            "node": data.get("node"),
+            "remote_name": data.get("remote_name"),
+            "acp_connected": bool(data.get("acp_connected", False)),
+            "active_session_id": data.get("active_session_id"),
+            "hardware": data.get("hardware"),
+            "auto_switch_diagnostics": data.get("auto_switch_diagnostics"),
+            "quotanap": data.get("quotanap"),
+            "last_account_switch": data.get("last_account_switch"),
+            "last_auth_issue": data.get("last_auth_issue"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:

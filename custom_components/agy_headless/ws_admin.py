@@ -108,7 +108,7 @@ async def ws_node_settings_set(
                     if str(other_id).startswith("_") or other_id == entry_id:
                         continue
                     other = hass.config_entries.async_get_entry(str(other_id))
-                    if other is not None and (other.options or {}).get(
+                    if other is not None and dict(other.options).get(
                         CONF_IS_PRIMARY_NODE
                     ):
                         hass.config_entries.async_update_entry(
