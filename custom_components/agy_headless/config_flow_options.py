@@ -185,6 +185,9 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
 class AgyHeadlessOptionsFlow(BaseOptionsFlow):
     """Handle options updates (scan intervals, cooldowns, endpoints, and account login/logout)."""
 
+    # __init__.py registers entry.add_update_listener; HA 2026.12 forbids combining it with automatic_reload=True.
+    automatic_reload = False
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:

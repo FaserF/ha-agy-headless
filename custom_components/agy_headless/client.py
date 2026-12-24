@@ -169,6 +169,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                 "reachable": bool(local.get("reachable"))
                 or info.get("state") == "started",
                 "authenticated": bool(local.get("authenticated", True)),
+                "cli_version": local.get("cli_version"),
                 "version": local.get("cli_version") or local.get("version"),
                 "app_version": local.get("version"),
                 "arch": local.get("arch", "amd64"),
@@ -203,6 +204,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "remote_control_active": bool(data.get("remote_control_active", False)),
             "reachable": bool(data.get("reachable", True)),
             "authenticated": bool(data.get("authenticated", True)),
+            "cli_version": data.get("cli_version"),
             "version": data.get("cli_version") or data.get("version"),
             "app_version": data.get("version"),
             "arch": data.get("arch", "amd64"),
