@@ -79,6 +79,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self.auto_switch_override = auto_switch
         self.auto_resume_override: bool | None = None
         self._last_active_account: str | None = None
+        self._last_emitted_account: str | None = None
         self._bypass_next_cache: bool = False
         self._last_tos_healthy: bool | None = None
         self._last_exhausted: bool | None = None
@@ -222,6 +223,21 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         ):
             self.hass.bus.async_fire(f"{DOMAIN}_unfinished_task", base_payload)
         self._last_unfinished_id = unfinished_id if unfinished_cnt > 0 else None
+        active = str(data.get("active_account") or "").strip()
+        active_l = active.lower()
+        if active_l and active_l not in {"unknown", "unavailable", "none"}:
+            if (
+                self._last_emitted_account
+                and self._last_emitted_account != active_l
+            ):
+                self.emit_account_switched(
+                    self._last_emitted_account,
+                    active,
+                    reason="node_auto_switch",
+                    data=data,
+                )
+            else:
+                self._last_emitted_account = active_l
         resumed_at = str(data.get("last_resumed_at") or "").strip() or None
         if resumed_at and resumed_at != self._last_resumed_at:
             self.hass.bus.async_fire(f"{DOMAIN}_task_resumed", base_payload)
@@ -273,6 +289,9 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             + "&Email="
             + quote(to_email, safe="")
         )
+        to_l = str(to_email or "").strip().lower()
+        if to_l:
+            self._last_emitted_account = to_l
         self.hass.bus.async_fire(
             f"{DOMAIN}_account_switched",
             {
