@@ -354,8 +354,13 @@ class AgyHeadlessUpdateEntity(
     def installed_version(self) -> str:
         """Return currently running Antigravity Headless container APP_VERSION."""
         data = self.coordinator.data or {}
+        app_ver = data.get("app_version")
+        if isinstance(app_ver, str) and app_ver.strip():
+            self._last_installed_version = app_ver.strip()
+            return self._last_installed_version
+        cli_ver = str(data.get("cli_version") or "").strip()
         ver = data.get("version")
-        if isinstance(ver, str) and ver.strip():
+        if isinstance(ver, str) and ver.strip() and ver.strip() != cli_ver:
             self._last_installed_version = ver.strip()
             return self._last_installed_version
         return self._last_installed_version or "0.0.0"
