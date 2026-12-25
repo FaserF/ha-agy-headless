@@ -92,6 +92,11 @@ export const panelStyles = [
     .quota-fill.neg {
       background: var(--neg);
     }
+    @media (prefers-reduced-motion: reduce) {
+      .quota-fill {
+        transition: none;
+      }
+    }
     .ha-row-between {
       display: flex;
       justify-content: space-between;
