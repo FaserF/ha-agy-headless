@@ -74,7 +74,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
 
   const sidebarFilters = opts.onToggleEmpty
     ? html`
-        <label class="agy-u-ab3382">
+        <label class="ha-check-label">
           <input
             type="checkbox"
             .checked=${Boolean(opts.showEmpty)}
@@ -86,9 +86,9 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
     : undefined;
 
   return html`
-    <div class="ha-tab-enter agy-u-48c2b9">
-      <div class="row-between">
-        <div class="agy-u-789d7e">
+    <div class="ha-tab-enter ha-stack-sm">
+      <div class="ha-row-between">
+        <div class="ha-row-wrap">
           ${renderStatusPill(inst.name, inst.healthy ? "pos" : "neg")}
           ${opts.cliVersion || inst.version
             ? renderStatusPill(`v${opts.cliVersion || inst.version}`, "accent")
@@ -104,8 +104,8 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
 
       ${opts.cleanupOpen
         ? html`
-            <div class="ha-card agy-u-2e7e86">
-              <label class="agy-u-1c4b8f">
+            <div class="ha-card ha-row-wrap agy-card-compact">
+              <label class="ha-check-label">
                 <input
                   type="checkbox"
                   .checked=${Boolean(opts.cleanupIngestPgvector)}
@@ -120,7 +120,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
                 Run Cleanup
               </button>
               ${opts.cleanupResult
-                ? html`<span class="agy-u-d6b042">${opts.cleanupResult}</span>`
+                ? html`<span class="ha-caption">${opts.cleanupResult}</span>`
                 : nothing}
             </div>
           `
@@ -191,7 +191,7 @@ export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResul
     <div class="ha-stack">
       <div class="ha-subtabs" role="tablist" aria-label="Chat Workspace Mode">
         <button
-          class="ha-subtab ${opts.subTab === "remote" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab ==="remote" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "remote" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("remote")}
@@ -199,7 +199,7 @@ export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResul
           Remote Workspace
         </button>
         <button
-          class="ha-subtab ${opts.subTab === "builtin" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab ==="builtin" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "builtin" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("builtin")}

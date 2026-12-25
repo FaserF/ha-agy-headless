@@ -114,11 +114,11 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
       ${opts.embedded
         ? opts.onSortChange
           ? html`
-              <div class="row-between agy-u-fdf33f">
-                <span class="agy-u-f26b54">Showing ${filtered.length} of ${accounts.length} accounts</span>
+              <div class="ha-row-between agy-mb-8">
+                <span class="ha-muted agy-fs-sm3">Showing ${filtered.length} of ${accounts.length} accounts</span>
                 <select
                   aria-label="Sort accounts"
-                  class="ha-ui-btn agy-u-b663b6"
+                  class="ha-ui-btn sm"
                   .value=${sortMode}
                   @change=${(e: Event) => opts.onSortChange?.((e.target as HTMLSelectElement).value as PoolSort)}
                 >
@@ -132,14 +132,14 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
             `
           : nothing
         : html`
-            <div class="ha-glass-card agy-u-b9a4f4">
-              <strong class="agy-u-9c4ef0">Account Pool (${okCount}/${accounts.length} ready)</strong>
-              <div class="agy-u-73d754">
+            <div class="ha-glass-card ha-ha-row-between agy-mb-12">
+              <strong class="ha-heading-sm">Account Pool (${okCount}/${accounts.length} ready)</strong>
+              <div class="ha-row-wrap">
                 ${opts.onSortChange
                   ? html`
                       <select
                         aria-label="Sort accounts"
-                        class="ha-ui-btn agy-u-b663b6"
+                        class="ha-ui-btn sm"
                         .value=${sortMode}
                         @change=${(e: Event) => opts.onSortChange?.((e.target as HTMLSelectElement).value as PoolSort)}
                       >
@@ -152,9 +152,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                     `
                   : nothing}
                 ${opts.onAddAccount
-                  ? html`<button class="ha-ui-btn agy-u-b663b6" @click=${opts.onAddAccount}>+ Add</button>`
+                  ? html`<button class="ha-ui-btn sm" @click=${opts.onAddAccount}>+ Add</button>`
                   : nothing}
-                <button class="ha-ui-btn primary agy-u-f87fc2" ?disabled=${opts.busy} @click=${opts.onRefresh}>
+                <button class="ha-ui-btn primary sm" ?disabled=${opts.busy} @click=${opts.onRefresh}>
                   Refresh
                 </button>
               </div>
@@ -249,7 +249,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                       ${opts.onSwitchAccount
                         ? html`
                             <button
-                              class="ha-ui-btn agy-u-d8f96a ${acc.active ? "" : "primary"}"
+                              class="ha-ui-btn sm ${acc.active ?"" : "primary"}"
                               ?disabled=${Boolean(acc.active || tosBanned || opts.switchingEmail === acc.email)}
                               @click=${() => opts.onSwitchAccount?.(acc.email)}
                             >
@@ -260,7 +260,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                       ${opts.onLogoutAccount
                         ? html`
                             <button
-                              class="ha-ui-btn agy-u-a7f171"
+                              class="ha-ui-btn sm danger"
                               ?disabled=${opts.switchingEmail === acc.email}
                               @click=${() => opts.onLogoutAccount?.(acc.email)}
                             >

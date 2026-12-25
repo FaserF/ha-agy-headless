@@ -57,17 +57,17 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
     <div class="ha-tab-enter">
       ${opts.embedded
         ? html`
-            <div class="row-between agy-u-761d3a">
-              <div class="agy-u-73d754">
+            <div class="ha-row-between agy-mb-10">
+              <div class="ha-row-wrap">
                 ${renderStatusPill(
                   s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
                   s?.is_carbon_model ? "warn" : "accent",
                 )}
-                <span class="agy-u-f26b54">
+                <span class="ha-muted agy-fs-sm3">
                   ${s?.breaker_reason || "Circuit breakers nominal"}
                 </span>
               </div>
-              <div class="agy-u-b32917">
+              <div class="ha-row-wrap">
                 <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onAction("poll")}>Poll Now</button>
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
               </div>
@@ -87,32 +87,32 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("checkpoint")}>Checkpoint Now</button>
               `,
             })}
-            <div class="ha-glass-card agy-u-62aadd">
+            <div class="ha-glass-card ha-row-around">
               ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 76)}
               ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
-              <div class="agy-u-91a870">
+              <div class="agy-center">
                 <div class="ha-hero-eyebrow">Burn Velocity</div>
-                <div class="agy-u-754007">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div class="agy-u-75292b">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
+                <div class="ha-kpi-value lg">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="ha-kpi-label">Dynamic Red Floor: ${s?.dynamic_red_floor_pct ?? 10}%</div>
               </div>
-              <div class="agy-u-91a870">
+              <div class="agy-center">
                 <div class="ha-hero-eyebrow">Session Weekly Burn</div>
-                <div class="agy-u-754007">${s?.session_weekly_burned_pct ?? 0}%</div>
-                <div class="agy-u-75292b">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
+                <div class="ha-kpi-value lg">${s?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="ha-kpi-label">Grace turns: ${s?.red_grace_remaining ?? 2}</div>
               </div>
             </div>
           `}
 
       <div class="ha-glass-card">
-        <div class="row-between agy-u-da12f2">
+        <div class="ha-row-between agy-mb-12">
           <div>
             <div class="ha-hero-eyebrow">Usage & CLI Statistics</div>
-            <div class="agy-u-01b096">
-              <strong class="agy-u-b28f1d">Local-first telemetry</strong>
+            <div class="ha-row-wrap agy-mt-2">
+              <strong class="agy-fs-md">Local-first telemetry</strong>
               ${u?.data_source ? renderStatusPill(u.data_source, "accent") : nothing}
             </div>
           </div>
-          <div class="agy-u-b32917">
+          <div class="ha-row-wrap">
             ${opts.onRefreshUsage
               ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onRefreshUsage}>Refresh</button>`
               : nothing}
@@ -121,32 +121,32 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
               : nothing}
           </div>
         </div>
-        <div class="ha-kpi-grid agy-u-761d3a">
-          <div class="ha-glass-card agy-u-116966">
+        <div class="ha-kpi-grid agy-mb-10">
+          <div class="ha-glass-card agy-m-0">
             <div class="ha-hero-eyebrow">Conversations</div>
-            <div class="agy-u-2718f7">${u?.total_sessions != null ? u.total_sessions.toLocaleString() : "—"}</div>
-            <div class="agy-u-2964e2">${u?.total_conversations != null ? `${u.total_conversations} total in DB` : "Local DB"}</div>
+            <div class="ha-kpi-value">${u?.total_sessions != null ? u.total_sessions.toLocaleString() : "—"}</div>
+            <div class="ha-kpi-label">${u?.total_conversations != null ? `${u.total_conversations} total in DB` : "Local DB"}</div>
           </div>
-          <div class="ha-glass-card agy-u-116966">
+          <div class="ha-glass-card agy-m-0">
             <div class="ha-hero-eyebrow">Total Steps</div>
-            <div class="agy-u-2718f7">${u?.total_steps != null ? u.total_steps.toLocaleString() : "—"}</div>
-            <div class="agy-u-2964e2">${u?.total_projects != null ? `${u.total_projects} projects` : ""}</div>
+            <div class="ha-kpi-value">${u?.total_steps != null ? u.total_steps.toLocaleString() : "—"}</div>
+            <div class="ha-kpi-label">${u?.total_projects != null ? `${u.total_projects} projects` : ""}</div>
           </div>
-          <div class="ha-glass-card agy-u-116966">
+          <div class="ha-glass-card agy-m-0">
             <div class="ha-hero-eyebrow">Active Days</div>
-            <div class="agy-u-2718f7">${u?.days_active != null ? u.days_active : "—"}</div>
-            <div class="agy-u-2964e2">${u?.longest_streak_days != null ? `Best streak: ${u.longest_streak_days}d` : ""}</div>
+            <div class="ha-kpi-value">${u?.days_active != null ? u.days_active : "—"}</div>
+            <div class="ha-kpi-label">${u?.longest_streak_days != null ? `Best streak: ${u.longest_streak_days}d` : ""}</div>
           </div>
-          <div class="ha-glass-card agy-u-116966">
+          <div class="ha-glass-card agy-m-0">
             <div class="ha-hero-eyebrow">Cache Hit</div>
-            <div class="agy-u-2718f7">${u?.cache_hit_rate_pct != null ? `${Number(u.cache_hit_rate_pct).toFixed(1)}%` : "—"}</div>
-            <div class="agy-u-2964e2">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "Speed n/a"}</div>
+            <div class="ha-kpi-value">${u?.cache_hit_rate_pct != null ? `${Number(u.cache_hit_rate_pct).toFixed(1)}%` : "—"}</div>
+            <div class="ha-kpi-label">${u?.tps != null ? `${Number(u.tps).toFixed(1)} tok/s` : "Speed n/a"}</div>
           </div>
         </div>
         ${u?.daily_activity?.length
           ? html`
-              <div class="agy-u-56f435">
-                <div class="ha-hero-eyebrow agy-u-4e420a">Activity (Last 14 Days)</div>
+              <div class="agy-mt-12">
+                <div class="ha-hero-eyebrow agy-mb-6">Activity (Last 14 Days)</div>
                 ${renderActivitySparkBars(u.daily_activity)}
               </div>
             `
@@ -154,12 +154,12 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       </div>
 
       <div class="ha-kpi-grid">
-        <div class="ha-glass-card agy-u-116966">
-          <div class="ha-hero-eyebrow agy-u-fdf33f">Top Projects</div>
+        <div class="ha-glass-card agy-m-0">
+          <div class="ha-hero-eyebrow agy-mb-8">Top Projects</div>
           ${renderStatBreakdownList(topProjects, "No project activity recorded yet.")}
         </div>
-        <div class="ha-glass-card agy-u-116966">
-          <div class="ha-hero-eyebrow agy-u-fdf33f">Top Models</div>
+        <div class="ha-glass-card agy-m-0">
+          <div class="ha-hero-eyebrow agy-mb-8">Top Models</div>
           ${renderStatBreakdownList(topModels, "No model token stats recorded yet.")}
         </div>
       </div>
@@ -167,16 +167,16 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
       ${s?.handoff
         ? html`
             <div class="ha-glass-card">
-              <div class="row-between agy-u-fdf33f">
+              <div class="ha-row-between agy-mb-8">
                 <div>
                   <div class="ha-hero-eyebrow">Active Handoff (.quotanap/handoff.json)</div>
-                  <strong class="agy-u-b28f1d">${String(s.handoff.goal || "Saved Checkpoint")}</strong>
+                  <strong class="agy-fs-md">${String(s.handoff.goal || "Saved Checkpoint")}</strong>
                 </div>
                 <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => opts.onAction("resume")}>
                   Resume Handoff
                 </button>
               </div>
-              <pre class="agy-u-54dd53">${JSON.stringify(s.handoff, null, 2)}</pre>
+              <pre class="ha-code-block">${JSON.stringify(s.handoff, null, 2)}</pre>
             </div>
           `
         : nothing}

@@ -35,7 +35,7 @@ export function renderInstanceSwitcher(host: any) {
       ${list.map(
         (i: any) => html`
           <button
-            class="ha-chip ${host._activeInst?.entry_id === i.entry_id ? "active" : ""}"
+            class="ha-chip ${host._activeInst?.entry_id === i.entry_id ?"active" : ""}"
             @click=${() => {
               host._selectedEntryId = i.entry_id;
               if (host._tab === "quotapool") void host._loadQuotaNap("status");
@@ -89,9 +89,9 @@ export function renderDiagnostics(host: any) {
   return html`
     <div class="ha-tab-enter">
       <div class="ha-glass-card">
-        <div class="row-between">
+        <div class="ha-row-between">
           <div>
-            <h3 class="agy-u-ae0815">Instance Controls</h3>
+            <h3 class="ha-heading-sm">Instance Controls</h3>
             <div class="ha-hero-sub">Trigger manual diagnostics or restart the headless runtime.</div>
           </div>
           <button class="ha-ui-btn" ?disabled=${host._busy} @click=${() => host._restartInstance(inst.entry_id)}>
@@ -102,11 +102,11 @@ export function renderDiagnostics(host: any) {
       ${inst.last_diagnosis
         ? html`
             <div class="ha-glass-card">
-              <div class="row-between">
-                <h3 class="agy-u-ae0815">Latest Failure Diagnosis</h3>
+              <div class="ha-row-between">
+                <h3 class="ha-heading-sm">Latest Failure Diagnosis</h3>
                 ${renderStatusPill(inst.last_diagnosis.diag_id || "Diagnosed", "warn")}
               </div>
-              <p class="agy-u-e56a88">${inst.last_diagnosis.summary || inst.last_diagnosis.root_cause || "No details."}</p>
+              <p class="agy-fs-sm agy-mt-8">${inst.last_diagnosis.summary || inst.last_diagnosis.root_cause || "No details."}</p>
             </div>
           `
         : renderEmptyState({
@@ -329,10 +329,10 @@ export function renderPanel(host: any) {
                   ? renderDiagnostics(host)
                   : html`
                       <div class="ha-subtabs">
-                        <button class="ha-subtab ${host._sysTab === "config" ? "active" : ""}" @click=${() => host._openSystem("config")}>
+                        <button class="ha-subtab ${host._sysTab ==="config" ? "active" : ""}" @click=${() => host._openSystem("config")}>
                           Integration Config
                         </button>
-                        <button class="ha-subtab ${host._sysTab === "about" ? "active" : ""}" @click=${() => host._openSystem("about")}>
+                        <button class="ha-subtab ${host._sysTab ==="about" ? "active" : ""}" @click=${() => host._openSystem("about")}>
                           About & Credits
                         </button>
                       </div>
@@ -418,11 +418,11 @@ export function renderPanel(host: any) {
           title: "Sign in with Google",
           onClose: () => (host._oauthOpen = false),
           body: html`
-            <div class="agy-u-63bcac">
-              ${host._oauthStatus ? html`<div class="agy-u-9cfbdf">${host._oauthStatus}</div>` : nothing}
+            <div class="ha-stack">
+              ${host._oauthStatus ? html`<div class="ha-muted">${host._oauthStatus}</div>` : nothing}
               ${host._oauthError
                 ? html`
-                    <div class="agy-u-8b9e4a">${host._oauthError}</div>
+                    <div class="ha-text-neg agy-fs-sm">${host._oauthError}</div>
                     <div>
                       <button class="ha-ui-btn" ?disabled=${host._oauthBusy} @click=${() => void host._openOAuthModal()}>
                         Retry
@@ -435,12 +435,12 @@ export function renderPanel(host: any) {
                 : nothing}
               <input
                 type="text"
-                class="ha-ui-btn agy-u-eb6969"
+                class="ha-input full"
                 placeholder="Paste authorization code or callback URL…"
                 .value=${host._oauthCode}
                 @input=${(e: Event) => (host._oauthCode = (e.target as HTMLInputElement).value)}
               />
-              <div class="agy-u-4caff5">
+              <div class="ha-btn-row end">
                 <button class="ha-ui-btn" @click=${() => (host._oauthOpen = false)}>Cancel</button>
                 <button class="ha-ui-btn primary" ?disabled=${host._oauthBusy || !host._oauthCode.trim()} @click=${() => void host._submitOAuthCode()}>Verify & Link</button>
               </div>

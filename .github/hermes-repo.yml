@@ -1,8 +1,6 @@
 # Hermes repository configuration (Template v8 governance)
 line_limit:
   exclude:
-    - path: frontend/shared/faserf-tokens.css
-      reason: "Auto-generated design token stylesheet synced from FaserF/repo-template."
     - path: custom_components/agy_headless/static/panel/agy-headless-panel.js
       reason: "Compiled frontend bundle."
     - path: "custom_components/agy_headless/config_flow_base.py"

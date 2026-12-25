@@ -69,7 +69,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
   const heroTone = authErrors.length > 0 || online === 0 ? "neg" : online < total || sharedEntries.length > 0 ? "warn" : "pos";
 
   return html`
-    <div class="ha-tab-enter agy-u-63bcac">
+    <div class="ha-tab-enter ha-stack">
       ${renderHeroCard({
         eyebrow: "Cluster Fleet Overview",
         value: `${online}/${total} online`,
@@ -86,12 +86,12 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
 
       ${authErrors.length > 0
         ? html`
-            <div class="ha-glass-card agy-u-db49af">
-              <div class="row-between">
-                <strong class="agy-u-b0d4ac">Authentication blocked on: ${authErrors.join(", ")}</strong>
+            <div class="ha-glass-card ha-card-danger agy-m-0">
+              <div class="ha-row-between">
+                <strong class="ha-text-neg agy-fs-md2">Authentication blocked on: ${authErrors.join(", ")}</strong>
                 ${renderStatusPill("Action Required", "neg")}
               </div>
-              <div class="ha-hero-sub agy-u-96ad60">
+              <div class="ha-hero-sub agy-mt-4">
                 Check HA Repairs, Bearer token, or OIDC middleware exemptions on the affected node(s).
               </div>
             </div>
@@ -100,12 +100,12 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
 
       ${sharedEntries.length > 0
         ? html`
-            <div class="ha-glass-card agy-u-434bb7">
-              <div class="row-between">
-                <strong class="agy-u-370c86">Shared Account(s)</strong>
+            <div class="ha-glass-card ha-card-warn agy-m-0">
+              <div class="ha-row-between">
+                <strong class="agy-fs-sm">Shared Account(s)</strong>
                 ${renderStatusPill("Last-Survivor Sharing", "warn")}
               </div>
-              <div class="ha-hero-sub agy-u-96ad60">
+              <div class="ha-hero-sub agy-mt-4">
                 ${sharedEntries.map(([em, nodes]) => html`<div><strong>${em}</strong> -> ${nodes.join(", ")}</div>`)}
               </div>
             </div>
@@ -121,9 +121,9 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
             ? Math.max(0, Math.round(Date.now() / 1000 - Number(inst.cluster_summary.last_sync_ts)))
             : null;
           return html`
-            <div class="ha-glass-card interactive pool-card ${inst.healthy ? "is-active" : "is-banned"}">
+            <div class="ha-glass-card interactive pool-card ${inst.healthy ?"is-active" : "is-banned"}">
               <div class="pool-card-head">
-                <div class="row-between">
+                <div class="ha-row-between">
                   <strong class="pool-email">${inst.name}</strong>
                   <div class="pool-pills">
                     ${inst.is_primary_node ? renderStatusPill("★ Primary", "accent") : nothing}
@@ -132,7 +132,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                     ${inst.version ? renderStatusPill(`v${inst.version}`, "accent") : nothing}
                   </div>
                 </div>
-                <div class="ha-hero-sub agy-u-0bc862">
+                <div class="ha-hero-sub ha-truncate agy-fs-xs2">
                   ${inst.active_account || "No active account"} · ${peerCount} peer(s)${syncAge !== null ? ` · sync ${Math.round(syncAge / 60)}m ago` : ""}
                 </div>
               </div>
@@ -152,15 +152,15 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                   resetText: fmtFutureCountdown("in", activeAcc?.gemini_weekly_reset),
                 },
               ])}
-              <div class="row-between agy-u-8a77e5">
+              <div class="ha-row-between agy-mt-8">
                 ${renderStatusPill(diag.text, diag.tone)}
-                <div class="agy-u-9bc036">
+                <div class="ha-btn-row end">
                   ${opts.onRenameNode
-                    ? html`<button class="ha-ui-btn agy-u-50f658" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
+                    ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
                     : nothing}
-                  <button class="ha-ui-btn agy-u-50f658" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
-                  <button class="ha-ui-btn agy-u-50f658" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
-                  <button class="ha-ui-btn primary agy-u-50f658" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
+                  <button class="ha-ui-btn sm" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
+                  <button class="ha-ui-btn sm" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
+                  <button class="ha-ui-btn primary sm" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
                 </div>
               </div>
             </div>

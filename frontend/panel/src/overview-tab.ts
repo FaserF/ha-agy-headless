@@ -43,10 +43,10 @@ function renderActiveAccountQuotaCard(
   if (!email) {
     return html`
       <div class="ha-glass-card">
-        <div class="row-between">
+        <div class="ha-row-between">
           <div>
             <div class="ha-hero-eyebrow">Active Account Quota</div>
-            <div class="ha-hero-sub agy-u-96ad60">No active Google account reported.</div>
+            <div class="ha-hero-sub agy-mt-4">No active Google account reported.</div>
           </div>
           <button class="ha-ui-btn" @click=${onOpenPool}>Manage Pool</button>
         </div>
@@ -75,21 +75,21 @@ function renderActiveAccountQuotaCard(
 
   return html`
     <div class="ha-glass-card">
-      <div class="row-between agy-u-f3d7ce">
-        <div class="agy-u-2af12c">
+      <div class="ha-row-between agy-gap-10">
+        <div class="ha-flex-1 agy-basis-180">
           <div class="ha-hero-eyebrow">
             Active Account Quota${ageMin !== null ? ` · checked ${ageMin}m ago` : ""}
           </div>
-          <div class="agy-u-02974f"
+          <div class="ha-truncate agy-fs-md agy-fw-700 agy-mt-4"
             title=${email}
           >
             ${email}
           </div>
         </div>
-        <div class="agy-u-135485">
+        <div class="ha-btn-row">
           ${tierLabel && tierLabel !== "Unknown" ? renderStatusPill(tierLabel, "accent") : nothing}
           ${statusPill}
-          <button class="ha-ui-btn agy-u-5f98c0" @click=${onOpenPool}>
+          <button class="ha-ui-btn sm" @click=${onOpenPool}>
             Quota & Pool
           </button>
         </div>
@@ -176,12 +176,12 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
       <div class="ha-kpi-grid">
         <div class="ha-glass-card">
           <div class="ha-hero-eyebrow">Runtime</div>
-          <div class="agy-u-47bc09">${inst.instance_type}</div>
+          <div class="ha-kpi-value sm">${inst.instance_type}</div>
           <div class="ha-hero-sub">${inst.version ? `v${inst.version}` : "Version unknown"}</div>
         </div>
         <div class="ha-glass-card">
           <div class="ha-hero-eyebrow">Account Pool</div>
-          <div class="agy-u-47bc09">
+          <div class="ha-kpi-value sm">
             ${healthyCount} / ${totalCount} Healthy
           </div>
           <div class="ha-hero-sub">
@@ -199,25 +199,25 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
       </div>
 
       <div class="ha-glass-card">
-        <div class="row-between agy-u-761d3a">
+        <div class="ha-row-between agy-mb-10">
           <div>
             <div class="ha-hero-eyebrow">Runtime & Model Controls</div>
             <div class="ha-hero-sub">Model, execution mode, CLI update & quick actions (Ctrl+K)</div>
           </div>
-          <div class="agy-u-b32917">
+          <div class="ha-row-wrap">
             <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onSyncModels}>Sync Models</button>
             <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onForceUpdate}>Force Update agy</button>
           </div>
         </div>
-        <div class="ha-kpi-grid agy-u-ef0b7a">
+        <div class="ha-kpi-grid agy-mb-0">
           <div>
-            <div class="ha-hero-eyebrow agy-u-c81ce4">Current Model</div>
-            <div class="agy-u-4c35cd">${String(opts.modelsInfo.currentModel || "agy default")}</div>
+            <div class="ha-hero-eyebrow agy-mb-4">Current Model</div>
+            <div class="agy-fs-md2 agy-fw-600">${String(opts.modelsInfo.currentModel || "agy default")}</div>
           </div>
           <div>
-            <div class="ha-hero-eyebrow agy-u-c81ce4">Mode</div>
+            <div class="ha-hero-eyebrow agy-mb-4">Mode</div>
             <select
-              class="ha-ui-btn agy-u-92a3f4"
+              class="ha-input full"
               .value=${String(opts.modelsInfo.currentMode || "auto")}
               @change=${(e: Event) => opts.onModeChange((e.target as HTMLSelectElement).value)}
             >
@@ -228,12 +228,12 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
             </select>
           </div>
           <div>
-            <div class="ha-hero-eyebrow agy-u-c81ce4">Context Window</div>
-            <div class="agy-u-4c35cd">${opts.modelsInfo.contextWindow ? String(opts.modelsInfo.contextWindow) : "—"}</div>
+            <div class="ha-hero-eyebrow agy-mb-4">Context Window</div>
+            <div class="agy-fs-md2 agy-fw-600">${opts.modelsInfo.contextWindow ? String(opts.modelsInfo.contextWindow) : "—"}</div>
           </div>
           <div>
-            <div class="ha-hero-eyebrow agy-u-c81ce4">CLI Version</div>
-            <div class="agy-u-4c35cd">${inst.version ? `v${inst.version}` : "—"}</div>
+            <div class="ha-hero-eyebrow agy-mb-4">CLI Version</div>
+            <div class="agy-fs-md2 agy-fw-600">${inst.version ? `v${inst.version}` : "—"}</div>
           </div>
         </div>
       </div>
@@ -241,18 +241,18 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
       ${inst.os_updates
         ? html`
             <div class="ha-glass-card">
-              <div class="row-between agy-u-13904a">
-                <div class="agy-u-789d7e">
+              <div class="ha-row-between agy-gap-10 agy-wrap">
+                <div class="ha-row-wrap">
                   <div class="ha-hero-eyebrow">System & Packages</div>
                   ${renderOsUpdatesBadge(inst.os_updates)}
                 </div>
-                <div class="agy-u-cf2d28">
+                <div class="ha-btn-row">
                   ${opts.onOsInstall &&
                   Number(inst.os_updates.pending_count ?? 0) > 0 &&
                   !inst.os_updates.skipped &&
                   !inst.os_updates.in_progress
                     ? html`<button
-                        class="ha-ui-btn primary agy-u-5f98c0"
+                        class="ha-ui-btn primary sm"
                         ?disabled=${opts.busy || !inst.healthy}
                         @click=${() => opts.onOsInstall!(inst.entry_id)}
                       >
@@ -261,7 +261,7 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
                     : nothing}
                   ${opts.onOpenAdmin
                     ? html`<button
-                        class="ha-ui-btn agy-u-5f98c0"
+                        class="ha-ui-btn sm"
                         @click=${() => opts.onOpenAdmin!(inst.entry_id)}
                       >
                         Details
@@ -277,7 +277,7 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
         ? html`
             <div class="ha-glass-card">
               <div class="ha-hero-eyebrow">Latest Task Summary</div>
-              <p class="agy-u-f216cb">${inst.last_task_summary}</p>
+              <p class="agy-body-text">${inst.last_task_summary}</p>
             </div>
           `
         : nothing}

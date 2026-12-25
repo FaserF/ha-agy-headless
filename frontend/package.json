@@ -4,17 +4,27 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "lint": "tsc --noEmit",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build -c vite.panel.config.ts",
     "build:release": "npm run build && npm run size",
-    "size": "node scripts/check-size.mjs"
+    "size": "faserf-check-size"
+  },
+  "faserf": {
+    "sizeBudgets": [
+      {
+        "file": "../custom_components/agy_headless/static/panel/agy-headless-panel.js",
+        "maxKb": 110,
+        "label": "agy-headless-panel"
+      }
+    ]
   },
   "dependencies": {
-    "@faserf/ha-ui": "^10.0.0"
+    "@faserf/ha-ui": "^10.1.1",
+    "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^10.0.0"
+    "@faserf/toolchain": "^10.1.1"
   }
 }

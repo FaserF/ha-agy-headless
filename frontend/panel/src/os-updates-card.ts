@@ -62,7 +62,7 @@ export function renderOsUpdatesCard(opts: OsUpdatesCardOptions): TemplateResult 
 
   return html`
     <div class="ha-glass-card">
-      <div class="row-between" style="gap:10px;flex-wrap:wrap">
+      <div class="ha-row-between" style="gap:10px;flex-wrap:wrap">
         <div style="min-width:180px;flex:1">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <div class="ha-hero-eyebrow">System & Packages</div>

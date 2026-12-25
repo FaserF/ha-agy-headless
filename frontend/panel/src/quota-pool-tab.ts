@@ -69,7 +69,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
   const nextReset = okCount <= 1 ? fmtFutureCountdown("Next reset in", opts.fleet?.next_reset_at) : "";
 
   return html`
-    <div class="ha-tab-enter agy-u-63bcac">
+    <div class="ha-tab-enter ha-stack">
       ${renderHeroCard({
         eyebrow: `Quota & Pool · ${inst.name}`,
         value: `${okCount}/${accounts.length} ready`,
@@ -86,9 +86,9 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${diag && diag.state && diag.state !== "idle" && diag.state !== "healthy"
         ? html`
-            <div class="ha-glass-card agy-u-2126a6">
-              <div class="row-between">
-                <span class="agy-u-9c2721">
+            <div class="ha-glass-card agy-card-compact">
+              <div class="ha-row-between">
+                <span class="agy-fs-sm2">
                   <strong>Auto-switch:</strong> ${diag.error || diag.reason || diag.state}${diag.target ? ` (${diag.target})` : ""}${diag.cooldown_remaining_sec ? ` · ${diag.cooldown_remaining_sec}s cooldown` : ""}
                 </span>
                 ${renderStatusPill(diag.state.replace(/_/g, " "), diagTone)}
@@ -99,9 +99,9 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${nextReset
         ? html`
-            <div class="ha-glass-card agy-u-687a33">
-              <div class="row-between">
-                <span class="agy-u-9c2721">
+            <div class="ha-glass-card ha-card-warn agy-card-compact">
+              <div class="ha-row-between">
+                <span class="agy-fs-sm2">
                   <strong>Low Pool Reserve:</strong> ${nextReset}${opts.fleet?.next_reset_email ? ` (${opts.fleet.next_reset_email})` : ""}
                 </span>
                 ${renderStatusPill("Monitor", "warn")}
@@ -112,18 +112,18 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       ${rem5 != null || remW != null
         ? html`
-            <div class="ha-glass-card agy-u-75e4a9">
+            <div class="ha-glass-card ha-row-around agy-card-stats">
               ${renderProgressRing(rem5 ?? 0, rem5 != null ? "5h Bucket" : "5h (—)", tone, 68)}
               ${renderProgressRing(remW ?? 0, remW != null ? "Weekly Pool" : "7d (—)", (s?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 68)}
-              <div class="agy-u-91a870">
+              <div class="agy-center">
                 <div class="ha-hero-eyebrow">Burn Rate</div>
-                <div class="agy-u-0778f1">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div class="agy-u-3a39ba">Floor ${s?.dynamic_red_floor_pct ?? 10}%</div>
+                <div class="ha-kpi-value sm agy-mt-2">${s?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="ha-kpi-label">Floor ${s?.dynamic_red_floor_pct ?? 10}%</div>
               </div>
-              <div class="agy-u-91a870">
+              <div class="agy-center">
                 <div class="ha-hero-eyebrow">Weekly Burn</div>
-                <div class="agy-u-0778f1">${s?.session_weekly_burned_pct ?? 0}%</div>
-                <div class="agy-u-3a39ba">Grace ${s?.red_grace_remaining ?? 2}</div>
+                <div class="ha-kpi-value sm agy-mt-2">${s?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="ha-kpi-label">Grace ${s?.red_grace_remaining ?? 2}</div>
               </div>
             </div>
           `
@@ -131,7 +131,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
 
       <div class="ha-subtabs" role="tablist" aria-label="Quota and Pool sections">
         <button
-          class="ha-subtab ${opts.subTab === "pool" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab ==="pool" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "pool" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("pool")}
@@ -139,7 +139,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
           Pool & Accounts (${okCount}/${accounts.length})
         </button>
         <button
-          class="ha-subtab ${opts.subTab === "usage" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab ==="usage" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "usage" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("usage")}
