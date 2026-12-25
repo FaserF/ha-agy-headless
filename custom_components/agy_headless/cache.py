@@ -11,6 +11,8 @@ from .cache_common import (
     _parse_iso_ts,
     _to_percent,
 )
+from .cache_pool import AccountPoolCache, plan_tier_rank
+from .cache_release import GitHubReleaseCache
 
 
 class QuotaCache:
@@ -64,9 +66,6 @@ class QuotaCache:
             "payload": dict(payload),
         }
 
-
-from .cache_pool import AccountPoolCache, plan_tier_rank
-from .cache_release import GitHubReleaseCache
 
 __all__ = [
     "AccountPoolCache",

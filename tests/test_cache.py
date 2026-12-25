@@ -8,12 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "agy_headless"
 
 
-from custom_components.agy_headless import cache as _CACHE_MOD
-
-
 def _load_module(name: str):
     if name == "cache":
-        return _CACHE_MOD
+        from custom_components.agy_headless import cache as cache_mod
+
+        return cache_mod
     spec = importlib.util.spec_from_file_location(name, ROOT / f"{name}.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
