@@ -47,7 +47,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 📋 Prerequisites
 
-- Home Assistant `2024.12.0+`
+- Home Assistant `2026.12.0+`
 - HACS / Home Assistant Marketplace (recommended) or manual copy
 
 ## 🚀 Quickstart
