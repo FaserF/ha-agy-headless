@@ -119,7 +119,7 @@ class AgyCliUpdateEntity(
 
     @property
     def installed_version(self) -> str | None:
-        """Return currently installed Antigravity CLI version (never fake 0.0.0)."""
+        """Return currently installed Antigravity CLI version (or '0.0.0' placeholder when offline)."""
         data = self.coordinator.data or {}
         cli_ver = data.get("cli_version")
         if isinstance(cli_ver, str) and cli_ver.strip() and cli_ver.strip() != "0.0.0":
@@ -135,16 +135,19 @@ class AgyCliUpdateEntity(
         ):
             self._last_installed_version = ver.strip()
             return self._last_installed_version
-        return self._last_installed_version
+        return self._last_installed_version or "0.0.0"
 
     @property
     def latest_version(self) -> str | None:
-        """Return latest Antigravity CLI version from shared cached manifest/GitHub."""
+        """Return latest Antigravity CLI version; suppress bogus 0.0.0->latest when offline."""
+        inst = self.installed_version
+        if not inst or inst == "0.0.0":
+            return inst or "0.0.0"
         cache = self._runtime.github_cache
         return (
             (cache.latest_version if cache else None)
             or self._latest_version
-            or self.installed_version
+            or inst
         )
 
     @property

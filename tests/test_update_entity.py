@@ -327,7 +327,7 @@ async def test_update_entity_installed_version_fallback_when_missing() -> None:
     )
     ent = update_mod.AgyCliUpdateEntity(runtime, "ha")
     assert ent.installed_version == "0.0.0"
-    assert ent.latest_version == "1.6.1"
+    assert ent.latest_version == "0.0.0"
 
 
 @pytest.mark.asyncio
