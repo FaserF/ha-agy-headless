@@ -7,17 +7,17 @@ import logging
 import re
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote
 
 import aiohttp
 
+from .client_actions_auth import AgyHeadlessAuthActionsMixin
 from .const import INSTANCE_TYPE_ADDON
 from .exceptions import CannotConnectError, InvalidAuthError
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class AgyHeadlessActionsMixin:
+class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
     """High-level control, GitHub release, and Scrum API calls."""
 
     _session: aiohttp.ClientSession
@@ -87,7 +87,7 @@ class AgyHeadlessActionsMixin:
     async def async_switch_account(
         self, account: str | None = None, auto_resume: bool | None = None
     ) -> dict[str, Any]:
-        """Switch to next or specified configured account on the target node."""
+        """Switch active account by email, alias, row number, account ID, or '-'."""
         payload: dict[str, Any] = {"account": account} if account else {}
         if auto_resume is not None:
             payload["auto_resume"] = auto_resume
@@ -462,50 +462,3 @@ class AgyHeadlessActionsMixin:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             return {"ok": False, "error": str(err)}
-
-    async def async_compact_session(self, session_id: str) -> dict[str, Any]:
-        """Compact a conversation session via POST api/sessions/{session_id}/compact."""
-        sid = quote(str(session_id).strip(), safe="")
-        return await self.async_scrum_request(
-            "POST", f"api/sessions/{sid}/compact", payload={}, timeout=60
-        )
-
-    async def async_rotate_ha_chat(
-        self, project: str, keep: int, reason: str = "manual"
-    ) -> dict[str, Any]:
-        """Rotate HA chat session via POST api/sessions/ha-chat/rotate."""
-        return await self.async_scrum_request(
-            "POST",
-            "api/sessions/ha-chat/rotate",
-            payload={"project": project, "keep": int(keep), "reason": reason},
-            timeout=20,
-        )
-
-    async def async_prune_project_sessions(
-        self, project: str, keep: int
-    ) -> dict[str, Any]:
-        """Prune older sessions within a single project."""
-        proj = quote(str(project).strip(), safe="")
-        return await self.async_scrum_request(
-            "DELETE",
-            f"api/sessions/project/{proj}/prune?keep={int(keep)}",
-            timeout=20,
-        )
-
-    async def async_a2a_rpc(
-        self,
-        method: str,
-        params: dict[str, Any] | None = None,
-        timeout: int = 90,
-    ) -> dict[str, Any]:
-        """Send an A2A JSON-RPC 2.0 request to POST a2a."""
-        return await self.async_scrum_request(
-            "POST",
-            "a2a",
-            payload={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
-            timeout=timeout,
-        )
-
-    async def async_get_agent_card(self) -> dict[str, Any]:
-        """Fetch node A2A agent card via GET .well-known/agent-card.json."""
-        return await self.async_scrum_request("GET", ".well-known/agent-card.json", timeout=15)

@@ -129,6 +129,11 @@ def _normalize_account_entry(
         "has_refresh_token": info.get("has_refresh_token"),
         "stale": bool(info.get("stale", False)),
         "quota_source": info.get("quota_source"),
+        "account_id": info.get("account_id") or info.get("id"),
+        "alias": info.get("alias"),
+        "auth_method": info.get("auth_method"),
+        "gcp_project": info.get("gcp_project"),
+        "plan": info.get("plan"),
     }
 
 
@@ -152,7 +157,15 @@ def _compact_bucket(raw_obj: Any) -> dict[str, Any]:
     lbl = raw_obj.get("label")
     if isinstance(lbl, str) and lbl.strip():
         out["label"] = _PRESET_LABELS_EN.get(lbl.strip(), lbl.strip())
-    for k in ("total_tokens", "input_tokens", "output_tokens", "cached_tokens", "cost_usd", "requests", "sessions"):
+    for k in (
+        "total_tokens",
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "cost_usd",
+        "requests",
+        "sessions",
+    ):
         val = raw_obj.get(k)
         if isinstance(val, (int, float)) and not isinstance(val, bool):
             out[k] = val
@@ -169,8 +182,12 @@ def _compact_items(items: Any, limit: int = 5) -> list[dict[str, Any]]:
                 {
                     "name": str(item.get("name") or item.get("label") or "unknown"),
                     "calls": int(item.get("calls") or item.get("count") or 0),
-                    "total_tokens": int(item.get("total_tokens") or item.get("totalTokens") or 0),
-                    "cost_usd": round(float(item.get("cost_usd") or item.get("costUsd") or 0.0), 4),
+                    "total_tokens": int(
+                        item.get("total_tokens") or item.get("totalTokens") or 0
+                    ),
+                    "cost_usd": round(
+                        float(item.get("cost_usd") or item.get("costUsd") or 0.0), 4
+                    ),
                 }
             )
     return out
@@ -185,7 +202,9 @@ def _compact_subagents(raw_sub: Any) -> dict[str, Any]:
             out[str(k)] = {
                 "calls": int(v.get("calls") or 0),
                 "total_tokens": int(v.get("total_tokens") or v.get("totalTokens") or 0),
-                "cost_usd": round(float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4),
+                "cost_usd": round(
+                    float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4
+                ),
             }
     return out
 
@@ -371,4 +390,7 @@ def _normalize_quota_payload(
         "hardware": _u("hardware") if isinstance(_u("hardware"), dict) else None,
         "auto_switch_diagnostics": raw.get("auto_switch_diagnostics"),
         "cluster_summary": raw.get("cluster_summary"),
+        "agy_auth": raw.get("agy_auth")
+        if isinstance(raw.get("agy_auth"), dict)
+        else None,
     }

@@ -347,43 +347,16 @@ new_ha_chat:
   name: New Home Assistant Chat
   description: Start a fresh chat in 'Home Assistant Chats' and prune old chats in that project only.
   fields:
-    entry_id:
-      name: Entry ID
-      selector:
-        text:
-    project:
-      name: Project Name
-      default: "Home Assistant Chats"
-      selector:
-        text:
-    keep:
-      name: Max Chats To Keep
-      default: 2
-      selector:
-        number:
-          min: 1
-          max: 20
-
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    project: { name: Project Name, default: "Home Assistant Chats", selector: { text: {} } }
+    keep: { name: Max Chats To Keep, default: 2, selector: { number: { min: 1, max: 20 } } }
 cleanup_ha_chats:
   name: Cleanup Home Assistant Chats
   description: Delete older chats strictly inside 'Home Assistant Chats', keeping the newest N chats.
   fields:
-    entry_id:
-      name: Entry ID
-      selector:
-        text:
-    project:
-      name: Project Name
-      default: "Home Assistant Chats"
-      selector:
-        text:
-    keep:
-      name: Max Chats To Keep
-      default: 2
-      selector:
-        number:
-          min: 0
-          max: 20
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    project: { name: Project Name, default: "Home Assistant Chats", selector: { text: {} } }
+    keep: { name: Max Chats To Keep, default: 2, selector: { number: { min: 0, max: 20 } } }
 
 cleanup_sessions:
   name: Cleanup Sessions & Archive
@@ -474,7 +447,29 @@ recovery_action:
   fields:
     entry_id: { name: Entry ID, selector: { text: {} } }
     session_id: { name: Session ID, default: "active", selector: { text: {} } }
-    action:
-      name: Action
-      required: true
-      selector: { select: { options: [resume, switch, cancel] } }
+    action: { name: Action, required: true, selector: { select: { options: [resume, switch, cancel] } } }
+agy_auth_rotate:
+  name: Rotate Account (agy-auth)
+  description: Automatically rotate to a stored account with remaining 5-hour quota via agy-auth.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    force: { name: Force Rotate, default: false, selector: { boolean: {} } }
+set_account_alias:
+  name: Set Account Alias
+  description: Assign or clear a friendly alias for a stored agy-auth account.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    query: { name: Account Query, required: true, selector: { text: {} } }
+    alias: { name: Alias, selector: { text: {} } }
+clean_auth_storage:
+  name: Clean agy-auth Storage
+  description: Prune old backups and orphan encrypted snapshots from agy-auth.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    dry_run: { name: Dry Run, default: false, selector: { boolean: {} } }
+export_accounts:
+  name: Export agy-auth Accounts
+  description: Export stored agy-auth accounts to plaintext JSON on the target node.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    queries: { name: Account Queries, selector: { object: {} } }

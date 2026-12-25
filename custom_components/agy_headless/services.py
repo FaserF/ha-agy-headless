@@ -13,6 +13,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import DOMAIN
 from .router_service import async_register_router_service
 from .services_ai import async_register_ai_services
+from .services_auth import async_register_auth_services
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -487,31 +488,6 @@ async def async_register_services(hass: HomeAssistant) -> None:
         ),
     )
 
-    async def _handle_recovery_action(call: ServiceCall) -> None:
-        payload = {
-            "session_id": str(call.data.get("session_id") or "active").strip(),
-            "action": str(call.data["action"]).strip().lower(),
-        }
-        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
-            await rt.client.async_scrum_request(
-                "POST", "api/recovery/action", payload=payload
-            )
-
-    hass.services.async_register(
-        DOMAIN,
-        "recovery_action",
-        _handle_recovery_action,
-        schema=cast(
-            Any,
-            vol.Schema(
-                {
-                    vol.Optional("entry_id"): cv.string,
-                    vol.Optional("session_id", default="active"): cv.string,
-                    vol.Required("action"): vol.In(["resume", "switch", "cancel"]),
-                }
-            ),
-        ),
-    )
-
     await async_register_ai_services(hass, _iter_runtimes)
+    await async_register_auth_services(hass, _iter_runtimes)
     await async_register_router_service(hass)
