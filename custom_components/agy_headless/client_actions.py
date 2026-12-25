@@ -121,7 +121,9 @@ class AgyHeadlessActionsMixin:
             timeout=20,
         )
 
-    async def async_clean_auth_storage(self, *, dry_run: bool = False) -> dict[str, Any]:
+    async def async_clean_auth_storage(
+        self, *, dry_run: bool = False
+    ) -> dict[str, Any]:
         """Prune old agy-auth backups and orphan snapshots."""
         return await self._post_action(
             "api/accounts/clean", payload={"dry_run": dry_run}, timeout=30
@@ -540,10 +542,17 @@ class AgyHeadlessActionsMixin:
         return await self.async_scrum_request(
             "POST",
             "a2a",
-            payload={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+            payload={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": method,
+                "params": params or {},
+            },
             timeout=timeout,
         )
 
     async def async_get_agent_card(self) -> dict[str, Any]:
         """Fetch node A2A agent card via GET .well-known/agent-card.json."""
-        return await self.async_scrum_request("GET", ".well-known/agent-card.json", timeout=15)
+        return await self.async_scrum_request(
+            "GET", ".well-known/agent-card.json", timeout=15
+        )
