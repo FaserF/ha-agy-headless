@@ -649,7 +649,7 @@ function tr(e = globalThis.document?.documentElement ?? null) {
 			};
 		}
 	}
-	let i = pn(e?.getAttribute("data-theme"));
+	let i = pn(e?.getAttribute("data-faserf-theme"));
 	if (i) {
 		let e = !!i.oled;
 		return hn(on, i.theme), hn(sn, e ? "1" : "0"), {
@@ -1806,7 +1806,7 @@ var ea, N = function(e, t, n, r) {
             <button
               type="button"
               role="radio"
-              data-theme-option=${e.id}
+              data-faserf-theme-option=${e.id}
               aria-checked=${String(this.theme === e.id)}
               tabindex=${this.theme === e.id ? 0 : -1}
               @click=${() => this._selectTheme(e.id)}
@@ -9680,9 +9680,9 @@ function cv() {
 	try {
 		let e = globalThis.localStorage?.getItem(ov), t = globalThis.localStorage?.getItem(sv) === "1";
 		if (e === "oled") return "oled";
-		if (e === "dark" || e === "glass") return t ? "oled" : "dark";
+		if (e === "dark" || e === "dark") return t ? "oled" : "dark";
 		if (e === "auto") return "auto";
-		if (e === "light" || e === "minimal") return "light";
+		if (e === "light" || e === "light") return "light";
 	} catch {}
 	return "auto";
 }
@@ -9743,7 +9743,7 @@ var uv = o`
   }
 
   :host([data-faserf-theme="light"]),
-  :host([data-faserf-theme="minimal"]) {
+  :host([data-faserf-theme="light"]) {
     color-scheme: light;
     --primary-background-color: var(--faserf-bg, oklch(0.985 0 0));
     --ha-panel-background: var(--faserf-bg, oklch(0.985 0 0));
@@ -9755,7 +9755,7 @@ var uv = o`
   }
 
   :host([data-faserf-theme="dark"]),
-  :host([data-faserf-theme="glass"]) {
+  :host([data-faserf-theme="dark"]) {
     color-scheme: dark;
     --primary-background-color: var(--faserf-bg, oklch(0.141 0.005 286));
     --ha-panel-background: var(--faserf-bg, oklch(0.141 0.005 286));
