@@ -8,7 +8,7 @@
 # Antigravity Headless
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/ha-agy-headless/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
+[![CI](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
 [![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
 [![License](https://img.shields.io/github/license/FaserF/ha-agy-headless.svg?style=flat-square)](LICENSE)
@@ -21,7 +21,10 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 🧭 Quick Links
 
-[📖 Docs](https://faserf.github.io/ha-agy-headless/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) · [🏠 All HA Projects](https://fabiseitz.de/ha) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
+| | | | |
+| :--- | :--- | :--- | :--- |
+| [📖 Docs](https://faserf.github.io/ha-agy-headless/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) |
+| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
@@ -100,7 +103,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 ## 🔌 Services & Endpoints
 
-**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.analyze_camera`, `agy_headless.checkpoint_context`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.new_ha_chat`, `agy_headless.recovery_action`, `agy_headless.refresh_quota`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.stop_node`, `agy_headless.suggest_automations`, `agy_headless.wake_node`
+**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.agy_auth_rotate`, `agy_headless.analyze_camera`, `agy_headless.check_quota_reset`, `agy_headless.checkpoint_context`, `agy_headless.clean_auth_storage`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.export_accounts`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.new_ha_chat`, `agy_headless.recovery_action`, `agy_headless.refresh_quota`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.set_account_alias`, `agy_headless.stop_node`, `agy_headless.suggest_automations`, `agy_headless.wake_node`
 
 ## 🔗 Automatic FaserF Ecosystem Connectors
 
