@@ -2,26 +2,24 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 
 class AgyHeadlessAuthActionsMixin:
     """Cohesive auth (`agy-auth`), session hygiene, and A2A RPC actions."""
 
-    async def _post_action(
-        self, action: str, payload: dict[str, Any] | None = None, timeout: int = 30
-    ) -> dict[str, Any]:
-        raise NotImplementedError
-
-    async def async_scrum_request(
-        self,
-        method: str,
-        path: str,
-        payload: dict[str, Any] | None = None,
-        timeout: int = 30,
-    ) -> dict[str, Any]:
-        raise NotImplementedError
+    if TYPE_CHECKING:
+        async def _post_action(
+            self, action: str, payload: dict[str, Any] | None = None, timeout: int = 30
+        ) -> dict[str, Any]: ...
+        async def async_scrum_request(
+            self,
+            method: str,
+            path: str,
+            payload: dict[str, Any] | None = None,
+            timeout: int = 30,
+        ) -> dict[str, Any]: ...
 
     async def async_rotate_account(
         self, *, force: bool = False, auto_resume: bool | None = None

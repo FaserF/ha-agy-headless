@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
@@ -28,22 +28,14 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
     _addon_slug: str
     _hass: Any
 
-    def _headers(self) -> dict[str, str]:
-        raise NotImplementedError
-
-    def _action_url(self, action: str) -> str:
-        raise NotImplementedError
-
-    async def _post_action(
-        self, action: str, payload: dict[str, Any] | None = None, timeout: int = 30
-    ) -> dict[str, Any]:
-        raise NotImplementedError
-
-    async def _hassio_addon_info(self) -> dict[str, Any]:
-        raise NotImplementedError
-
-    async def async_resolve_base_url(self) -> str:
-        raise NotImplementedError
+    if TYPE_CHECKING:
+        def _headers(self) -> dict[str, str]: ...
+        def _action_url(self, action: str) -> str: ...
+        async def _post_action(
+            self, action: str, payload: dict[str, Any] | None = None, timeout: int = 30
+        ) -> dict[str, Any]: ...
+        async def _hassio_addon_info(self) -> dict[str, Any]: ...
+        async def async_resolve_base_url(self) -> str: ...
 
     async def async_restart(self) -> None:
         """Restart the HA add-on via official hassio SupervisorClient or remote POST /restart."""

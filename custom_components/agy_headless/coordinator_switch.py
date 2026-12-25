@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -46,34 +46,28 @@ class AutoSwitchMixin:
     _last_health_exhausted_key: tuple[str, str] | None
     last_switch_diagnostics: dict[str, Any]
 
-    @property
-    def auto_switch_enabled(self) -> bool:
-        raise NotImplementedError
-
-    @property
-    def auto_resume_enabled(self) -> bool:
-        raise NotImplementedError
-
-    def _record_switch_diag(
-        self,
-        state: str,
-        *,
-        reason: str | None = None,
-        target: str | None = None,
-        error: str | None = None,
-        cooldown_remaining_sec: int = 0,
-        shared_last_survivor: bool = False,
-    ) -> None:
-        raise NotImplementedError
-
-    def emit_account_switched(
-        self,
-        from_email: str,
-        to_email: str,
-        reason: str,
-        data: dict[str, Any] | None = None,
-    ) -> None:
-        raise NotImplementedError
+    if TYPE_CHECKING:
+        @property
+        def auto_switch_enabled(self) -> bool: ...
+        @property
+        def auto_resume_enabled(self) -> bool: ...
+        def _record_switch_diag(
+            self,
+            state: str,
+            *,
+            reason: str | None = None,
+            target: str | None = None,
+            error: str | None = None,
+            cooldown_remaining_sec: int = 0,
+            shared_last_survivor: bool = False,
+        ) -> None: ...
+        def emit_account_switched(
+            self,
+            from_email: str,
+            to_email: str,
+            reason: str,
+            data: dict[str, Any] | None = None,
+        ) -> None: ...
 
     async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
         """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
