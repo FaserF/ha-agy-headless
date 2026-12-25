@@ -14,7 +14,7 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
-SERVICE_ROTATE_ACCOUNT = "rotate_account"
+SERVICE_ROTATE_ACCOUNT = "agy_auth_rotate"
 SERVICE_SET_ACCOUNT_ALIAS = "set_account_alias"
 SERVICE_CLEAN_AUTH_STORAGE = "clean_auth_storage"
 SERVICE_EXPORT_ACCOUNTS = "export_accounts"
