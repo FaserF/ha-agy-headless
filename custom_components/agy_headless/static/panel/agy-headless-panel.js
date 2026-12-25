@@ -14907,6 +14907,11 @@ var d6 = [
         animation: none;
       }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .quota-fill {
+        transition: none;
+      }
+    }
   `
 ], f6 = class extends O {
 	constructor(...e) {

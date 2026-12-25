@@ -209,5 +209,10 @@ export const panelStyles = [
         animation: none;
       }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .quota-fill {
+        transition: none;
+      }
+    }
   `,
 ];
