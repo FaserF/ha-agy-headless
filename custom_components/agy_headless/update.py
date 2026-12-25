@@ -118,11 +118,11 @@ class AgyCliUpdateEntity(
         return bool(super().available or self.coordinator.data)
 
     @property
-    def installed_version(self) -> str:
-        """Return currently installed Antigravity CLI version (never falling back to app_version)."""
+    def installed_version(self) -> str | None:
+        """Return currently installed Antigravity CLI version (never fake 0.0.0)."""
         data = self.coordinator.data or {}
         cli_ver = data.get("cli_version")
-        if isinstance(cli_ver, str) and cli_ver.strip():
+        if isinstance(cli_ver, str) and cli_ver.strip() and cli_ver.strip() != "0.0.0":
             self._last_installed_version = cli_ver.strip()
             return self._last_installed_version
         ver = data.get("version")
@@ -130,11 +130,12 @@ class AgyCliUpdateEntity(
         if (
             isinstance(ver, str)
             and ver.strip()
+            and ver.strip() != "0.0.0"
             and (not app_ver or ver.strip() != str(app_ver).strip())
         ):
             self._last_installed_version = ver.strip()
             return self._last_installed_version
-        return self._last_installed_version or "0.0.0"
+        return self._last_installed_version
 
     @property
     def latest_version(self) -> str | None:
