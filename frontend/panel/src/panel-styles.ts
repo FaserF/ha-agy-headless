@@ -197,5 +197,12 @@ export const panelStyles = [
         padding-bottom: 96px;
       }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .quota-fill,
+      .ha-spin {
+        transition: none;
+        animation: none;
+      }
+    }
   `,
 ];
