@@ -1,4 +1,4 @@
-"""Twice-daily Antigravity Gemini quota-reset watcher (public keyless JSON APIs)."""
+"""Configurable Gemini quota-reset watcher (public keyless JSON APIs, zero scraping)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,17 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import (
+    CONF_QUOTA_RESET_INCLUDE_FREE,
+    CONF_QUOTA_RESET_INTERVAL_HOURS,
+    CONF_QUOTA_RESET_PROVIDER,
+    CONF_QUOTA_RESET_WATCHER_ENABLED,
+    DEFAULT_QUOTA_RESET_INCLUDE_FREE,
+    DEFAULT_QUOTA_RESET_INTERVAL_HOURS,
+    DEFAULT_QUOTA_RESET_PROVIDER,
+    DEFAULT_QUOTA_RESET_WATCHER_ENABLED,
+    DOMAIN,
+)
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -22,14 +32,54 @@ _LOGGER = logging.getLogger(__name__)
 
 AGYRESETS_URL = "https://agyresets.com/api/v1/resets"
 GEMINIRESET_URL = "https://geminireset.com/api/v1/status.json"
+API_CREDITS = (
+    "Data provided by AGY Resets (https://agyresets.com) "
+    "and GeminiReset (https://geminireset.com)"
+)
 EVENT_QUOTA_RESET_DETECTED = f"{DOMAIN}_quota_reset_detected"
 STORAGE_KEY = f"{DOMAIN}.quota_reset_watcher"
 STORAGE_VERSION = 1
-CHECK_INTERVAL = timedelta(hours=12)
+
+
+def _read_watcher_options(hass: HomeAssistant) -> dict[str, Any]:
+    entries = getattr(hass, "config_entries", None)
+    opts: dict[str, Any] = {}
+    if entries is not None:
+        for entry in entries.async_entries(DOMAIN):
+            opts = {**(entry.data or {}), **(entry.options or {})}
+            break
+    hours = max(
+        1,
+        min(
+            48,
+            int(
+                opts.get(
+                    CONF_QUOTA_RESET_INTERVAL_HOURS, DEFAULT_QUOTA_RESET_INTERVAL_HOURS
+                )
+            ),
+        ),
+    )
+    provider = str(
+        opts.get(CONF_QUOTA_RESET_PROVIDER) or DEFAULT_QUOTA_RESET_PROVIDER
+    ).lower()
+    if provider not in ("auto", "agyresets", "geminireset"):
+        provider = "auto"
+    return {
+        "enabled": bool(
+            opts.get(
+                CONF_QUOTA_RESET_WATCHER_ENABLED, DEFAULT_QUOTA_RESET_WATCHER_ENABLED
+            )
+        ),
+        "interval_hours": hours,
+        "include_free": bool(
+            opts.get(CONF_QUOTA_RESET_INCLUDE_FREE, DEFAULT_QUOTA_RESET_INCLUDE_FREE)
+        ),
+        "provider": provider,
+    }
 
 
 def parse_agyresets_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Extract the newest reset event from agyresets.com/api/v1/resets."""
+    """Extract reset + X/Twitter post metadata from agyresets.com/api/v1/resets."""
     items = payload.get("data")
     if not isinstance(items, list) or not items:
         return None
@@ -41,20 +91,31 @@ def parse_agyresets_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
     plans = top.get("plans")
     plans_list = [str(p).lower() for p in plans] if isinstance(plans, list) else []
     src = top.get("source") if isinstance(top.get("source"), dict) else {}
+    echoes = [
+        {"author": str(s.get("author") or ""), "url": str(s.get("url") or "")}
+        for s in (top.get("sources") or [])
+        if isinstance(s, dict) and s.get("url")
+    ]
     return {
         "reset_id": str(top["id"]),
         "provider": "agyresets.com",
+        "provider_url": "https://agyresets.com",
         "title": "Gemini quota reset announced",
         "summary": str(top.get("text") or "").strip()[:500],
         "announced_at": str(top.get("announced_at") or ""),
+        "trigger": str(top.get("trigger") or ""),
         "models": models_list or ["gemini"],
         "plans": ", ".join(plans_list) if plans_list else "unspecified",
         "source_url": str(src.get("url") or "https://agyresets.com/"),
+        "source_author": str(src.get("author") or ""),
+        "source_post_id": str(top["id"]),
+        "echo_sources": echoes,
+        "credits": API_CREDITS,
     }
 
 
 def parse_geminireset_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Extract the newest reset event from geminireset.com/api/v1/status.json."""
+    """Extract reset + X/Twitter post metadata from geminireset.com/api/v1/status.json."""
     top = payload.get("last_reset")
     if not isinstance(top, dict) or not top.get("id"):
         return None
@@ -64,17 +125,27 @@ def parse_geminireset_payload(payload: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "reset_id": str(top["id"]),
         "provider": "geminireset.com",
+        "provider_url": "https://geminireset.com",
         "title": str(top.get("title") or "Gemini quota reset announced"),
         "summary": str(top.get("summary") or "").strip()[:500],
         "announced_at": str(top.get("posted_at") or ""),
+        "trigger": str(top.get("trigger") or ""),
         "models": models_list or ["gemini"],
         "plans": str(top.get("plans") or "Everyone"),
-        "source_url": str(src.get("url") or top.get("page") or "https://geminireset.com/"),
+        "source_url": str(
+            src.get("url") or top.get("page") or "https://geminireset.com/"
+        ),
+        "source_author": str(src.get("author") or ""),
+        "source_post_id": str(src.get("id") or top["id"]),
+        "echo_sources": [],
+        "credits": API_CREDITS,
     }
 
 
-def _should_skip_free_tier(plans_text: str) -> bool:
-    """Return True only when the announcement explicitly limits the reset to paid tiers."""
+def _should_skip_free_tier(plans_text: str, *, include_free_opt: bool = True) -> bool:
+    """Return True if Free tier should be skipped by user option or paid-only notice."""
+    if not include_free_opt:
+        return True
     low = (plans_text or "").strip().lower()
     if not low or any(tok in low for tok in ("everyone", "all", "unspecified", "free")):
         return False
@@ -83,7 +154,9 @@ def _should_skip_free_tier(plans_text: str) -> bool:
 
 def _is_free_account(info: dict[str, Any]) -> bool:
     raw = f"{info.get('plan_tier') or ''} {info.get('subscription') or ''} {info.get('plan') or ''}".lower()
-    return "free" in raw and not any(tok in raw for tok in ("ultra", "pro", "plus", "trial"))
+    return "free" in raw and not any(
+        tok in raw for tok in ("ultra", "pro", "plus", "trial")
+    )
 
 
 def apply_quota_reset_to_pool(
@@ -113,13 +186,22 @@ def apply_quota_reset_to_pool(
 
 async def async_fetch_latest_reset(
     session: aiohttp.ClientSession,
+    *,
+    provider: str = "auto",
 ) -> dict[str, Any] | None:
-    """Fetch latest Gemini quota reset from agyresets.com with geminireset.com fallback."""
+    """Fetch latest Gemini quota reset from configured public JSON API(s)."""
     timeout = aiohttp.ClientTimeout(total=15)
-    for url, parser in (
-        (AGYRESETS_URL, parse_agyresets_payload),
-        (GEMINIRESET_URL, parse_geminireset_payload),
-    ):
+    feeds: list[tuple[str, Callable[[dict[str, Any]], dict[str, Any] | None]]] = []
+    if provider == "agyresets":
+        feeds = [(AGYRESETS_URL, parse_agyresets_payload)]
+    elif provider == "geminireset":
+        feeds = [(GEMINIRESET_URL, parse_geminireset_payload)]
+    else:
+        feeds = [
+            (AGYRESETS_URL, parse_agyresets_payload),
+            (GEMINIRESET_URL, parse_geminireset_payload),
+        ]
+    for url, parser in feeds:
         try:
             async with session.get(url, timeout=timeout) as resp:
                 if resp.status != 200:
@@ -143,8 +225,12 @@ async def async_check_and_apply_quota_reset(
     force_apply: bool = False,
 ) -> dict[str, Any]:
     """Check public reset feed once; if new reset detected, clear Gemini quotas & fire event."""
+    cfg = _read_watcher_options(hass)
+    if not cfg["enabled"] and not force_apply:
+        return {"ok": True, "reset_detected": False, "skipped": "disabled"}
+
     session = async_get_clientsession(hass)
-    latest = await async_fetch_latest_reset(session)
+    latest = await async_fetch_latest_reset(session, provider=cfg["provider"])
     if latest is None:
         return {"ok": False, "error": "feeds_unavailable", "reset_detected": False}
 
@@ -152,7 +238,6 @@ async def async_check_and_apply_quota_reset(
     state = await store.async_load() or {}
     last_seen = str(state.get("last_reset_id") or "")
     reset_id = latest["reset_id"]
-
     if not force_apply and last_seen == reset_id:
         return {
             "ok": True,
@@ -167,10 +252,11 @@ async def async_check_and_apply_quota_reset(
         await store.async_save({"last_reset_id": reset_id})
         return {"ok": True, "reset_detected": False, "reason": "non_gemini_reset"}
 
-    skip_free = _should_skip_free_tier(str(latest.get("plans") or ""))
+    skip_free = _should_skip_free_tier(
+        str(latest.get("plans") or ""), include_free_opt=cfg["include_free"]
+    )
     cleared_all: list[str] = []
     skipped_all: list[str] = []
-
     for _eid, rt in iter_runtimes(hass, None):
         qc = getattr(rt, "quota_coordinator", None)
         pool = getattr(qc, "_account_pool", None) if qc is not None else None
@@ -186,7 +272,9 @@ async def async_check_and_apply_quota_reset(
         if qc is not None and hasattr(qc, "async_force_refresh"):
             await qc.async_force_refresh()
 
-    await store.async_save({"last_reset_id": reset_id, "last_announced_at": latest["announced_at"]})
+    await store.async_save(
+        {"last_reset_id": reset_id, "last_announced_at": latest["announced_at"]}
+    )
     event_payload = {
         **latest,
         "accounts_cleared": sorted(set(cleared_all)),
@@ -195,9 +283,10 @@ async def async_check_and_apply_quota_reset(
     }
     hass.bus.async_fire(EVENT_QUOTA_RESET_DETECTED, event_payload)
     _LOGGER.info(
-        "Gemini quota reset detected (%s via %s); cleared %d account(s), skipped %d free",
+        "Gemini quota reset detected (%s via %s by %s); cleared %d account(s), skipped %d free",
         reset_id,
         latest["provider"],
+        latest["source_author"] or "unknown",
         len(event_payload["accounts_cleared"]),
         len(event_payload["skipped_free"]),
     )
@@ -210,14 +299,17 @@ def async_setup_quota_reset_watcher(
         [HomeAssistant, str | None], list[tuple[str, AgyHeadlessRuntimeData]]
     ],
 ) -> None:
-    """Schedule twice-daily (12h) Gemini quota-reset checks once per HA instance."""
+    """Schedule configurable Gemini quota-reset checks once per HA instance."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if domain_data.get("_quota_reset_watcher_unsub"):
+        return
+    cfg = _read_watcher_options(hass)
+    if not cfg["enabled"]:
         return
 
     async def _tick(_now: Any) -> None:
         await async_check_and_apply_quota_reset(hass, iter_runtimes)
 
     domain_data["_quota_reset_watcher_unsub"] = async_track_time_interval(
-        hass, _tick, CHECK_INTERVAL
+        hass, _tick, timedelta(hours=cfg["interval_hours"])
     )

@@ -45,6 +45,10 @@ from .const import (
     CONF_PASEO_ENABLED,
     CONF_PASEO_URL,
     CONF_PREFERRED_DOMAINS,
+    CONF_QUOTA_RESET_INCLUDE_FREE,
+    CONF_QUOTA_RESET_INTERVAL_HOURS,
+    CONF_QUOTA_RESET_PROVIDER,
+    CONF_QUOTA_RESET_WATCHER_ENABLED,
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
@@ -67,6 +71,10 @@ from .const import (
     DEFAULT_MAX_AUTO_RETRIES,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
     DEFAULT_OMNIROUTE_MODEL,
+    DEFAULT_QUOTA_RESET_INCLUDE_FREE,
+    DEFAULT_QUOTA_RESET_INTERVAL_HOURS,
+    DEFAULT_QUOTA_RESET_PROVIDER,
+    DEFAULT_QUOTA_RESET_WATCHER_ENABLED,
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
     DEFAULT_SUPERVISOR_ENABLED,
@@ -270,6 +278,39 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_PREFERRED_DOMAINS,
                 default=str(defaults.get(CONF_PREFERRED_DOMAINS) or ""),
             ): str,
+            vol.Optional(
+                CONF_QUOTA_RESET_WATCHER_ENABLED,
+                default=bool(
+                    defaults.get(
+                        CONF_QUOTA_RESET_WATCHER_ENABLED,
+                        DEFAULT_QUOTA_RESET_WATCHER_ENABLED,
+                    )
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_QUOTA_RESET_INTERVAL_HOURS,
+                default=int(
+                    defaults.get(
+                        CONF_QUOTA_RESET_INTERVAL_HOURS,
+                        DEFAULT_QUOTA_RESET_INTERVAL_HOURS,
+                    )
+                ),
+            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=48)),
+            vol.Optional(
+                CONF_QUOTA_RESET_INCLUDE_FREE,
+                default=bool(
+                    defaults.get(
+                        CONF_QUOTA_RESET_INCLUDE_FREE, DEFAULT_QUOTA_RESET_INCLUDE_FREE
+                    )
+                ),
+            ): bool,
+            vol.Optional(
+                CONF_QUOTA_RESET_PROVIDER,
+                default=str(
+                    defaults.get(CONF_QUOTA_RESET_PROVIDER)
+                    or DEFAULT_QUOTA_RESET_PROVIDER
+                ),
+            ): vol.In(["auto", "agyresets", "geminireset"]),
             **on_demand_options_schema_fields(defaults),
         }
     )
