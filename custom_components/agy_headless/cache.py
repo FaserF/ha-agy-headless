@@ -181,11 +181,13 @@ class AccountPoolCache:
             merged = dict(prev)
             prev_tos_ban = (
                 prev.get("tos_healthy") is False
-                and str(prev.get("tos_status") or "").strip().lower() not in _NON_TOS_STATUSES
+                and str(prev.get("tos_status") or "").strip().lower()
+                not in _NON_TOS_STATUSES
             )
             incoming_tos_ban = (
                 info.get("tos_healthy") is False
-                and str(info.get("tos_status") or "").strip().lower() not in _NON_TOS_STATUSES
+                and str(info.get("tos_status") or "").strip().lower()
+                not in _NON_TOS_STATUSES
             )
             for k, v in info.items():
                 if k == "last_checked":
@@ -199,8 +201,13 @@ class AccountPoolCache:
                 merged[k] = v
 
             # A confirmed ToS ban must NEVER be downgraded by a quota-only 100% snapshot.
-            if prev_tos_ban and not incoming_tos_ban and not (
-                info_ts > prev_ts and str(info.get("tos_status") or "").lower() == "unbanned"
+            if (
+                prev_tos_ban
+                and not incoming_tos_ban
+                and not (
+                    info_ts > prev_ts
+                    and str(info.get("tos_status") or "").lower() == "unbanned"
+                )
             ):
                 merged["tos_healthy"] = False
                 merged["tos_status"] = prev.get("tos_status") or "tos_violation"
@@ -308,7 +315,9 @@ class AccountPoolCache:
             freshest_info: dict[str, Any] | None = None
             freshest_ts = -1.0
             for em in members:
-                inf = self._accounts.get(em)
+                if em not in self._accounts:
+                    continue
+                inf = self._accounts[em]
                 if not isinstance(inf, dict):
                     continue
                 ts = float(inf.get("last_checked") or 0)
@@ -330,7 +339,9 @@ class AccountPoolCache:
             active_ban = banned_source is not None and banned_source[2] >= freshest_ts
 
             for em in members:
-                inf = self._accounts.get(em)
+                if em not in self._accounts:
+                    continue
+                inf = self._accounts[em]
                 if not isinstance(inf, dict):
                     continue
                 inf["family_group"] = gid
