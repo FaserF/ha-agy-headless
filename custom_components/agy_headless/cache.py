@@ -38,7 +38,12 @@ def _to_percent(val: Any, scale: str | None = None) -> float | None:
     if not isinstance(val, (int, float)) or isinstance(val, bool):
         return None
     f = float(val)
-    if str(scale or "percent").strip().lower() == "fraction":
+    norm_scale = str(scale or "").strip().lower()
+    if norm_scale == "fraction":
+        return f * 100.0
+    if norm_scale == "percent":
+        return f
+    if 0.0 <= f <= 1.0:
         return f * 100.0
     return f
 
