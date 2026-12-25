@@ -6,13 +6,10 @@ import {
   renderEmptyState,
   renderStatusPill,
 } from "@faserf/ha-ui";
+import { renderRemoteChatTab } from "./remote-chat-tab";
 import type { AgyInstance } from "./types";
 
-/**
- * Built-in chat UI is paused in favor of the Antigravity Remote Launcher.
- * Flip to `true` to re-enable the native chat view.
- */
-export const ENABLE_BUILTIN_CHAT = false;
+export type ChatSubTab = "remote" | "builtin";
 
 export interface ChatTabOptions {
   instance?: AgyInstance;
@@ -35,6 +32,7 @@ export interface ChatTabOptions {
   onPinSession?: (id: string, pinned: boolean) => void;
   onRenameSession?: (id: string, currentTitle: string) => void;
   onDeleteSession?: (id: string) => void;
+  onCompactSession?: (id: string) => void;
   messages: HaChatMessage[];
   draft: string;
   sending: boolean;
@@ -153,7 +151,16 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
         headerSubtitle: activeSession?.group
           ? `${activeSession.group}${activeSession.stepCount ? ` · ${activeSession.stepCount} steps` : ""}`
           : "Direct native Antigravity workspace dispatch",
-        headerActions: html`${renderStatusPill(inst.healthy ? "Connected" : "Offline", inst.healthy ? "pos" : "neg")}`,
+        headerActions: html`
+          <div class="ha-btn-row">
+            ${opts.activeSessionId && opts.onCompactSession
+              ? html`<button class="ha-ui-btn sm" @click=${() => opts.onCompactSession?.(opts.activeSessionId)}>
+                  Compact Context
+                </button>`
+              : nothing}
+            ${renderStatusPill(inst.healthy ? "Connected" : "Offline", inst.healthy ? "pos" : "neg")}
+          </div>
+        `,
         readOnlyBanner: opts.readOnlyActive
           ? "Archived CLI conversation (read-only). Start a new chat or send a prompt to continue in a new session."
           : undefined,
@@ -169,6 +176,44 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
           onSend: opts.onSend,
         },
       })}
+    </div>
+  `;
+}
+
+export interface UnifiedChatTabOptions extends ChatTabOptions {
+  subTab: ChatSubTab;
+  onSubTabChange: (tab: ChatSubTab) => void;
+  onCopyUrl?: (url: string) => void;
+}
+
+export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResult {
+  return html`
+    <div class="ha-stack">
+      <div class="ha-subtabs" role="tablist" aria-label="Chat Workspace Mode">
+        <button
+          class="ha-subtab ${opts.subTab === "remote" ? "active" : ""}"
+          role="tab"
+          aria-selected=${opts.subTab === "remote" ? "true" : "false"}
+          @click=${() => opts.onSubTabChange("remote")}
+        >
+          Remote Workspace
+        </button>
+        <button
+          class="ha-subtab ${opts.subTab === "builtin" ? "active" : ""}"
+          role="tab"
+          aria-selected=${opts.subTab === "builtin" ? "true" : "false"}
+          @click=${() => opts.onSubTabChange("builtin")}
+        >
+          Built-in Chat
+        </button>
+      </div>
+      ${opts.subTab === "remote"
+        ? renderRemoteChatTab({
+            instance: opts.instance,
+            cliVersion: opts.cliVersion,
+            onCopyUrl: opts.onCopyUrl,
+          })
+        : renderChatTab(opts)}
     </div>
   `;
 }

@@ -27,7 +27,7 @@ import {
   type NormalizedAdminSettings,
 } from "./admin-actions";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
-import { ENABLE_BUILTIN_CHAT } from "./chat-tab";
+import { type ChatSubTab } from "./chat-tab";
 import {
   clusterRebalance,
   clusterSwitchNode,
@@ -41,6 +41,7 @@ import {
 } from "./panel-actions";
 import { renderPanel } from "./panel-render";
 import {
+  compactSession,
   exportUsage,
   forceUpdateAgy,
   loadQuotaNap,
@@ -70,6 +71,7 @@ export class AgyHeadlessPanel extends LitElement {
 
   @property({ attribute: false }) public hass?: HassLike;
   @state() private _tab: TabId = "overview";
+  @state() private _chatSubTab: ChatSubTab = "remote";
   @state() private _quotaSubTab: QuotaPoolSubTab = "pool";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
@@ -228,6 +230,7 @@ export class AgyHeadlessPanel extends LitElement {
   private _loadQuotaNap(action: "status" | "poll" | "checkpoint" | "resume"): Promise<void> { return loadQuotaNap(this, action); }
   private _refreshQuota(entryId?: string): Promise<void> { return refreshQuota(this, entryId); }
   private _restartInstance(entryId: string): Promise<void> { return restartInstance(this, entryId); }
+  private _compactSession(sessionId: string): Promise<void> { return compactSession(this, sessionId); }
   private _sendPrompt(): Promise<void> { return sendPrompt(this); }
 
   private _cycleTheme(): void {

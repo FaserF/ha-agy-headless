@@ -1,5 +1,4 @@
 import repoMeta from "virtual:ha-repo-meta";
-import { ENABLE_BUILTIN_CHAT } from "./chat-tab";
 import type { AgySnapshot, HassLike } from "./types";
 import {
   extractFlowValues,
@@ -114,7 +113,7 @@ export async function loadSnapshot(host: { hass?: HassLike; [key: string]: any }
       void host._loadQuotaNap("status");
       void host._loadUsage();
     }
-    if (ENABLE_BUILTIN_CHAT && host._tab === "chat" && !host._sessions.length) void host._loadSessions();
+    if (host._tab === "chat" && host._chatSubTab === "builtin" && !host._sessions.length) void host._loadSessions();
   } catch (err) {
     if (!silent) host._err = `Failed to load snapshot: ${err instanceof Error ? err.message : String(err)}`;
   } finally {

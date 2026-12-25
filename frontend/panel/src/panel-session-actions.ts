@@ -316,6 +316,30 @@ export async function restartInstance(host: { hass?: HassLike; [key: string]: an
   }
 }
 
+export async function compactSession(host: { hass?: HassLike; [key: string]: any }, sessionId: string): Promise<void> {
+  const inst = host._activeInst;
+  if (!host.hass || !inst || !sessionId) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+      type: "agy_headless/compact_session",
+      entry_id: inst.entry_id,
+      session_id: sessionId,
+    });
+    if (res?.ok === false) {
+      host._err = `Compact failed: ${res.error || "unknown error"}`;
+    } else {
+      host._msg = "Session context compacted.";
+      await host._selectSession(sessionId);
+    }
+  } catch (err) {
+    host._err = `Compact failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
 export async function sendPrompt(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
   const inst = host._activeInst;
   const prompt = host._chatDraft.trim();

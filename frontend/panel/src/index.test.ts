@@ -191,6 +191,16 @@ describe("agy-headless-panel", () => {
     expect(root.textContent).toContain("On: Home Assistant, Oracle VM");
     expect(root.textContent).toContain("Auto-switch:");
 
+    (el as unknown as { _tab: string })._tab = "chat";
+    await el.updateComplete;
+    expect(root.textContent).toContain("Remote Workspace");
+    expect(root.textContent).toContain("Built-in Chat");
+
+    (el as unknown as { _chatSubTab: string })._chatSubTab = "builtin";
+    await el.updateComplete;
+    expect(root.textContent).toContain("Projects & Chats");
+    expect(root.textContent).toContain("Cleanup & Archive");
+
     el.remove();
   });
 });

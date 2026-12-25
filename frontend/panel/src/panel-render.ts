@@ -22,11 +22,10 @@ import {
   type HaNavItem,
 } from "@faserf/ha-ui";
 import { renderAdminTab } from "./admin-tab";
-import { ENABLE_BUILTIN_CHAT, renderChatTab } from "./chat-tab";
+import { renderUnifiedChatTab } from "./chat-tab";
 import { renderClusterTab } from "./cluster-tab";
 import { renderOverviewTab } from "./overview-tab";
 import { renderQuotaPoolTab } from "./quota-pool-tab";
-import { renderRemoteChatTab } from "./remote-chat-tab";
 
 export function renderInstanceSwitcher(host: any) {
   const list = host._snap?.instances ?? [];
@@ -186,60 +185,61 @@ export function renderPanel(host: any) {
               },
             })
           : host._tab === "chat"
-          ? ENABLE_BUILTIN_CHAT
-            ? renderChatTab({
-                instance: inst,
-                sessions: host._sessions,
-                activeSessionId: host._activeSessionId,
-                sessionSearch: host._sessionSearch,
-                totalSessions: host._sessionsTotal,
-                emptyCount: host._sessionsEmptyCount,
-                showEmpty: host._showEmptySessions,
-                collapsedGroups: host._collapsedGroups,
-                loadingSessions: host._sessionsLoading,
-                loadingHistory: host._historyLoading,
-                readOnlyActive: host._readOnlyActive,
-                onToggleEmpty: (show) => {
-                  host._showEmptySessions = show;
-                  void host._loadSessions();
-                },
-                onToggleGroup: (g) => host._toggleGroup(g),
-                onSearchChange: (q) => host._onSessionSearchChange(q),
-                onSelectSession: (id) => void host._selectSession(id),
-                onNewSession: () => {
-                  host._activeSessionId = "";
-                  host._readOnlyActive = false;
-                  host._messages = [];
-                },
-                onMobileBack: () => (host._activeSessionId = ""),
-                onPinSession: (id, pinned) => void host._sessionAction("pin", id, { pinned }),
-                onRenameSession: (id, currentTitle) => {
-                  const title = globalThis.prompt?.("Rename conversation", currentTitle)?.trim();
-                  if (title && title !== currentTitle) void host._sessionAction("rename", id, { title });
-                },
-                onDeleteSession: (id) => void host._sessionAction("delete", id),
-                messages: host._messages,
-                draft: host._chatDraft,
-                sending: host._chatSending,
-                onDraftChange: (v) => (host._chatDraft = v),
-                onSend: () => void host._sendPrompt(),
-                cleanupOpen: host._cleanupOpen,
-                cleanupBusy: host._cleanupBusy,
-                cleanupIngestPgvector: host._cleanupIngestPgvector,
-                cleanupResult: host._cleanupResult,
-                onToggleCleanup: () => (host._cleanupOpen = !host._cleanupOpen),
-                onToggleCleanupIngest: (v) => (host._cleanupIngestPgvector = v),
-                onRunCleanup: (dry) => void host._runCleanup(dry),
-                cliVersion: inst?.version,
-              })
-            : renderRemoteChatTab({
-                instance: inst,
-                cliVersion: inst?.version,
-                onCopyUrl: (url) => {
-                  void navigator.clipboard?.writeText(url);
-                  host._msg = "Remote link copied.";
-                },
-              })
+          ? renderUnifiedChatTab({
+              subTab: host._chatSubTab,
+              onSubTabChange: (t) => {
+                host._chatSubTab = t;
+                if (t === "builtin" && !host._sessions.length) void host._loadSessions();
+              },
+              onCopyUrl: (url) => {
+                void navigator.clipboard?.writeText(url);
+                host._msg = "Remote link copied.";
+              },
+              instance: inst,
+              sessions: host._sessions,
+              activeSessionId: host._activeSessionId,
+              sessionSearch: host._sessionSearch,
+              totalSessions: host._sessionsTotal,
+              emptyCount: host._sessionsEmptyCount,
+              showEmpty: host._showEmptySessions,
+              collapsedGroups: host._collapsedGroups,
+              loadingSessions: host._sessionsLoading,
+              loadingHistory: host._historyLoading,
+              readOnlyActive: host._readOnlyActive,
+              onToggleEmpty: (show) => {
+                host._showEmptySessions = show;
+                void host._loadSessions();
+              },
+              onToggleGroup: (g) => host._toggleGroup(g),
+              onSearchChange: (q) => host._onSessionSearchChange(q),
+              onSelectSession: (id) => void host._selectSession(id),
+              onNewSession: () => {
+                host._activeSessionId = "";
+                host._readOnlyActive = false;
+                host._messages = [];
+              },
+              onMobileBack: () => (host._activeSessionId = ""),
+              onPinSession: (id, pinned) => void host._sessionAction("pin", id, { pinned }),
+              onRenameSession: (id, currentTitle) => {
+                const title = globalThis.prompt?.("Rename conversation", currentTitle)?.trim();
+                if (title && title !== currentTitle) void host._sessionAction("rename", id, { title });
+              },
+              onDeleteSession: (id) => void host._sessionAction("delete", id),
+              onCompactSession: (id) => void host._compactSession(id),
+              messages: host._messages,
+              draft: host._chatDraft,
+              sending: host._chatSending,
+              onDraftChange: (v) => (host._chatDraft = v),
+              onSend: () => void host._sendPrompt(),
+              cleanupOpen: host._cleanupOpen,
+              cleanupBusy: host._cleanupBusy,
+              cleanupIngestPgvector: host._cleanupIngestPgvector,
+              cleanupResult: host._cleanupResult,
+              onToggleCleanup: () => (host._cleanupOpen = !host._cleanupOpen),
+              onToggleCleanupIngest: (v) => (host._cleanupIngestPgvector = v),
+              onRunCleanup: (dry) => void host._runCleanup(dry),
+              cliVersion: inst?.version,
+            })
           : host._tab === "quotapool"
             ? renderQuotaPoolTab({
                 instance: inst,
@@ -400,7 +400,7 @@ export function renderPanel(host: any) {
           void host._loadUsage();
         }
         if (id === "admin") void host._loadAdminSettings();
-        if (ENABLE_BUILTIN_CHAT && id === "chat") void host._loadSessions();
+        if (id === "chat" && host._chatSubTab === "builtin") void host._loadSessions();
       },
       "Antigravity sections",
       {
@@ -456,7 +456,8 @@ export function renderPanel(host: any) {
       items: [
         { id: "tab-overview", title: "Overview", group: "Navigate", run: () => (host._tab = "overview") },
         { id: "tab-cluster", title: "Cluster Fleet Overview", group: "Navigate", run: () => (host._tab = "cluster") },
-        { id: "tab-chat", title: "Remote Chat & App Downloads", group: "Navigate", run: () => { host._tab = "chat"; if (ENABLE_BUILTIN_CHAT) void host._loadSessions(); } },
+        { id: "tab-chat", title: "Remote Workspace", group: "Navigate", run: () => { host._tab = "chat"; host._chatSubTab = "remote"; } },
+        { id: "tab-chat-builtin", title: "Built-in Chat & Sessions", group: "Navigate", run: () => { host._tab = "chat"; host._chatSubTab = "builtin"; void host._loadSessions(); } },
         { id: "tab-accounts", title: "Quota & Pool — Accounts", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "pool"; void host._loadQuotaNap("status"); } },
         { id: "tab-quotanap", title: "Quota & Pool — Guardrails & Usage", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "usage"; void host._loadQuotaNap("status"); void host._loadUsage(); } },
         { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (host._tab = "scrum") },
