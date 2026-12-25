@@ -83,13 +83,25 @@ class AutoSwitchMixin:
         else:
             g_pct = None
         low_quota = g_pct is not None and g_pct <= 5.0
-        if not (
-            data.get("quota_exhausted")
-            or low_quota
+        hard_failure = (
+            bool(data.get("quota_exhausted"))
             or not data.get("tos_healthy", True)
-        ):
+            or (g_pct is not None and g_pct <= 0.0)
+        )
+        if not (hard_failure or low_quota):
             self._record_switch_diag("healthy", reason="active_account_ok")
             return
+        if low_quota and not hard_failure:
+            own_rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+            own_hc = getattr(own_rt, "health_coordinator", None)
+            own_h = (own_hc.data if own_hc else None) or {}
+            if bool(own_h.get("running")) or int(own_h.get("agents_running") or 0) > 0:
+                self._record_switch_diag("deferred_busy", reason="low_quota_while_busy")
+                _LOGGER.debug(
+                    "Deferring low-quota switch for %s: node is busy",
+                    self._entry_id,
+                )
+                return
         now = time.time()
         if (
             self._last_auto_switch_ts

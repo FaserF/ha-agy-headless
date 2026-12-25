@@ -69,6 +69,7 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.retry_tracker = RetryTracker(
             max_retries=int(cfg.get(CONF_MAX_AUTO_RETRIES, DEFAULT_MAX_AUTO_RETRIES))
         )
+        self._last_healed_errors: dict[str, str] = {}
         super().__init__(
             hass,
             _LOGGER,
@@ -145,40 +146,73 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return out
         h = rt.health_coordinator.data or {}
         q = rt.quota_coordinator.data or {}
+        is_busy = bool(h.get("running")) or int(h.get("agents_running") or 0) > 0
+        active_ids = {str(s).strip() for s in (h.get("active_session_ids") or []) if s}
         sid = str(h.get("active_session_id") or "").strip() or None
+        sid_is_active = bool(sid and sid in active_ids)
         threshold = float(cfg.get(CONF_COMPACT_THRESHOLD_PCT, 75))
         ctx_pct = q.get("context_usage_pct")
         auto_compact = bool(cfg.get(CONF_AUTO_COMPACT_ENABLED, True))
         if q.get("quota_exhausted") or h.get("quota_exhausted"):
-            target = pick_healthy_account(
-                q,
-                parse_csv_set(cfg.get(CONF_EXCLUDED_ACCOUNTS)),
-                str(q.get("active_account") or "").strip(),
-            )
-            act: dict[str, Any] = {
-                "entry_id": eid,
-                "runtime": "agy",
-                "kind": "quota_failover",
-                "target_account": target,
-                "session_id": sid,
-                "dry_run": dry_run,
-            }
-            if not dry_run and target:
-                try:
-                    await rt.client.async_switch_account(target, auto_resume=True)
-                    if (
-                        auto_compact
-                        and sid
-                        and isinstance(ctx_pct, (int, float))
-                        and ctx_pct >= threshold
-                    ):
-                        await rt.client.async_compact_session(sid)
-                        act["compacted"] = True
-                    if sid:
-                        await rt.client.async_resume_task(conversation_id=sid)
-                except Exception as err:  # noqa: BLE001
-                    act["error"] = str(err)
-            out.append(act)
+            qc = rt.quota_coordinator
+            if not getattr(qc, "auto_switch_enabled", True):
+                out.append(
+                    {
+                        "entry_id": eid,
+                        "runtime": "agy",
+                        "kind": "quota_failover_skipped",
+                        "reason": "auto_switch_disabled",
+                        "dry_run": dry_run,
+                    }
+                )
+            else:
+                from .const import DEFAULT_AUTO_SWITCH_COOLDOWN
+
+                last_sw = float(getattr(qc, "_last_auto_switch_ts", 0.0) or 0.0)
+                if last_sw and (time.time() - last_sw) < DEFAULT_AUTO_SWITCH_COOLDOWN:
+                    out.append(
+                        {
+                            "entry_id": eid,
+                            "runtime": "agy",
+                            "kind": "quota_failover_skipped",
+                            "reason": "cooldown_active",
+                            "dry_run": dry_run,
+                        }
+                    )
+                else:
+                    target = pick_healthy_account(
+                        q,
+                        parse_csv_set(cfg.get(CONF_EXCLUDED_ACCOUNTS)),
+                        str(q.get("active_account") or "").strip(),
+                    )
+                    act: dict[str, Any] = {
+                        "entry_id": eid,
+                        "runtime": "agy",
+                        "kind": "quota_failover",
+                        "target_account": target,
+                        "session_id": sid,
+                        "dry_run": dry_run,
+                    }
+                    if not dry_run and target:
+                        try:
+                            can_resume = not is_busy and not sid_is_active
+                            await rt.client.async_switch_account(
+                                target, auto_resume=can_resume
+                            )
+                            qc._last_auto_switch_ts = time.time()
+                            if (
+                                auto_compact
+                                and sid
+                                and not is_busy
+                                and not sid_is_active
+                                and isinstance(ctx_pct, (int, float))
+                                and ctx_pct >= threshold
+                            ):
+                                await rt.client.async_compact_session(sid)
+                                act["compacted"] = True
+                        except Exception as err:  # noqa: BLE001
+                            act["error"] = str(err)
+                    out.append(act)
         idle_min = float(
             h.get("unfinished_task_age_minutes") or h.get("idle_minutes") or 0.0
         )
@@ -199,7 +233,18 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(err_raw, dict)
             else str(err_raw)
         )
-        if cfg.get(CONF_AUTO_HEAL_ERRORS, True) and err_text:
+        err_fp = (
+            str(err_raw.get("diag_id") or err_text)
+            if isinstance(err_raw, dict)
+            else err_text
+        ).strip()
+        if (
+            cfg.get(CONF_AUTO_HEAL_ERRORS, True)
+            and err_text
+            and not is_busy
+            and not sid_is_active
+            and err_fp != self._last_healed_errors.get(eid)
+        ):
             overflow = is_context_overflow(err_text)
             if overflow or is_transient_error(err_text):
                 key = f"agy:{eid}:{sid or 'default'}"
@@ -215,6 +260,7 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     }
                     if not dry_run:
                         self.retry_tracker.record(key)
+                        self._last_healed_errors[eid] = err_fp
                         try:
                             if overflow and sid and auto_compact:
                                 await rt.client.async_compact_session(sid)
