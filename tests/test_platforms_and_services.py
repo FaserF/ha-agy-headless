@@ -337,67 +337,72 @@ async def test_services_and_ai_services_matrix() -> None:
     )
     e2 = _entry("e2", {"status_url": "http://203.0.113.11:7681/status"}, {}, "2")
     hass = _hass({"e1": rt1, "e2": rt2}, [e1, e2])
-    await services.async_register_services(hass)
-    await services.async_register_services(hass)
-    with patch("homeassistant.helpers.frame.report_usage"):
-        await async_ensure_supervisor(hass)
-    for srv, kw in (
-        ("refresh_quota", {}),
-        ("refresh_quota", {"force": True}),
-        ("restart_instance", {}),
-        ("handoff_to_paseo", {"reason": "low"}),
-        ("resume_task", {"conversation_id": "c1"}),
-        ("dispatch_thread", {"prompt": "p"}),
-        ("schedule_routine", {"prompt": "p"}),
-        ("checkpoint_context", {"summary": "s"}),
-        ("create_scrum_task", {"prompt": "t"}),
-        ("add_scrum_subtask", {"task_id": "t1", "prompt": "s"}),
-    ):
-        await _inv(hass, srv, entry_id="e1", **kw)
-    rt1.quota_coordinator.async_manual_refresh.assert_awaited()
-    rt1.quota_coordinator.async_force_refresh.assert_awaited()
-    dev_r = SimpleNamespace(async_get_device=MagicMock(return_value=None))
-    sess = SimpleNamespace(post=AsyncMock())
-    aio = "homeassistant.helpers.aiohttp_client.async_get_clientsession"
-    cfg = "custom_components.agy_headless.config_flow._discover_companion_integrations"
-    with (
-        patch.object(dr, "async_get", return_value=dev_r),
-        patch(aio, return_value=sess),
-        patch(cfg, return_value={}),
-    ):
-        assert len((await _inv(hass, "list_servers"))["servers"]) == 2
-        await _inv(hass, "sync_cluster")
-        sess.post.side_effect = RuntimeError("post err")
-        await _inv(hass, "sync_integrations")
-        assert sess.post.await_count >= 1
-    ai_ok = [
-        ("execute_ai_task", {"prompt": "hi", "auto_compact_threshold_pct": 75}),
-        ("analyze_camera", {"camera_entity_id": "camera.front"}),
-        ("suggest_automations", {}),
-        ("generate_home_briefing", {}),
-        ("generate_image", {"prompt": "cat"}),
-        ("rotate_account", {"account": "b@e.com"}),
-        ("rotate_account", {}),
-        ("new_ha_chat", {}),
-        ("cleanup_ha_chats", {}),
-        ("compact_session", {"session_id": "s1"}),
-        ("cleanup_sessions", {"archived_repos": ["r1"], "active_repos": ["r2"]}),
-    ]
-    for srv, kw in ai_ok:
-        assert (await _inv(hass, srv, entry_id="e1", **kw))["ok"] is True
-    for srv, kw in (ai_ok[0], ai_ok[6], ai_ok[7], ai_ok[8], ai_ok[9]):
-        assert (await _inv(hass, srv, entry_id="x", **kw))["error"] == "no_instance"
-    rt1.client.async_rotate_ha_chat.side_effect = RuntimeError("boom")
-    assert not (await _inv(hass, "new_ha_chat", entry_id="e1"))["ok"]
-    rt1.client.async_compact_session.side_effect = RuntimeError("cmp")
-    assert not (await _inv(hass, "compact_session", entry_id="e1", session_id="s1"))[
-        "ok"
-    ]
-    assert (await _inv(hass, "wake_node", node_id="n1"))["dispatched_via"] == "event"
-    w = await _inv(hass, "wake_node", node_id="n1", notify_service="notify.phone")
-    assert w["dispatched_via"] == "notify.phone"
-    assert (await _inv(hass, "route_task", prompt="hi", dry_run=True))["ok"] is True
-    assert isinstance(await _inv(hass, "run_supervisor_tick", dry_run=True), dict)
+    try:
+        await services.async_register_services(hass)
+        await services.async_register_services(hass)
+        with patch("homeassistant.helpers.frame.report_usage"):
+            await async_ensure_supervisor(hass)
+        for srv, kw in (
+            ("refresh_quota", {}),
+            ("refresh_quota", {"force": True}),
+            ("restart_instance", {}),
+            ("handoff_to_paseo", {"reason": "low"}),
+            ("resume_task", {"conversation_id": "c1"}),
+            ("dispatch_thread", {"prompt": "p"}),
+            ("schedule_routine", {"prompt": "p"}),
+            ("checkpoint_context", {"summary": "s"}),
+            ("create_scrum_task", {"prompt": "t"}),
+            ("add_scrum_subtask", {"task_id": "t1", "prompt": "s"}),
+        ):
+            await _inv(hass, srv, entry_id="e1", **kw)
+        rt1.quota_coordinator.async_manual_refresh.assert_awaited()
+        rt1.quota_coordinator.async_force_refresh.assert_awaited()
+        dev_r = SimpleNamespace(async_get_device=MagicMock(return_value=None))
+        sess = SimpleNamespace(post=AsyncMock())
+        aio = "homeassistant.helpers.aiohttp_client.async_get_clientsession"
+        cfg = "custom_components.agy_headless.config_flow._discover_companion_integrations"
+        with (
+            patch.object(dr, "async_get", return_value=dev_r),
+            patch(aio, return_value=sess),
+            patch(cfg, return_value={}),
+        ):
+            assert len((await _inv(hass, "list_servers"))["servers"]) == 2
+            await _inv(hass, "sync_cluster")
+            sess.post.side_effect = RuntimeError("post err")
+            await _inv(hass, "sync_integrations")
+            assert sess.post.await_count >= 1
+        ai_ok = [
+            ("execute_ai_task", {"prompt": "hi", "auto_compact_threshold_pct": 75}),
+            ("analyze_camera", {"camera_entity_id": "camera.front"}),
+            ("suggest_automations", {}),
+            ("generate_home_briefing", {}),
+            ("generate_image", {"prompt": "cat"}),
+            ("rotate_account", {"account": "b@e.com"}),
+            ("rotate_account", {}),
+            ("new_ha_chat", {}),
+            ("cleanup_ha_chats", {}),
+            ("compact_session", {"session_id": "s1"}),
+            ("cleanup_sessions", {"archived_repos": ["r1"], "active_repos": ["r2"]}),
+        ]
+        for srv, kw in ai_ok:
+            assert (await _inv(hass, srv, entry_id="e1", **kw))["ok"] is True
+        for srv, kw in (ai_ok[0], ai_ok[6], ai_ok[7], ai_ok[8], ai_ok[9]):
+            assert (await _inv(hass, srv, entry_id="x", **kw))["error"] == "no_instance"
+        rt1.client.async_rotate_ha_chat.side_effect = RuntimeError("boom")
+        assert not (await _inv(hass, "new_ha_chat", entry_id="e1"))["ok"]
+        rt1.client.async_compact_session.side_effect = RuntimeError("cmp")
+        assert not (await _inv(hass, "compact_session", entry_id="e1", session_id="s1"))[
+            "ok"
+        ]
+        assert (await _inv(hass, "wake_node", node_id="n1"))["dispatched_via"] == "event"
+        w = await _inv(hass, "wake_node", node_id="n1", notify_service="notify.phone")
+        assert w["dispatched_via"] == "notify.phone"
+        assert (await _inv(hass, "route_task", prompt="hi", dry_run=True))["ok"] is True
+        assert isinstance(await _inv(hass, "run_supervisor_tick", dry_run=True), dict)
+    finally:
+        unsub = hass.data.get(DOMAIN, {}).pop("_quota_reset_watcher_unsub", None)
+        if callable(unsub):
+            unsub()
 
 
 async def test_init_helpers_setup_and_unload() -> None:

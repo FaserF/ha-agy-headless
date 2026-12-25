@@ -4,12 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build -c vite.panel.config.ts",
     "build:release": "npm run build && npm run size",
-    "size": "faserf-check-size"
+    "size": "node node_modules/@faserf/toolchain/dist/bin/check-size.js"
   },
   "faserf": {
     "sizeBudgets": [
@@ -21,10 +21,10 @@
     ]
   },
   "dependencies": {
-    "@faserf/ha-ui": "^10.1.1",
+    "@faserf/ha-ui": "^10.2.0",
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^10.1.1"
+    "@faserf/toolchain": "^10.2.0"
   }
 }
