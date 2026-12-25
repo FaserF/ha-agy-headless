@@ -473,3 +473,8 @@ export_accounts:
   fields:
     entry_id: { name: Entry ID, selector: { text: {} } }
     queries: { name: Account Queries, selector: { object: {} } }
+check_quota_reset:
+  name: Check Gemini Quota Reset
+  description: Check agyresets.com / geminireset.com for announced Gemini quota resets, clear exhausted quotas, and fire agy_headless_quota_reset_detected.
+  fields:
+    force_apply: { name: Force Apply, default: false, selector: { boolean: {} } }

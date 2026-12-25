@@ -10,6 +10,10 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
+from .quota_reset_watcher import (
+    async_check_and_apply_quota_reset,
+    async_setup_quota_reset_watcher,
+)
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -18,6 +22,7 @@ SERVICE_ROTATE_ACCOUNT = "agy_auth_rotate"
 SERVICE_SET_ACCOUNT_ALIAS = "set_account_alias"
 SERVICE_CLEAN_AUTH_STORAGE = "clean_auth_storage"
 SERVICE_EXPORT_ACCOUNTS = "export_accounts"
+SERVICE_CHECK_QUOTA_RESET = "check_quota_reset"
 
 
 async def async_register_auth_services(
@@ -155,3 +160,22 @@ async def async_register_auth_services(
         ),
         supports_response=SupportsResponse.OPTIONAL,
     )
+
+    async def _handle_check_quota_reset(call: ServiceCall) -> dict[str, Any]:
+        return await async_check_and_apply_quota_reset(
+            hass,
+            iter_runtimes,
+            force_apply=bool(call.data.get("force_apply", False)),
+        )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CHECK_QUOTA_RESET,
+        _handle_check_quota_reset,
+        schema=cast(
+            Any,
+            vol.Schema({vol.Optional("force_apply", default=False): cv.boolean}),
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    async_setup_quota_reset_watcher(hass, iter_runtimes)
