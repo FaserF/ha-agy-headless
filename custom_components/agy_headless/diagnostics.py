@@ -13,7 +13,14 @@ from .const import CONF_API_TOKEN, DOMAIN
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
-TO_REDACT = {CONF_API_TOKEN, "access_token", "refresh_token", "token"}
+TO_REDACT = {
+    CONF_API_TOKEN,
+    "access_token",
+    "refresh_token",
+    "token",
+    "encryption_key",
+    "infisical_token",
+}
 ISSUE_KEYS_TO_REDACT = {"node"}
 
 

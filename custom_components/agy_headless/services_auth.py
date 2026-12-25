@@ -1,0 +1,131 @@
+"""Service registrations for `agy-auth` account operations."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, cast
+
+import voluptuous as vol
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.helpers import config_validation as cv
+
+from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from . import AgyHeadlessRuntimeData
+
+SERVICE_ROTATE_ACCOUNT = "rotate_account"
+SERVICE_SET_ACCOUNT_ALIAS = "set_account_alias"
+SERVICE_CLEAN_AUTH_STORAGE = "clean_auth_storage"
+SERVICE_EXPORT_ACCOUNTS = "export_accounts"
+
+
+async def async_register_auth_services(
+    hass: HomeAssistant,
+    iter_runtimes: Callable[
+        [HomeAssistant, str | None], list[tuple[str, AgyHeadlessRuntimeData]]
+    ],
+) -> None:
+    """Register agy-auth powered services on the agy_headless domain."""
+    if hass.services.has_service(DOMAIN, SERVICE_ROTATE_ACCOUNT):
+        return
+
+    async def _handle_rotate(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        force = bool(call.data.get("force", False))
+        results: dict[str, Any] = {}
+        for eid, rt in iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_rotate_account(force=force)
+            await rt.quota_coordinator.async_manual_refresh()
+        return {"results": results}
+
+    async def _handle_set_alias(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        query = str(call.data["query"]).strip()
+        raw_alias = call.data.get("alias")
+        alias = str(raw_alias).strip() if raw_alias else None
+        results: dict[str, Any] = {}
+        for eid, rt in iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_set_account_alias(query, alias)
+            await rt.quota_coordinator.async_manual_refresh()
+        return {"results": results}
+
+    async def _handle_clean(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        dry_run = bool(call.data.get("dry_run", False))
+        results: dict[str, Any] = {}
+        for eid, rt in iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_clean_auth_storage(dry_run=dry_run)
+        return {"results": results}
+
+    async def _handle_export(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        queries = call.data.get("queries")
+        results: dict[str, Any] = {}
+        for eid, rt in iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_export_accounts(
+                queries=[str(q) for q in queries] if queries else None
+            )
+        return {"results": results}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ROTATE_ACCOUNT,
+        _handle_rotate,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("force", default=False): cv.boolean,
+                }
+            ),
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_ACCOUNT_ALIAS,
+        _handle_set_alias,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Required("query"): cv.string,
+                    vol.Optional("alias"): vol.Any(None, cv.string),
+                }
+            ),
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CLEAN_AUTH_STORAGE,
+        _handle_clean,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("dry_run", default=False): cv.boolean,
+                }
+            ),
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_EXPORT_ACCOUNTS,
+        _handle_export,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("queries"): vol.All(cv.ensure_list, [cv.string]),
+                }
+            ),
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )

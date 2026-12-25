@@ -87,7 +87,7 @@ class AgyHeadlessActionsMixin:
     async def async_switch_account(
         self, account: str | None = None, auto_resume: bool | None = None
     ) -> dict[str, Any]:
-        """Switch to next or specified configured account on the target node."""
+        """Switch active account by email, alias, row number, account ID, or '-'."""
         payload: dict[str, Any] = {"account": account} if account else {}
         if auto_resume is not None:
             payload["auto_resume"] = auto_resume
@@ -99,6 +99,44 @@ class AgyHeadlessActionsMixin:
             if "404" not in str(err):
                 raise
             return await self._post_action("switch", payload=payload, timeout=45)
+
+    async def async_rotate_account(
+        self, *, force: bool = False, auto_resume: bool | None = None
+    ) -> dict[str, Any]:
+        """Rotate to an account with remaining 5-hour quota via agy-auth."""
+        payload: dict[str, Any] = {"force": force}
+        if auto_resume is not None:
+            payload["auto_resume"] = auto_resume
+        return await self._post_action(
+            "api/accounts/rotate", payload=payload, timeout=45
+        )
+
+    async def async_set_account_alias(
+        self, query: str, alias: str | None
+    ) -> dict[str, Any]:
+        """Set or clear an account alias via agy-auth."""
+        return await self._post_action(
+            "api/accounts/alias",
+            payload={"query": query, "alias": alias},
+            timeout=20,
+        )
+
+    async def async_clean_auth_storage(self, *, dry_run: bool = False) -> dict[str, Any]:
+        """Prune old agy-auth backups and orphan snapshots."""
+        return await self._post_action(
+            "api/accounts/clean", payload={"dry_run": dry_run}, timeout=30
+        )
+
+    async def async_export_accounts(
+        self, *, queries: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Export stored agy-auth accounts to plaintext JSON on the target node."""
+        payload: dict[str, Any] = {}
+        if queries:
+            payload["queries"] = queries
+        return await self._post_action(
+            "api/accounts/export", payload=payload, timeout=45
+        )
 
     async def async_cluster_sync(self) -> dict[str, Any]:
         """Trigger cluster quota & peer state sync on the target node."""

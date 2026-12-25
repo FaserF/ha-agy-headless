@@ -478,3 +478,32 @@ recovery_action:
       name: Action
       required: true
       selector: { select: { options: [resume, switch, cancel] } }
+
+rotate_account:
+  name: Rotate Account (agy-auth)
+  description: Automatically rotate to a stored account with remaining 5-hour quota via agy-auth.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    force: { name: Force Rotate, default: false, selector: { boolean: {} } }
+
+set_account_alias:
+  name: Set Account Alias
+  description: Assign or clear a friendly alias for a stored agy-auth account.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    query: { name: Account Query, required: true, selector: { text: {} } }
+    alias: { name: Alias, selector: { text: {} } }
+
+clean_auth_storage:
+  name: Clean agy-auth Storage
+  description: Prune old backups and orphan encrypted snapshots from agy-auth.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    dry_run: { name: Dry Run, default: false, selector: { boolean: {} } }
+
+export_accounts:
+  name: Export agy-auth Accounts
+  description: Export stored agy-auth accounts to plaintext JSON on the target node.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    queries: { name: Account Queries, selector: { object: {} } }

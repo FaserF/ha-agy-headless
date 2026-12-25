@@ -129,6 +129,11 @@ def _normalize_account_entry(
         "has_refresh_token": info.get("has_refresh_token"),
         "stale": bool(info.get("stale", False)),
         "quota_source": info.get("quota_source"),
+        "account_id": info.get("account_id") or info.get("id"),
+        "alias": info.get("alias"),
+        "auth_method": info.get("auth_method"),
+        "gcp_project": info.get("gcp_project"),
+        "plan": info.get("plan"),
     }
 
 
@@ -371,4 +376,5 @@ def _normalize_quota_payload(
         "hardware": _u("hardware") if isinstance(_u("hardware"), dict) else None,
         "auto_switch_diagnostics": raw.get("auto_switch_diagnostics"),
         "cluster_summary": raw.get("cluster_summary"),
+        "agy_auth": raw.get("agy_auth") if isinstance(raw.get("agy_auth"), dict) else None,
     }
