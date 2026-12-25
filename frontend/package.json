@@ -21,10 +21,9 @@
     ]
   },
   "dependencies": {
-    "@faserf/ha-ui": "^10.2.0",
-    "lit": "^3.3.3"
+    "@faserf/ha-ui": "^11.0.0"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^10.2.0"
+    "@faserf/toolchain": "^11.0.0"
   }
 }

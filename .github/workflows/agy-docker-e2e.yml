@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   e2e:
-    uses: FaserF/repo-template/.github/workflows/reusable-agy-e2e.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-agy-e2e.yml@v11
     with:
       mode: "ci"
       cluster_test: ${{ github.event_name != 'workflow_dispatch' || inputs.cluster_test }}
