@@ -68,6 +68,32 @@ async def async_register_auth_services(
             )
         return {"results": results}
 
+    async def _handle_recovery_action(call: ServiceCall) -> None:
+        payload = {
+            "session_id": str(call.data.get("session_id") or "active").strip(),
+            "action": str(call.data["action"]).strip().lower(),
+        }
+        for _eid, rt in iter_runtimes(hass, call.data.get("entry_id")):
+            await rt.client.async_scrum_request(
+                "POST", "api/recovery/action", payload=payload
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        "recovery_action",
+        _handle_recovery_action,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("session_id", default="active"): cv.string,
+                    vol.Required("action"): vol.In(["resume", "switch", "cancel"]),
+                }
+            ),
+        ),
+    )
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_ROTATE_ACCOUNT,
