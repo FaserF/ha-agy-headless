@@ -295,7 +295,8 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
                 "api/update-headless", payload={}, timeout=190
             )
         except CannotConnectError as err:
-            if "404" not in str(err):
+            msg = str(err).lower()
+            if "404" not in msg and "not found" not in msg:
                 raise
             data = await self._post_action("update-headless", payload={}, timeout=190)
         if isinstance(data, dict) and data.get("ok") is False:
