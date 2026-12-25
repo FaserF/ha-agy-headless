@@ -93,10 +93,11 @@ async def test_update_cache_store_defers_io_in_event_loop(tmp_path: Path) -> Non
         encoding="utf-8",
     )
 
-    store = UpdateCacheStore(cache_file)
+    store = UpdateCacheStore(cache_file, lazy=True)
     assert store._loaded is False
 
-    entry = await store.async_get("FaserF/example")
+    entry = store.get("FaserF/example")
+    assert store._loaded is True
     assert entry.etag == '"abc"'
     assert len(entry.releases) == 1
 
@@ -105,10 +106,10 @@ async def test_update_cache_store_defers_io_in_event_loop(tmp_path: Path) -> Non
         fetched_at=200.0,
         releases=[ReleaseInfo(tag_name="v1.1.0", name="1.1.0")],
     )
-    await store.async_set("FaserF/example", updated)
-    reloaded = UpdateCacheStore(cache_file)
+    store.set("FaserF/example", updated)
+    reloaded = UpdateCacheStore(cache_file, lazy=True)
     assert reloaded._loaded is False
-    assert (await reloaded.async_get("FaserF/example")).etag == '"def"'
+    assert reloaded.get("FaserF/example").etag == '"def"'
 
-    await store.async_clear("FaserF/example")
-    assert (await store.async_get("FaserF/example")).etag == ""
+    store.clear("FaserF/example")
+    assert store.get("FaserF/example").etag == ""

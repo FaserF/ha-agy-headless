@@ -26,7 +26,9 @@ async def test_client_ingress_api_url() -> None:
 
 
 @pytest.mark.asyncio
-async def test_ws_scrum_commands_registered(hass: HomeAssistant) -> None:
+async def test_ws_scrum_commands_registered() -> None:
+    hass = HomeAssistant(".")
+    hass.data.setdefault("websocket_api", {})
     async_register_ws_api(hass)
     ws_handlers = hass.data.get("websocket_api", {})
     assert "agy_headless/scrum_state" in ws_handlers

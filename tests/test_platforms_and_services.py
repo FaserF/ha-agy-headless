@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import sys
 import types
@@ -52,6 +53,7 @@ from custom_components.agy_headless.const import (  # noqa: E402
     CONF_AUTO_RESUME,
     DOMAIN,
     INSTANCE_TYPE_ADDON,
+    INSTANCE_TYPE_REMOTE,
 )
 from custom_components.agy_headless.exceptions import (  # noqa: E402
     CannotConnectError,
@@ -116,6 +118,7 @@ def _rt(eid: str = "e1") -> SimpleNamespace:
     )
     return SimpleNamespace(
         client=client,
+        instance_type=INSTANCE_TYPE_REMOTE,
         health_coordinator=h_c,
         quota_coordinator=q_c,
         device_info={"identifiers": {(DOMAIN, eid)}, "name": "NodeOne"},
@@ -177,6 +180,7 @@ def _hass(rts: dict[str, Any], entries: list[Any]) -> SimpleNamespace:
         config_entries=ce,
         services=sv,
         bus=bus,
+        loop=asyncio.get_event_loop(),
         http=SimpleNamespace(register_view=MagicMock()),
     )
     return hass

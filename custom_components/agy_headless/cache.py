@@ -66,9 +66,11 @@ class QuotaCache:
 
 
 from .cache_pool import AccountPoolCache, plan_tier_rank
+from .cache_release import GitHubReleaseCache
 
 __all__ = [
     "AccountPoolCache",
+    "GitHubReleaseCache",
     "QuotaCache",
     "_CLEARABLE_FIELDS",
     "_NON_TOS_STATUSES",

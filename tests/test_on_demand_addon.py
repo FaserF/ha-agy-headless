@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -83,7 +83,8 @@ async def test_health_coordinator_reports_sleeping_idle_when_addon_stopped() -> 
         async_get_health=AsyncMock(side_effect=CannotConnectError("refused")),
         _hassio_addon_info=AsyncMock(return_value={"state": "stopped"}),
     )
-    hc = AgyHealthCoordinator(hass, client, scan_interval=60)  # type: ignore[arg-type]
+    with patch("homeassistant.helpers.frame.report_usage"):
+        hc = AgyHealthCoordinator(hass, client, scan_interval=60)  # type: ignore[arg-type]
     hc._entry_id = eid
     data = await hc._async_update_data()
     assert data["state"] == "sleeping_idle"
