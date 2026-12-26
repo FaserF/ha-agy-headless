@@ -49,6 +49,7 @@ export async function loadAdminSettings(host: AdminHost, entryId?: string): Prom
     host._adminSettings = norm;
     host._adminRenameDraft = norm.remote_name || host._activeInst?.name || "";
     host._adminCliJson = JSON.stringify(norm.agy, null, 2);
+    void loadProvidersStatus(host, target, false);
   } catch (err) {
     host._adminError = err instanceof Error ? err.message : String(err);
   } finally {
@@ -198,6 +199,42 @@ export async function skipOsUpdates(host: AdminHost, entryId?: string, clear = f
     await host._load(true);
   } catch (err) {
     host._err = `OS update skip failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function loadProvidersStatus(host: AdminHost, entryId?: string, refresh = false): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  try {
+    const res = await host.hass.callWS<Record<string, any>>({
+      type: "agy_headless/providers_status",
+      entry_id: target,
+      refresh,
+    });
+    host._providersStatus = res && typeof res === "object" ? res : null;
+  } catch {
+    host._providersStatus = null;
+  }
+}
+
+export async function syncProviders(host: AdminHost, entryId?: string, force = false): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  host._busy = true;
+  host._err = "";
+  try {
+    const res = await host.hass.callWS<Record<string, any>>({
+      type: "agy_headless/sync_providers",
+      entry_id: target,
+      force,
+      restart_acp: true,
+    });
+    host._msg = res?.ok ? `Providers synced (${Number(res.count ?? 0)} models).` : `Provider sync skipped: ${String(res?.reason || res?.error || "unknown")}`;
+    await loadProvidersStatus(host, target, true);
+  } catch (err) {
+    host._err = `Provider sync failed: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
     host._busy = false;
   }

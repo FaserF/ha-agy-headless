@@ -20,10 +20,12 @@ import {
   forceQuotaProbe,
   installOsUpdates,
   loadAdminSettings,
+  loadProvidersStatus,
   renameNode,
   runAdminAction,
   saveAdminSettings,
   skipOsUpdates,
+  syncProviders,
   type NormalizedAdminSettings,
 } from "./admin-actions";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
@@ -130,6 +132,7 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _poolSort: PoolSort = "priority";
   @state() private _poolQuery = "";
   @state() private _adminSettings: NormalizedAdminSettings | null = null;
+  @state() private _providersStatus: Record<string, any> | null = null;
   @state() private _adminLoading = false;
   @state() private _adminSaving = false;
   @state() private _adminError = "";
@@ -258,6 +261,8 @@ export class AgyHeadlessPanel extends LitElement {
   private _checkOsUpdates(entryId?: string): Promise<void> { return checkOsUpdates(this, entryId); }
   private _installOsUpdates(entryId?: string): Promise<void> { return installOsUpdates(this, entryId); }
   private _skipOsUpdates(entryId?: string, clear = false): Promise<void> { return skipOsUpdates(this, entryId, clear); }
+  private _loadProvidersStatus(entryId?: string, refresh = false): Promise<void> { return loadProvidersStatus(this, entryId, refresh); }
+  private _syncProviders(entryId?: string, force = false): Promise<void> { return syncProviders(this, entryId, force); }
 
   render() {
     return renderPanel(this);

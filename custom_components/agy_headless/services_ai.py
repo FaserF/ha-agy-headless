@@ -460,3 +460,35 @@ async def async_register_ai_services(
             ),
         ),
     )
+
+    async def _handle_sync_providers(call: ServiceCall) -> dict[str, Any]:
+        entry_id = str(call.data.get("entry_id") or "").strip()
+        force = bool(call.data.get("force", False))
+        restart_acp = bool(call.data.get("restart_acp", True))
+        results: dict[str, Any] = {}
+        for eid, rt in hass.data.get(DOMAIN, {}).items():
+            if str(eid).startswith("_"):
+                continue
+            if entry_id and eid != entry_id:
+                continue
+            results[eid] = await rt.client.async_sync_providers(
+                force=force, restart_acp=restart_acp
+            )
+        return {"ok": bool(results), "results": results}
+
+    hass.services.async_register(
+        DOMAIN,
+        "sync_providers",
+        _handle_sync_providers,
+        supports_response=SupportsResponse.OPTIONAL,
+        schema=cast(
+            Any,
+            vol.Schema(
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Optional("force", default=False): cv.boolean,
+                    vol.Optional("restart_acp", default=True): cv.boolean,
+                }
+            ),
+        ),
+    )

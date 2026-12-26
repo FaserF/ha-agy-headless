@@ -455,3 +455,36 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             return {"ok": False, "error": str(err)}
+
+    async def async_get_provider_status(self, refresh: bool = False) -> dict[str, Any]:
+        """Fetch live or cached provider health (AGX, OmniRoute, Local Qwen) from runtime API."""
+        suffix = "api/providers/status?refresh=true" if refresh else "api/providers/status"
+        url = self._ingress_api_url(suffix)
+        try:
+            async with asyncio.timeout(15):
+                async with self._session.get(url, headers=self._headers(), allow_redirects=False) as resp:
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(f"api/providers/status unauthorized ({resp.status})")
+                    data = await resp.json() if resp.status < 500 else {}
+                    return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
+        except InvalidAuthError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            return {"ok": False, "error": str(err), "providers": {}}
+
+    async def async_sync_providers(self, *, force: bool = False, restart_acp: bool = True) -> dict[str, Any]:
+        """Trigger provider model sync & health probe on the target instance."""
+        url = self._ingress_api_url("api/omniroute/sync-models")
+        try:
+            async with asyncio.timeout(30):
+                async with self._session.post(
+                    url, headers=self._headers(), json={"force": force, "restart_acp": restart_acp}, allow_redirects=False
+                ) as resp:
+                    if resp.status in (401, 403):
+                        raise InvalidAuthError(f"api/omniroute/sync-models unauthorized ({resp.status})")
+                    data = await resp.json() if resp.status < 500 else {}
+                    return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
+        except InvalidAuthError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            return {"ok": False, "error": str(err)}

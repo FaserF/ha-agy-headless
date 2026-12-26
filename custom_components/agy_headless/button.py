@@ -29,6 +29,7 @@ async def async_setup_entry(
             AgyRestartButton(runtime, entry.entry_id),
             AgySwitchAccountButton(runtime, entry.entry_id),
             AgyResumeTaskButton(runtime, entry.entry_id),
+            AgySyncProvidersButton(runtime, entry.entry_id),
         ]
     )
 
@@ -127,3 +128,24 @@ class AgyResumeTaskButton(ButtonEntity):
         )
         await self._runtime.client.async_resume_task(conversation_id=conv_id)
         await self._runtime.health_coordinator.async_refresh()
+
+
+class AgySyncProvidersButton(ButtonEntity):
+    """Button to sync custom model providers and refresh provider health."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Sync Providers"
+    _attr_icon = "mdi:sync"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_sync_providers"
+        self._attr_device_info = runtime.device_info
+
+    async def async_press(self) -> None:
+        """Trigger provider model sync and probe health."""
+        res = await self._runtime.client.async_sync_providers(force=False, restart_acp=True)
+        if not res.get("ok"):
+            raise HomeAssistantError(
+                f"Provider sync failed: {res.get('error') or res.get('reason') or 'unknown error'}"
+            )

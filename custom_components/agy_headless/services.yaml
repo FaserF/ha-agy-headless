@@ -478,3 +478,10 @@ check_quota_reset:
   description: Check agyresets.com / geminireset.com for announced Gemini quota resets, clear exhausted quotas, and fire agy_headless_quota_reset_detected.
   fields:
     force_apply: { name: Force Apply, default: false, selector: { boolean: {} } }
+sync_providers:
+  name: Sync Model Providers
+  description: Sync curated custom model providers (AGX, OmniRoute, Local Qwen) and refresh health status.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    force: { name: Force Overwrite Curated Layout, default: false, selector: { boolean: {} } }
+    restart_acp: { name: Restart ACP After Sync, default: true, selector: { boolean: {} } }

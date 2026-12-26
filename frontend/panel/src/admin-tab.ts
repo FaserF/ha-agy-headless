@@ -37,6 +37,8 @@ export interface AdminTabOptions {
   onOsCheck?: (entryId: string) => void;
   onOsInstall?: (entryId: string) => void;
   onOsSkip?: (entryId: string, clear: boolean) => void;
+  providersStatus?: Record<string, any> | null;
+  onSyncProviders?: (entryId: string) => void;
 }
 
 export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
@@ -66,6 +68,9 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
         ),
         actions: html`
           <button class="ha-ui-btn" ?disabled=${opts.loading || disabled} @click=${opts.onReload}>Reload</button>
+          ${opts.onSyncProviders
+            ? html`<button class="ha-ui-btn" ?disabled=${disabled || !inst.healthy} @click=${() => opts.onSyncProviders?.(inst.entry_id)}>Sync Providers</button>`
+            : nothing}
           <button class="ha-ui-btn primary" ?disabled=${disabled || !inst.healthy} @click=${() => opts.onForceQuota(inst.entry_id)}>Force Quota</button>
         `,
       })}
@@ -88,6 +93,23 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
         ? html`<div class="ha-glass-card ha-card-danger">
             <strong class="ha-text-neg agy-fs-sm">Settings error:</strong>
             <span class="agy-fs-sm agy-ml-6">${opts.error}</span>
+          </div>`
+        : nothing}
+
+      ${opts.providersStatus?.providers
+        ? html`<div class="ha-glass-card ha-row-wrap">
+            <span class="agy-fs-xs agy-fw-600">Providers:</span>
+            ${Object.entries(opts.providersStatus.providers as Record<string, any>).map(([key, info]) => {
+              const status = String(info?.status || "unknown");
+              const tone = status === "online" ? "pos" : status === "sleeping_on_demand" ? "warn" : "neg";
+              return renderStatusPill(`${key}: ${status}`, tone);
+            })}
+            ${opts.providersStatus.proxyUp !== undefined
+              ? renderStatusPill(
+                  `proxy: ${opts.providersStatus.proxyUp ? "up" : "down"}`,
+                  opts.providersStatus.proxyUp ? "pos" : "neg",
+                )
+              : nothing}
           </div>`
         : nothing}
 
@@ -219,7 +241,24 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
               ></textarea>
             </div>
 
-            <div class="pool-grid">
+            ${opts.providersStatus?.providers
+        ? html`<div class="ha-glass-card ha-row-wrap">
+            <span class="agy-fs-xs agy-fw-600">Providers:</span>
+            ${Object.entries(opts.providersStatus.providers as Record<string, any>).map(([key, info]) => {
+              const status = String(info?.status || "unknown");
+              const tone = status === "online" ? "pos" : status === "sleeping_on_demand" ? "warn" : "neg";
+              return renderStatusPill(`${key}: ${status}`, tone);
+            })}
+            ${opts.providersStatus.proxyUp !== undefined
+              ? renderStatusPill(
+                  `proxy: ${opts.providersStatus.proxyUp ? "up" : "down"}`,
+                  opts.providersStatus.proxyUp ? "pos" : "neg",
+                )
+              : nothing}
+          </div>`
+        : nothing}
+
+      <div class="pool-grid">
               <div class="ha-glass-card">
                 <div class="ha-row-between agy-mb-8">
                   <div class="ha-hero-eyebrow">Plugins (${st?.plugins.length ?? 0}) & Skills (${st?.skills.length ?? 0})</div>

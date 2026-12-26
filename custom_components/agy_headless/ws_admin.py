@@ -339,6 +339,70 @@ async def ws_os_updates_skip(
     )
 
 
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/providers_status",
+            vol.Required("entry_id"): str,
+            vol.Optional("refresh", default=False): bool,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_providers_status(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return cached or refreshed provider health (AGX, OmniRoute, Local Qwen)."""
+    entry_id = str(msg["entry_id"])
+    rt = _get_runtime(hass, entry_id)
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
+        return
+    try:
+        res = await rt.client.async_get_provider_status(refresh=bool(msg.get("refresh", False)))
+    except AgyHeadlessError as err:
+        connection.send_error(msg["id"], "request_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"entry_id": entry_id, **res})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/sync_providers",
+            vol.Required("entry_id"): str,
+            vol.Optional("force", default=False): bool,
+            vol.Optional("restart_acp", default=True): bool,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_sync_providers(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Trigger provider model sync and return updated provider health."""
+    entry_id = str(msg["entry_id"])
+    rt = _get_runtime(hass, entry_id)
+    if rt is None:
+        connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
+        return
+    try:
+        res = await rt.client.async_sync_providers(
+            force=bool(msg.get("force", False)),
+            restart_acp=bool(msg.get("restart_acp", True)),
+        )
+    except AgyHeadlessError as err:
+        connection.send_error(msg["id"], "request_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"entry_id": entry_id, **res})
+
+
 def async_register_admin_ws(hass: HomeAssistant) -> None:
     """Register Fleet Admin WebSocket commands."""
     for cmd in (
@@ -349,5 +413,7 @@ def async_register_admin_ws(hass: HomeAssistant) -> None:
         ws_os_updates_check,
         ws_os_updates_install,
         ws_os_updates_skip,
+        ws_providers_status,
+        ws_sync_providers,
     ):
         websocket_api.async_register_command(hass, cmd)
