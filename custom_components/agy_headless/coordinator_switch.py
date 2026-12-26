@@ -298,6 +298,8 @@ class AutoSwitchMixin:
         data["tos_status"] = "ok"
         data["tos_healthy"] = True
         data["backoff_state"] = "active"
+        if isinstance(res, dict) and "resumed_chats_count" in res:
+            data["resumed_chats_count"] = res.get("resumed_chats_count")
         self._last_active_account = actual_to
         self._last_health_exhausted_key = None
         self.emit_account_switched(cur, actual_to, reason, data)

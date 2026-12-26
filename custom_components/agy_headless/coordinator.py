@@ -293,6 +293,25 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         to_l = str(to_email or "").strip().lower()
         if to_l:
             self._last_emitted_account = to_l
+        pool_summary = self._account_pool.summary()
+        healthy_cnt = pool_summary.get("healthy_accounts")
+        if healthy_cnt is None:
+            healthy_cnt = snap.get("healthy_accounts")
+        total_cnt = pool_summary.get("total_accounts")
+        if total_cnt is None:
+            total_cnt = snap.get("total_accounts")
+        is_last_account = (
+            int(healthy_cnt) <= 1 if isinstance(healthy_cnt, int) else False
+        )
+        resumed_cnt = snap.get("resumed_chats_count")
+        if resumed_cnt is None:
+            last_sw = snap.get("last_account_switch")
+            if isinstance(last_sw, dict):
+                resumed_cnt = last_sw.get("resumed_chats_count")
+        try:
+            resumed_chats_count = max(0, int(resumed_cnt or 0))
+        except (TypeError, ValueError):
+            resumed_chats_count = 0
         self.hass.bus.async_fire(
             f"{DOMAIN}_account_switched",
             {
@@ -307,8 +326,14 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 "claude_rem": target_info.get("claude_rem"),
                 "gemini_reset": target_info.get("gemini_reset")
                 or snap.get("gemini_reset"),
-                "healthy_accounts": snap.get("healthy_accounts"),
-                "total_accounts": snap.get("total_accounts"),
+                "healthy_accounts": healthy_cnt,
+                "total_accounts": total_cnt,
+                "is_last_account": is_last_account,
+                "next_account_ready": pool_summary.get("next_account_ready")
+                or snap.get("next_account_ready"),
+                "next_available_account": pool_summary.get("next_available_account")
+                or snap.get("next_available_account"),
+                "resumed_chats_count": resumed_chats_count,
                 "remote_control_url": chooser_url,
             },
         )

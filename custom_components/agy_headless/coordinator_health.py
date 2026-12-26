@@ -149,7 +149,27 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             and sw.get("event_id") != self._last_switch_event_id
         ):
             if self._last_switch_event_id is not None:
-                self.hass.bus.async_fire(f"{DOMAIN}_account_switched", dict(sw))
+                payload = dict(sw)
+                rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+                qc = getattr(rt, "quota_coordinator", None)
+                if qc is not None:
+                    payload.setdefault("node_name", getattr(qc, "_node_name", self._entry_id))
+                    pool = getattr(qc, "_account_pool", None)
+                    if pool is not None:
+                        ps = pool.summary()
+                        h_cnt = ps.get("healthy_accounts")
+                        payload.setdefault("healthy_accounts", h_cnt)
+                        payload.setdefault("total_accounts", ps.get("total_accounts"))
+                        payload.setdefault(
+                            "is_last_account",
+                            int(h_cnt) <= 1 if isinstance(h_cnt, int) else False,
+                        )
+                        payload.setdefault("next_account_ready", ps.get("next_account_ready"))
+                        payload.setdefault(
+                            "next_available_account", ps.get("next_available_account")
+                        )
+                payload.setdefault("resumed_chats_count", 0)
+                self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
             self._last_switch_event_id = str(sw["event_id"])
         auth = data.get("last_auth_issue")
         if (
