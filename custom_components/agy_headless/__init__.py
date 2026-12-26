@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .pii_migration import async_sanitize_entry_and_registry
+
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable

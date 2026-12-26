@@ -25,7 +25,7 @@
   "issue_tracker": "https://github.com/FaserF/ha-agy-headless/issues",
   "quality_scale": "silver",
   "requirements": [],
-  "version": "1.6.3-dev0",
+  "version": "1.6.3",
   "zeroconf": [
     {
       "type": "_agy-headless._tcp.local."
