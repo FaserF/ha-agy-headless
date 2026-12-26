@@ -37,6 +37,20 @@ from .coordinator import AgyHealthCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 
+def _extract_session_id(raw: Any) -> str | None:
+    """Extract a bounded string session ID from a scalar or ACP dict payload."""
+    if isinstance(raw, dict):
+        candidate = raw.get("sessionId") or raw.get("session_id") or raw.get("id")
+    else:
+        candidate = raw
+    if not isinstance(candidate, str):
+        return None
+    cleaned = candidate.strip()
+    if not cleaned or len(cleaned) > 256:
+        return None
+    return cleaned
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -134,7 +148,7 @@ class AgyConversationEntity(
                 reason=reason,
             )
             if isinstance(data, dict) and data.get("ok", True):
-                self._active_session_id = data.get("session_id")
+                self._active_session_id = _extract_session_id(data.get("session_id"))
                 self._message_count = 0
                 self._history.clear()
                 self.async_write_ha_state()
@@ -181,8 +195,9 @@ class AgyConversationEntity(
                 timeout=90,
             )
             if isinstance(data, dict):
-                if data.get("session_id"):
-                    self._active_session_id = str(data["session_id"])
+                sid = _extract_session_id(data.get("session_id"))
+                if sid:
+                    self._active_session_id = sid
                 if data.get("ok"):
                     reply = str(
                         data.get("text")
