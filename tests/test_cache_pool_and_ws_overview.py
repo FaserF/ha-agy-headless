@@ -116,7 +116,7 @@ def test_account_pool_family_groups_and_next_ready() -> None:
     rst, em = pool.next_ready_account(now=1798200000.0)
     assert em == "b@example.com"
     assert rst == "2026-12-26T08:00:00Z"
-    summary = pool.summary()
+    summary = pool.summary(now=1798200000.0)
     assert "accounts_summary" in summary
     assert "a@example.com" in summary["accounts_summary"]
     assert summary["next_available_account"] == "b@example.com"

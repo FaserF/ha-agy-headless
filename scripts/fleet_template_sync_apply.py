@@ -135,8 +135,8 @@ def apply_sync_to_clone(
                 loaded = yaml.safe_load(hermes_yml.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
                     hermes_cfg = loaded
-            except yaml.YAMLError:
-                pass
+            except yaml.YAMLError as err:
+                log.debug("Ignoring invalid YAML in %s: %s", hermes_yml, err)
 
         has_custom_ci = bool(hermes_cfg.get("custom_ci"))
         ci_path = workflows_dir / "ci.yml"

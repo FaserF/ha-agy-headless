@@ -324,6 +324,8 @@ export function renderPanel(host: any) {
                       onOsCheck: (entryId) => void host._checkOsUpdates(entryId),
                       onOsInstall: (entryId) => void host._installOsUpdates(entryId),
                       onOsSkip: (entryId, clear) => void host._skipOsUpdates(entryId, clear),
+                      providersStatus: host._providersStatus,
+                      onSyncProviders: (entryId) => void host._syncProviders(entryId),
                     })
                 : host._tab === "diagnostics"
                   ? renderDiagnostics(host)

@@ -9,11 +9,11 @@ and modern BaseOptionsFlow with collapsible sections & categorized menus.
 from __future__ import annotations
 
 import logging
-
-_LOGGER = logging.getLogger(__name__)
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+_LOGGER = logging.getLogger(__name__)
 
 try:
     import probatio as vol

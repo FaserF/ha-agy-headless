@@ -432,7 +432,7 @@ class AccountPoolCache:
                     earliest = (rst_ts, rst.strip(), email)
         return (earliest[1], earliest[2]) if earliest else (None, None)
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self, now: float | None = None) -> dict[str, Any]:
         """Compute fleet-wide account summary for sensors & attributes."""
         healthy = [
             em
@@ -443,7 +443,7 @@ class AccountPoolCache:
         ]
         groups = self.family_groups()
         email_to_group = {em: gid for gid, members in groups.items() for em in members}
-        next_rst, next_em = self.next_ready_account()
+        next_rst, next_em = self.next_ready_account(now=now)
         return {
             "healthy_accounts": len(healthy),
             "total_accounts": len(self._accounts),
