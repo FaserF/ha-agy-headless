@@ -101,7 +101,10 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                     data = await resp.json()
                     return data.get("data", data) if isinstance(data, dict) else {}
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise CannotConnectError(f"Connection failed for {url}") from err
+            detail = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+            raise CannotConnectError(
+                f"Connection failed for {url} ({detail}) — verify the node is online and reachable"
+            ) from err
 
     async def _hassio_addon_info(self) -> dict[str, Any]:
         """Query add-on metadata via official HA hassio SupervisorClient (never raw SUPERVISOR_TOKEN)."""

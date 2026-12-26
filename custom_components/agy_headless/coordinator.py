@@ -33,11 +33,12 @@ from .exceptions import (
     AgyHeadlessError,
     CooldownActiveError,
     RateLimitedError,
+    is_unreachable_error,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-from .coordinator_health import AgyHealthCoordinator  # noqa: E402
+from .coordinator_health import AgyHealthCoordinator, UpdateFailedUnreachable  # noqa: E402
 from .coordinator_switch import AutoSwitchMixin  # noqa: E402
 
 
@@ -481,17 +482,12 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             await self._async_save_cache()
             return payload
         except AgyHeadlessError as err:
-            err_payload = {
-                "tos_status": "error",
-                "tos_healthy": True,
-                "backoff_state": "backoff",
-                "reason": str(err),
-            }
-            self._cache.set_negative(
-                "quota", err_payload, min(self.negative_cache_seconds, 900)
-            )
+            unreachable = is_unreachable_error(err)
+            reason = f"{err} (node may be offline or sleeping; will retry automatically)" if unreachable and "offline" not in str(err).lower() else str(err)
+            err_payload = {"tos_status": "error", "tos_healthy": True, "backoff_state": "backoff", "reason": reason}
+            self._cache.set_negative("quota", err_payload, min(self.negative_cache_seconds, 900))
             await self._async_save_cache()
-            raise UpdateFailed(str(err)) from err
+            raise (UpdateFailedUnreachable(reason) if unreachable else UpdateFailed(reason)) from err
 
 
 __all__ = ["AgyHealthCoordinator", "AgyQuotaCoordinator"]

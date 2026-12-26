@@ -24,7 +24,7 @@ from .const import (
     INSTANCE_TYPE_ADDON,
     MIN_HEALTH_SCAN_INTERVAL,
 )
-from .exceptions import AgyHeadlessError
+from .exceptions import AgyHeadlessError, is_unreachable_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,11 +103,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "on_demand_sleeping": True,
                         "last_activity_ts": self.last_activity_ts,
                     }
-            err_str = str(err).lower()
-            if any(
-                k in err_str
-                for k in ("connection", "timeout", "unreachable", "refused")
-            ):
+            if is_unreachable_error(err):
                 raise UpdateFailedUnreachable(str(err)) from err
             raise UpdateFailed(str(err)) from err
         if self.last_started_ts is None:
