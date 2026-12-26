@@ -188,6 +188,10 @@ export class AgyHeadlessPanel extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     globalThis.window?.removeEventListener("keydown", this._onKeyDown);
+    if (this._searchTimer) {
+      globalThis.clearTimeout(this._searchTimer);
+      this._searchTimer = undefined;
+    }
     this._scrollChrome?.detach();
     this._silentRefresh?.stop();
   }

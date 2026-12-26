@@ -23,7 +23,7 @@ export const panelStyles = [
   ...haChatStyles,
   css`
     .agy-badge-dim { opacity: 0.7; margin-left: 4px; }
-    .agy-dim { opacity: 0.65; }
+    .agy-dim { opacity: 0.8; }
     .agy-center { text-align: center; }
     .agy-m-0 { margin: 0; }
     .agy-mb-0 { margin-bottom: 0; }
@@ -89,13 +89,12 @@ export const panelStyles = [
     .quota-fill.warn {
       background: var(--warn);
     }
+    :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent, #3b82f6);
+      outline-offset: 2px;
+    }
     .quota-fill.neg {
       background: var(--neg);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .quota-fill {
-        transition: none;
-      }
     }
     .ha-row-between {
       display: flex;
@@ -203,15 +202,11 @@ export const panelStyles = [
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .quota-fill,
-      .ha-spin {
-        transition: none;
-        animation: none;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .quota-fill {
-        transition: none;
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
       }
     }
   `,

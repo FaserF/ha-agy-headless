@@ -118,7 +118,7 @@ export function renderOsUpdatesCard(opts: OsUpdatesCardOptions): TemplateResult 
             <div style="margin-top:10px;overflow-x:auto">
               <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
                 <thead>
-                  <tr style="text-align:left;opacity:0.7;border-bottom:1px solid var(--ha-ui-glass-border)">
+                  <tr style="text-align:left;opacity:0.85;border-bottom:1px solid var(--ha-ui-glass-border)">
                     <th style="padding:5px 8px">Source</th>
                     <th style="padding:5px 8px">Package</th>
                     <th style="padding:5px 8px">Version</th>
@@ -155,7 +155,7 @@ export function renderOsUpdatesCard(opts: OsUpdatesCardOptions): TemplateResult 
 
       ${lastInstall?.at
         ? html`
-            <div class="ha-hero-sub" style="margin-top:8px;font-size:0.74rem;opacity:0.8">
+            <div class="ha-hero-sub" style="margin-top:8px;font-size:0.74rem;opacity:0.85">
               Last install ${formatAge(lastInstall.at)}:
               ${lastInstall.ok ? "succeeded" : `error (${lastInstall.error || "unknown"})`}
               ${lastInstall.upgraded?.length ? ` · ${lastInstall.upgraded.length} upgraded` : ""}
