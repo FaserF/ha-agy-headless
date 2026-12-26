@@ -492,3 +492,6 @@ async def async_register_ai_services(
             ),
         ),
     )
+    from .services_permissions import async_register_permission_services
+
+    await async_register_permission_services(hass, iter_runtimes)

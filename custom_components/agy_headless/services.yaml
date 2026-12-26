@@ -485,3 +485,16 @@ sync_providers:
     entry_id: { name: Entry ID, selector: { text: {} } }
     force: { name: Force Overwrite Curated Layout, default: false, selector: { boolean: {} } }
     restart_acp: { name: Restart ACP After Sync, default: true, selector: { boolean: {} } }
+list_permissions:
+  name: List Pending Permissions
+  description: List pending permission requests from AGY Headless nodes.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+respond_permission:
+  name: Respond to Permission Request
+  description: Allow, deny, or reply to a pending AGY Headless permission request.
+  fields:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    request_id: { name: Request ID, required: true, selector: { text: {} } }
+    decision: { name: Decision, required: true, selector: { select: { options: [allow, deny, reply] } } }
+    answer: { name: Answer, selector: { text: {} } }

@@ -375,3 +375,25 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
         return await self._post_action(
             "api/os-updates/install", payload={}, timeout=600
         )
+
+    async def async_list_permissions(self) -> list[dict[str, Any]]:
+        """List pending permission requests from the AGY Headless daemon."""
+        await self.async_resolve_base_url()
+        res = await self.async_scrum_request("GET", "api/permissions")
+        if isinstance(res, dict):
+            perms = res.get("permissions", [])
+            return perms if isinstance(perms, list) else []
+        return res if isinstance(res, list) else []
+
+    async def async_respond_permission(
+        self, request_id: str, decision: str, answer: str | None = None
+    ) -> dict[str, Any]:
+        """Respond to a pending permission request on the AGY Headless daemon."""
+        await self.async_resolve_base_url()
+        payload: dict[str, Any] = {"decision": decision}
+        if answer is not None:
+            payload["answer"] = answer
+        res = await self.async_scrum_request(
+            "POST", f"api/permissions/{request_id}/respond", payload=payload
+        )
+        return res if isinstance(res, dict) else {"ok": True}

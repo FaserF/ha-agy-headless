@@ -34,6 +34,7 @@ from .const import (
     CONF_AUTO_REPLY_ENABLED,
     CONF_COMPACT_THRESHOLD_PCT,
     CONF_EXCLUDED_ACCOUNTS,
+    CONF_HERMES_MANAGED_AUTO_REPLY,
     CONF_IDLE_AUTO_REPLY_MINUTES,
     CONF_MAX_AUTO_RETRIES,
     CONF_OMNIROUTE_MODEL,
@@ -341,6 +342,17 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not dry_run:
                 self.hass.bus.async_fire(f"{DOMAIN}_approval_required", payload)
             return {**payload, "kind": "approval_required", "dry_run": dry_run}
+        if cfg.get(CONF_HERMES_MANAGED_AUTO_REPLY, False):
+            payload = {
+                "entry_id": eid,
+                "runtime": runtime,
+                "session_id": sid,
+                "question": question[:300],
+                "delegated_to": "hermes",
+            }
+            if not dry_run:
+                self.hass.bus.async_fire(f"{DOMAIN}_approval_required", payload)
+            return {**payload, "kind": "delegated_to_hermes", "dry_run": dry_run}
         if not cfg.get(CONF_AUTO_REPLY_ENABLED, True):
             return {
                 "entry_id": eid,

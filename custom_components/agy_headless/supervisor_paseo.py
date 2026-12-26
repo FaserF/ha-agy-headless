@@ -21,6 +21,7 @@ from .const import (
     CONF_AUTO_REPLY_ENABLED,
     CONF_COMPACT_THRESHOLD_PCT,
     CONF_EXCLUDED_ACCOUNTS,
+    CONF_HERMES_MANAGED_AUTO_REPLY,
     CONF_IDLE_AUTO_REPLY_MINUTES,
     CONF_MAX_AUTO_RETRIES,
     CONF_OMNIROUTE_MODEL,
@@ -31,6 +32,7 @@ from .const import (
     DEFAULT_AUTO_HEAL_ERRORS,
     DEFAULT_AUTO_REPLY_ENABLED,
     DEFAULT_COMPACT_THRESHOLD_PCT,
+    DEFAULT_HERMES_MANAGED_AUTO_REPLY,
     DEFAULT_IDLE_AUTO_REPLY_MINUTES,
     DEFAULT_MAX_AUTO_RETRIES,
     DEFAULT_OMNIROUTE_MODEL,
@@ -57,6 +59,7 @@ def get_supervisor_config(
         CONF_SUPERVISOR_ENABLED: DEFAULT_SUPERVISOR_ENABLED,
         CONF_SUPERVISOR_INTERVAL_SECONDS: DEFAULT_SUPERVISOR_INTERVAL_SECONDS,
         CONF_AUTO_REPLY_ENABLED: DEFAULT_AUTO_REPLY_ENABLED,
+        CONF_HERMES_MANAGED_AUTO_REPLY: DEFAULT_HERMES_MANAGED_AUTO_REPLY,
         CONF_IDLE_AUTO_REPLY_MINUTES: DEFAULT_IDLE_AUTO_REPLY_MINUTES,
         CONF_OMNIROUTE_MODEL: DEFAULT_OMNIROUTE_MODEL,
         CONF_AUTO_COMPACT_ENABLED: DEFAULT_AUTO_COMPACT_ENABLED,
@@ -124,13 +127,16 @@ def list_paseo_candidates(hass: HomeAssistant) -> list[dict[str, Any]]:
             **_safe_dict(getattr(entry, "options", {})),
         }
         rt = paseo_data.get(entry.entry_id) if isinstance(paseo_data, dict) else None
-        coord = getattr(rt, "coordinator", None) or getattr(
-            rt, "health_coordinator", None
-        )
+        if isinstance(rt, dict):
+            coord = rt.get("coordinator") or rt.get("health_coordinator")
+            has_rt_keys = any(k in rt for k in ("coordinator", "health_coordinator", "client"))
+        else:
+            coord = getattr(rt, "coordinator", None) or getattr(rt, "health_coordinator", None)
+            has_rt_keys = False
         data = (
             _safe_dict(getattr(coord, "data", None))
             if coord is not None
-            else (_safe_dict(rt) if isinstance(rt, dict) else {})
+            else (_safe_dict(rt) if isinstance(rt, dict) and not has_rt_keys else {})
         )
         base_url = (
             str(cfg.get("url") or cfg.get("base_url") or data.get("url") or "")
@@ -197,27 +203,33 @@ async def async_dispatch_paseo_task(
 ) -> dict[str, Any]:
     """Dispatch a task/reply to a Paseo candidate via client, HTTP, or HA service."""
     rt = candidate.get("runtime_obj")
-    client = getattr(rt, "client", None) if rt is not None else None
+    client = (
+        rt.get("client") if isinstance(rt, dict) else getattr(rt, "client", None)
+    ) if rt is not None else None
     if client is not None:
-        for method_name in (
-            "async_run_prompt",
-            "async_send_prompt",
-            "async_create_agent",
-        ):
+        if session_id and callable(getattr(client, "async_send_agent_prompt", None)):
+            try:
+                res = await client.async_send_agent_prompt(agent_id=session_id, prompt=prompt)
+                return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Paseo client.async_send_agent_prompt failed: %s", err)
+        elif not session_id and callable(getattr(client, "async_create_agent", None)):
+            try:
+                res = await client.async_create_agent(
+                    title=title or "Supervisor Task", initial_prompt=prompt
+                )
+                return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Paseo client.async_create_agent failed: %s", err)
+        for method_name in ("async_run_prompt", "async_send_prompt"):
             fn = getattr(client, method_name, None)
             if callable(fn):
                 try:
                     kwargs: dict[str, Any] = {"prompt": prompt}
-                    if method_name != "async_create_agent" and session_id:
+                    if session_id:
                         kwargs["session_id"] = session_id
-                    if method_name == "async_create_agent" and title:
-                        kwargs["title"] = title
                     res = await fn(**kwargs)
-                    return (
-                        dict(res)
-                        if isinstance(res, dict)
-                        else {"ok": True, "result": res}
-                    )
+                    return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.debug("Paseo client.%s failed: %s", method_name, err)
     base_url = str(candidate.get("base_url") or "").strip().rstrip("/")
@@ -251,15 +263,35 @@ async def async_dispatch_paseo_task(
         except (aiohttp.ClientError, TimeoutError) as err:
             return {"ok": False, "error": str(err)}
     services = getattr(hass, "services", None)
-    if services is not None and services.has_service("paseo", "send_prompt"):
-        try:
-            await services.async_call(
-                "paseo",
-                "send_prompt",
-                {"entry_id": candidate["entry_id"], "prompt": prompt},
-                blocking=True,
-            )
-            return {"ok": True, "runtime": "paseo", "via": "service"}
-        except Exception as err:  # noqa: BLE001
-            return {"ok": False, "error": str(err)}
+    if services is not None:
+        if session_id and services.has_service("paseo", "send_prompt"):
+            try:
+                await services.async_call(
+                    "paseo",
+                    "send_prompt",
+                    {
+                        "config_entry_id": candidate["entry_id"],
+                        "agent_id": session_id,
+                        "prompt": prompt,
+                    },
+                    blocking=True,
+                )
+                return {"ok": True, "runtime": "paseo", "via": "service"}
+            except Exception as err:  # noqa: BLE001
+                return {"ok": False, "error": str(err)}
+        if not session_id and services.has_service("paseo", "execute_task"):
+            try:
+                await services.async_call(
+                    "paseo",
+                    "execute_task",
+                    {
+                        "config_entry_id": candidate["entry_id"],
+                        "title": title or "Supervisor Task",
+                        "prompt": prompt,
+                    },
+                    blocking=True,
+                )
+                return {"ok": True, "runtime": "paseo", "via": "service"}
+            except Exception as err:  # noqa: BLE001
+                return {"ok": False, "error": str(err)}
     return {"ok": False, "error": "paseo_dispatch_unavailable"}

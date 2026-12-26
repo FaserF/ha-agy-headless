@@ -30,6 +30,7 @@ from .const import (
     CONF_HA_CHAT_PROJECT_NAME,
     CONF_HA_CHAT_ROTATE_AFTER_MESSAGES,
     CONF_HEALTH_SCAN_INTERVAL,
+    CONF_HERMES_MANAGED_AUTO_REPLY,
     CONF_IDLE_AUTO_REPLY_MINUTES,
     CONF_JITTER_SECONDS,
     CONF_MAX_AUTO_RETRIES,
@@ -66,6 +67,7 @@ from .const import (
     DEFAULT_HA_CHAT_PROJECT_NAME,
     DEFAULT_HA_CHAT_ROTATE_AFTER_MESSAGES,
     DEFAULT_HEALTH_SCAN_INTERVAL,
+    DEFAULT_HERMES_MANAGED_AUTO_REPLY,
     DEFAULT_IDLE_AUTO_REPLY_MINUTES,
     DEFAULT_JITTER_SECONDS,
     DEFAULT_MAX_AUTO_RETRIES,
@@ -222,12 +224,8 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                     )
                 ),
             ): vol.All(vol.Coerce(int), vol.Range(min=30, max=1800)),
-            vol.Optional(
-                CONF_AUTO_REPLY_ENABLED,
-                default=bool(
-                    defaults.get(CONF_AUTO_REPLY_ENABLED, DEFAULT_AUTO_REPLY_ENABLED)
-                ),
-            ): bool,
+            vol.Optional(CONF_AUTO_REPLY_ENABLED, default=bool(defaults.get(CONF_AUTO_REPLY_ENABLED, DEFAULT_AUTO_REPLY_ENABLED))): bool,
+            vol.Optional(CONF_HERMES_MANAGED_AUTO_REPLY, default=bool(defaults.get(CONF_HERMES_MANAGED_AUTO_REPLY, DEFAULT_HERMES_MANAGED_AUTO_REPLY))): bool,
             vol.Optional(
                 CONF_IDLE_AUTO_REPLY_MINUTES,
                 default=int(

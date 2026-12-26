@@ -22,6 +22,7 @@ from .ws_chat import (
     ws_session_history,
     ws_sessions,
 )
+from .ws_permissions import ws_list_permissions, ws_respond_permission
 from .ws_quota import (
     ws_cluster_rebalance,
     ws_cluster_sync_tokens,
@@ -402,6 +403,8 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_session_action,
         ws_cleanup_sessions,
         ws_compact_session,
+        ws_list_permissions,
+        ws_respond_permission,
         ws_send_prompt,
         ws_oauth_login,
         ws_usage,
