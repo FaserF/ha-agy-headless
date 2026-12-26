@@ -349,6 +349,71 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow updating connection endpoint and token without removing the entry."""
+        errors: dict[str, str] = {}
+        reconfigure_entry = self._get_reconfigure_entry()
+        current = {**reconfigure_entry.data, **reconfigure_entry.options}
+        if user_input is not None:
+            candidate = {**current, **user_input}
+            instance_type = str(
+                candidate.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_REMOTE)
+            )
+            addon_slug = str(candidate.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG)).strip()
+            status_url = str(candidate.get(CONF_STATUS_URL, "")).strip()
+            api_token = str(candidate.get(CONF_API_TOKEN, "")).strip()
+            client = AgyHeadlessClient(
+                session=async_get_clientsession(self.hass),
+                instance_type=instance_type,
+                addon_slug=addon_slug,
+                status_url=status_url,
+                api_token=api_token,
+                fallback_provider=str(
+                    candidate.get(CONF_FALLBACK_PROVIDER, DEFAULT_FALLBACK_PROVIDER)
+                ),
+                hass=self.hass,
+            )
+            try:
+                await client.async_get_health()
+            except InvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except CannotConnectError:
+                errors["base"] = "cannot_connect"
+            else:
+                updates: dict[str, Any] = {
+                    CONF_INSTANCE_TYPE: instance_type,
+                    CONF_ADDON_SLUG: addon_slug,
+                    CONF_STATUS_URL: status_url,
+                    CONF_API_TOKEN: api_token,
+                }
+                return self.async_update_reload_and_abort(
+                    reconfigure_entry, data_updates=updates
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_INSTANCE_TYPE,
+                    default=str(current.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_REMOTE)),
+                ): vol.In([INSTANCE_TYPE_ADDON, INSTANCE_TYPE_REMOTE]),
+                vol.Optional(
+                    CONF_ADDON_SLUG,
+                    default=str(current.get(CONF_ADDON_SLUG, DEFAULT_ADDON_SLUG)),
+                ): str,
+                vol.Optional(
+                    CONF_STATUS_URL, default=str(current.get(CONF_STATUS_URL, ""))
+                ): str,
+                vol.Optional(
+                    CONF_API_TOKEN, default=str(current.get(CONF_API_TOKEN, ""))
+                ): str,
+            }
+        )
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=cast(Any, schema), errors=errors
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(

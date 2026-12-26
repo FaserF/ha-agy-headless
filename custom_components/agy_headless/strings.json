@@ -40,6 +40,43 @@
           "start_timeout_seconds": "Start Ready Timeout (Seconds)",
           "auto_wake_on_dispatch": "Auto-Wake Add-on on Dispatch/Chat",
           "keep_awake": "Keep Add-on Awake"
+        },
+        "data_description": {
+          "name": "Friendly name shown for this instance in Home Assistant.",
+          "instance_type": "Choose 'addon' for the local Supervisor app or 'remote' for an external Docker/host instance.",
+          "addon_slug": "Home Assistant Supervisor slug for the Antigravity Headless add-on.",
+          "status_url": "HTTP endpoint returning /status JSON for remote instances (optional for local add-on).",
+          "api_token": "Optional Bearer token sent in the Authorization header when contacting the instance.",
+          "enable_quota_probe": "Periodically read quota, account pool, and ToS status from the instance.",
+          "health_scan_interval": "How often to poll local health status (in seconds; minimum 30).",
+          "quota_scan_interval": "How often to refresh cached status and quota metrics (in seconds; minimum 30).",
+          "refresh_cooldown": "Minimum delay between manual quota refreshes (in seconds; minimum 15).",
+          "negative_cache_seconds": "How long to cache error or HTTP 429 backoff responses before retrying (in seconds).",
+          "jitter_seconds": "Maximum random delay added to polling intervals to spread requests (in seconds).",
+          "fallback_provider": "Fallback provider name reported when primary quota is exhausted (e.g. omniroute or none).",
+          "allow_free_accounts": "Permit free-tier Google accounts to be selected during automatic account switching.",
+          "free_tier_scan_interval": "Interval between re-checks of free-tier accounts (in seconds; default 7 days).",
+          "mcp_enabled": "Expose the Fleet MCP server endpoint at /api/agy_headless/mcp.",
+          "mcp_api_token": "Bearer token protecting the Fleet MCP endpoint (auto-generated when left empty).",
+          "mcp_read_only": "Restrict Fleet MCP tools to read-only inspection without mutating actions.",
+          "supervisor_enabled": "Run the central fleet supervisor loop for health recovery and idle checks.",
+          "supervisor_interval_seconds": "How often the fleet supervisor evaluates active nodes (30-1800 seconds).",
+          "auto_reply_enabled": "Automatically answer idle pending questions via OmniRoute when enabled.",
+          "idle_auto_reply_minutes": "Minutes a session must wait idle before auto-reply triggers.",
+          "omniroute_model": "OmniRoute model identifier used for idle question auto-replies.",
+          "auto_compact_enabled": "Automatically compact long sessions once they cross the context threshold.",
+          "compact_threshold_pct": "Context window usage percentage that triggers automatic compaction (40-95%).",
+          "auto_heal_errors": "Automatically retry sessions that fail due to transient network or upstream errors.",
+          "max_auto_retries": "Maximum automatic retry attempts per session per hour (0-10).",
+          "excluded_accounts": "Comma-separated account emails skipped by automatic account switching.",
+          "preferred_domains": "Comma-separated domain tags preferred when routing tasks to this node.",
+          "on_demand_enabled": "Allow the Supervisor add-on to stop when idle and wake automatically on demand.",
+          "idle_stop_enabled": "Automatically stop the add-on after the configured idle period.",
+          "idle_stop_minutes": "Minutes of inactivity before the add-on is stopped automatically.",
+          "startup_grace_minutes": "Grace period after add-on startup during which idle auto-stop is suppressed.",
+          "start_timeout_seconds": "Seconds to wait for the add-on HTTP endpoint to become ready after starting.",
+          "auto_wake_on_dispatch": "Start the sleeping add-on automatically when dispatching tasks or chat messages.",
+          "keep_awake": "Temporarily prevent idle auto-stop while keeping the add-on running."
         }
       },
       "reauth_confirm": {
@@ -48,6 +85,10 @@
         "data": {
           "api_token": "Bearer API Token (optional)",
           "oauth_json": "OAuth Token JSON (optional)"
+        },
+        "data_description": {
+          "api_token": "Updated Bearer token for authenticating against the instance (optional).",
+          "oauth_json": "Paste valid antigravity-oauth-token JSON to re-authenticate the Google account (optional)."
         }
       },
       "privacy": {
@@ -57,6 +98,11 @@
           "privacy_accepted": "I understand and accept this data processing",
           "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
           "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel"
+        },
+        "data_description": {
+          "privacy_accepted": "Confirm you understand how local and optional external data is processed.",
+          "sentinel_issues_opt_in": "Opt in to sharing redacted diagnostic reports via HA Sentinel (off by default).",
+          "sentinel_analytics_opt_in": "Opt in to sharing anonymous usage counters via HA Sentinel (off by default)."
         }
       },
       "zeroconf_confirm": {
@@ -65,6 +111,26 @@
         "data": {
           "name": "Node Name",
           "cluster_enabled": "Enable Cluster Participation"
+        },
+        "data_description": {
+          "name": "Friendly display name for the discovered Antigravity node.",
+          "cluster_enabled": "Allow this discovered node to join cluster token sync and balancing."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Antigravity Headless",
+        "description": "Update connection details for this instance without removing existing entities.",
+        "data": {
+          "instance_type": "Instance Type (addon or remote)",
+          "addon_slug": "Supervisor Add-on Slug",
+          "status_url": "Remote Status URL (optional for add-on)",
+          "api_token": "Bearer API Token (optional)"
+        },
+        "data_description": {
+          "instance_type": "Choose 'addon' for the local Supervisor app or 'remote' for an external Docker/host instance.",
+          "addon_slug": "Home Assistant Supervisor slug for the Antigravity Headless add-on.",
+          "status_url": "HTTP endpoint returning /status JSON for remote instances (optional for local add-on).",
+          "api_token": "Optional Bearer token sent in the Authorization header when contacting the instance."
         }
       }
     },
@@ -101,7 +167,8 @@
         "menu_options": {
           "settings": "Polling, Intervals & Endpoints",
           "integrations": "Companion Sync (MCPHub & Paseo)",
-          "accounts": "Manage Google Accounts (Sign In / Log Out)"
+          "accounts": "Manage Google Accounts (Sign In / Log Out)",
+          "ai_chat": "AI Chat & Conversation Lifecycle"
         },
         "sections": {
           "github_api": {
@@ -147,7 +214,49 @@
           "startup_grace_minutes": "Startup Grace Minutes",
           "start_timeout_seconds": "Start Ready Timeout (Seconds)",
           "auto_wake_on_dispatch": "Auto-Wake Add-on on Dispatch/Chat",
-          "keep_awake": "Keep Add-on Awake"
+          "keep_awake": "Keep Add-on Awake",
+          "quota_reset_watcher_enabled": "Enable Quota Reset Watcher",
+          "quota_reset_interval_hours": "Quota Reset Check Interval (hours)",
+          "quota_reset_include_free": "Include Free-Tier Accounts in Reset Watcher",
+          "quota_reset_provider": "Quota Reset Watcher Provider"
+        },
+        "data_description": {
+          "status_url": "HTTP endpoint returning /status JSON for remote instances (optional for local add-on).",
+          "api_token": "Optional Bearer token sent in the Authorization header when contacting the instance.",
+          "enable_quota_probe": "Periodically read quota, account pool, and ToS status from the instance.",
+          "health_scan_interval": "How often to poll local health status (in seconds; minimum 30).",
+          "quota_scan_interval": "How often to refresh cached status and quota metrics (in seconds; minimum 30).",
+          "refresh_cooldown": "Minimum delay between manual quota refreshes (in seconds; minimum 15).",
+          "negative_cache_seconds": "How long to cache error or HTTP 429 backoff responses before retrying (in seconds).",
+          "jitter_seconds": "Maximum random delay added to polling intervals to spread requests (in seconds).",
+          "fallback_provider": "Fallback provider name reported when primary quota is exhausted (e.g. omniroute or none).",
+          "allow_free_accounts": "Permit free-tier Google accounts to be selected during automatic account switching.",
+          "free_tier_scan_interval": "Interval between re-checks of free-tier accounts (in seconds; default 7 days).",
+          "mcp_enabled": "Expose the Fleet MCP server endpoint at /api/agy_headless/mcp.",
+          "mcp_api_token": "Bearer token protecting the Fleet MCP endpoint (auto-generated when left empty).",
+          "mcp_read_only": "Restrict Fleet MCP tools to read-only inspection without mutating actions.",
+          "supervisor_enabled": "Run the central fleet supervisor loop for health recovery and idle checks.",
+          "supervisor_interval_seconds": "How often the fleet supervisor evaluates active nodes (30-1800 seconds).",
+          "auto_reply_enabled": "Automatically answer idle pending questions via OmniRoute when enabled.",
+          "idle_auto_reply_minutes": "Minutes a session must wait idle before auto-reply triggers.",
+          "omniroute_model": "OmniRoute model identifier used for idle question auto-replies.",
+          "auto_compact_enabled": "Automatically compact long sessions once they cross the context threshold.",
+          "compact_threshold_pct": "Context window usage percentage that triggers automatic compaction (40-95%).",
+          "auto_heal_errors": "Automatically retry sessions that fail due to transient network or upstream errors.",
+          "max_auto_retries": "Maximum automatic retry attempts per session per hour (0-10).",
+          "excluded_accounts": "Comma-separated account emails skipped by automatic account switching.",
+          "preferred_domains": "Comma-separated domain tags preferred when routing tasks to this node.",
+          "on_demand_enabled": "Allow the Supervisor add-on to stop when idle and wake automatically on demand.",
+          "idle_stop_enabled": "Automatically stop the add-on after the configured idle period.",
+          "idle_stop_minutes": "Minutes of inactivity before the add-on is stopped automatically.",
+          "startup_grace_minutes": "Grace period after add-on startup during which idle auto-stop is suppressed.",
+          "start_timeout_seconds": "Seconds to wait for the add-on HTTP endpoint to become ready after starting.",
+          "auto_wake_on_dispatch": "Start the sleeping add-on automatically when dispatching tasks or chat messages.",
+          "keep_awake": "Temporarily prevent idle auto-stop while keeping the add-on running.",
+          "quota_reset_watcher_enabled": "Monitor external quota reset announcements and refresh eligible accounts.",
+          "quota_reset_interval_hours": "Hours between quota reset watcher checks (1-48).",
+          "quota_reset_include_free": "Include free-tier accounts when evaluating quota reset checks.",
+          "quota_reset_provider": "Source provider used to check quota reset status (auto, agyresets, or geminireset)."
         }
       },
       "integrations": {
@@ -161,6 +270,15 @@
           "paseo_enabled": "Enable Paseo Add-on Sync",
           "paseo_url": "Paseo API URL",
           "paseo_api_key": "Paseo API Key"
+        },
+        "data_description": {
+          "auto_sync_integrations": "Automatically synchronize MCPHub and Paseo companion settings on startup.",
+          "mcphub_enabled": "Enable syncing MCP server configuration with ha-mcphub.",
+          "mcphub_url": "Base API URL of your MCPHub instance.",
+          "REDACTED_SECRET_19787": "API key used to authenticate against MCPHub.",
+          "paseo_enabled": "Enable syncing companion configuration with the Paseo add-on.",
+          "paseo_url": "Base API URL of your Paseo instance.",
+          "paseo_api_key": "API key used to authenticate against Paseo."
         }
       },
       "accounts": {
@@ -169,6 +287,30 @@
         "data": {
           "login_oauth_json": "Sign In via OAuth Token JSON (optional)",
           "logout_account": "Log Out Google Account"
+        },
+        "data_description": {
+          "login_oauth_json": "Paste an antigravity-oauth-token JSON payload to sign in a Google account.",
+          "logout_account": "Select an existing Google account to sign out from this node."
+        }
+      },
+      "ai_chat": {
+        "title": "AI Chat & Conversation Lifecycle",
+        "description": "Configure the native Home Assistant AI chat model, system prompt, and automatic session rotation.",
+        "data": {
+          "ha_chat_project_name": "HA Chat Project Name",
+          "ha_chat_max_keep": "Max Retained Chat Sessions",
+          "ha_chat_rotate_after_messages": "Rotate Session After Messages",
+          "ha_chat_auto_cleanup": "Auto-Clean Old Chat Sessions",
+          "chat_model": "Default Chat Model",
+          "system_prompt": "System Prompt"
+        },
+        "data_description": {
+          "ha_chat_project_name": "Workspace/project name used to group Home Assistant chat sessions.",
+          "ha_chat_max_keep": "Maximum number of completed HA chat sessions to retain (1-20).",
+          "ha_chat_rotate_after_messages": "Start a fresh session automatically after this many messages (2-500).",
+          "ha_chat_auto_cleanup": "Automatically remove old rotated Home Assistant chat sessions.",
+          "chat_model": "Optional default model identifier used for Home Assistant chat requests.",
+          "system_prompt": "Base instruction prepended to Home Assistant conversation requests."
         }
       }
     },

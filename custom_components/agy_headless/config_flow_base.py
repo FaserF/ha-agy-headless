@@ -9,6 +9,8 @@ and modern BaseOptionsFlow with collapsible sections & categorized menus.
 from __future__ import annotations
 
 import logging
+
+_LOGGER = logging.getLogger(__name__)
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -368,8 +370,8 @@ class BaseOptionsFlow(OptionsSchemaMixin, ProgressFlowMixin, _OPTIONS_FLOW_BASE)
         try:
             if self.config_entry is not None:
                 return self.config_entry
-        except (AttributeError, ValueError):
-            pass
+        except (AttributeError, ValueError) as exc:
+            _LOGGER.debug("config_entry lookup skipped: %s", exc)
         return getattr(self, "_legacy_config_entry", None)
 
     def get_option(self, key: str, default: Any = None) -> Any:
