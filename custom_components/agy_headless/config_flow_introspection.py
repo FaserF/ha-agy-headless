@@ -13,11 +13,11 @@ import functools
 import json
 import logging
 import re
-
-_LOGGER = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+
+_LOGGER = logging.getLogger(__name__)
 
 _URL_RE = re.compile(
     r"(?:https?|wss?)://([A-Za-z0-9._-]+(?:\.[A-Za-z]{2,}))(?::\d+)?(/[^\s\"'<>`{}\[\]]*)?"
