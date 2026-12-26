@@ -69,6 +69,7 @@ def test_services_yaml_matches_constants() -> None:
         "set_account_alias",
         "stop_node",
         "suggest_automations",
+        "sync_providers",
         "wake_node",
     }
 
