@@ -130,7 +130,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 self._last_switch_event_id = ev_id
 
     async def _async_save_cache(self) -> None:
-        exported = self._cache.export()
+        exported: dict[str, Any] = dict(self._cache.export())
         if self._last_emitted_account:
             exported["last_emitted_account"] = self._last_emitted_account
         if self._last_switch_event_id:
