@@ -49,6 +49,7 @@ async def test_headless_update_entity_only_for_non_addon() -> None:
         coord.data = {"version": "1.3.1", "cli_version": "1.6.1"}
         client = MagicMock()
         client.async_get_latest_headless_version = AsyncMock(return_value="1.3.4")
+        client.async_get_changelog_markdown = AsyncMock(return_value=None)
         return types.SimpleNamespace(
             client=client,
             health_coordinator=coord,
@@ -106,6 +107,72 @@ async def test_headless_update_entity_only_for_non_addon() -> None:
     assert "1.3.1" in (headless_ent.release_summary or "") or "1.3.4" in (
         headless_ent.release_summary or ""
     )
+
+
+@pytest.mark.asyncio
+async def test_headless_release_notes_renders_changelog_sections() -> None:
+    """async_release_notes extracts (installed, latest] from raw CHANGELOG.md and caches it."""
+    const_mod = _load_pkg_module("const", "const.py")
+    update_mod = _load_pkg_module("update", "update.py")
+    gh_mod = _load_pkg_module("client_github", "client_github.py")
+
+    sample_md = (
+        "# Changelog\n\n"
+        "## 1.6.3 (2026-12-27)\n\n"
+        "### Bug Fixes\n- Fixed auth\n\n"
+        "## 1.6.2 (2026-12-26)\n\n"
+        "- Old change\n"
+    )
+
+    class _FakeResp:
+        status = 200
+
+        async def text(self) -> str:
+            return sample_md
+
+        async def __aenter__(self) -> _FakeResp:
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+    session = MagicMock()
+    session.get = MagicMock(return_value=_FakeResp())
+
+    rendered = await gh_mod.fetch_changelog_markdown(
+        session,
+        const_mod.AGY_HEADLESS_CHANGELOG_RAW_URL,
+        installed_version="1.6.2",
+        latest_version="1.6.3",
+        full_url=const_mod.AGY_HEADLESS_CHANGELOG_URL,
+    )
+    assert rendered is not None
+    assert "## 1.6.3" in rendered
+    assert "Fixed auth" in rendered
+    assert "Old change" not in rendered
+    assert "[Full CHANGELOG.md]" in rendered
+
+    coord = MagicMock()
+    coord.data = {"app_version": "1.6.2"}
+    client = MagicMock()
+    client.async_get_latest_headless_version = AsyncMock(return_value="1.6.3")
+    client.async_get_changelog_markdown = AsyncMock(return_value=rendered)
+    runtime = types.SimpleNamespace(
+        client=client,
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "oracle")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=None,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyHeadlessUpdateEntity(runtime, "oracle")
+    first = await ent.async_release_notes()
+    second = await ent.async_release_notes()
+    assert first == second == rendered
+    assert "See [CHANGELOG.md]" not in first
+    assert client.async_get_changelog_markdown.await_count == 1
 
 
 @pytest.mark.asyncio

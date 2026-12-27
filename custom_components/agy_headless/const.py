@@ -32,6 +32,10 @@ AGY_HEADLESS_CHANGELOG_URL = (
     "https://github.com/FaserF/hassio-addons/blob/master/"
     "antigravity-headless/CHANGELOG.md"
 )
+AGY_HEADLESS_CHANGELOG_RAW_URL = (
+    "https://raw.githubusercontent.com/FaserF/hassio-addons/master/"
+    "antigravity-headless/CHANGELOG.md"
+)
 AGY_HEADLESS_IMAGE = "ghcr.io/faserf/antigravity-headless:latest"
 
 INSTANCE_TYPE_ADDON = "addon"

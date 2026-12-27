@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 import aiohttp
 
 from .faserf_update.atom import parse_releases_atom
+from .faserf_update.changelog import parse_changelog_sections
 from .faserf_update.github_api import GitHubApiClient
 from .faserf_update.rate_limit import parse_rate_limit_headers
 from .faserf_update.transport import AiohttpTransport, HttpResponse, HttpTransport
+from .faserf_update.version import is_newer, normalize_version
 
 _LOGGER = logging.getLogger(__name__)
 _REPO_RE = re.compile(r"/repos/([^/]+/[^/]+)/")
@@ -113,3 +115,62 @@ async def fetch_github_release_notes(
         return None, None, etag, None
     except (aiohttp.ClientError, TimeoutError, ValueError):
         return None, None, etag, None
+
+
+async def fetch_changelog_markdown(
+    session: aiohttp.ClientSession,
+    changelog_url: str,
+    *,
+    installed_version: str | None = None,
+    latest_version: str | None = None,
+    full_url: str | None = None,
+    max_chars: int = 12000,
+) -> str | None:
+    """Fetch raw CHANGELOG.md and extract sections strictly in (installed, latest]."""
+    headers = {"User-Agent": "ha-agy-headless"}
+    try:
+        async with asyncio.timeout(10):
+            async with session.get(changelog_url, headers=headers) as resp:
+                if resp.status >= 400:
+                    return None
+                text = await resp.text()
+    except (aiohttp.ClientError, TimeoutError):
+        return None
+
+    sections = parse_changelog_sections(text)
+    if not sections:
+        return None
+
+    inst_norm = normalize_version(installed_version or "")
+    lat_norm = normalize_version(latest_version or "")
+    selected: list[str] = []
+    for ver, (date_str, body) in sections.items():
+        if not body:
+            continue
+        if inst_norm and not is_newer(ver, inst_norm):
+            continue
+        if lat_norm and is_newer(ver, lat_norm):
+            continue
+        heading = f"## {ver} ({date_str})" if date_str else f"## {ver}"
+        selected.append(f"{heading}\n\n{body}")
+        if not inst_norm:
+            break
+
+    if not selected and lat_norm and lat_norm in sections:
+        date_str, body = sections[lat_norm]
+        if body:
+            heading = f"## {lat_norm} ({date_str})" if date_str else f"## {lat_norm}"
+            selected.append(f"{heading}\n\n{body}")
+
+    if not selected:
+        return None
+
+    combined = "\n\n---\n\n".join(selected)
+    if len(combined) > max_chars:
+        cutoff = combined.rfind("\n", 0, max_chars - 200)
+        if cutoff <= 0:
+            cutoff = max_chars - 200
+        combined = combined[:cutoff].rstrip()
+    if full_url:
+        combined = f"{combined}\n\n---\n\n[Full CHANGELOG.md]({full_url})"
+    return combined

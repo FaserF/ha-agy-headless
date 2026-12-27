@@ -19,6 +19,7 @@ from .const import (
     AGY_CLI_MANIFEST_URL,
     AGY_CLI_MANIFEST_URL_TEMPLATE,
     AGY_CLI_RELEASE_URL,
+    AGY_HEADLESS_CHANGELOG_RAW_URL,
     AGY_HEADLESS_CHANGELOG_URL,
     AGY_HEADLESS_CONFIG_YAML_URL,
     AGY_HEADLESS_IMAGE,
@@ -312,6 +313,9 @@ class AgyHeadlessUpdateEntity(
         self._latest_version: str | None = None
         self._last_installed_version: str | None = None
         self._last_checked_ts: float = 0.0
+        self._changelog_cache_key: tuple[str, str] | None = None
+        self._changelog_cache_md: str | None = None
+        self._changelog_checked_ts: float = 0.0
 
     async def async_added_to_hass(self) -> None:
         """Refresh latest upstream Headless container version in background."""
@@ -430,10 +434,31 @@ class AgyHeadlessUpdateEntity(
                 self.async_write_ha_state()
 
     async def async_release_notes(self) -> str | None:
-        """Return pure upstream changelog link without manual Docker CLI boilerplate."""
+        """Return rendered CHANGELOG.md release notes for (installed, latest], with link fallback."""
         await self._async_refresh_latest_version()
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
+        cache_key = (inst, lat)
+        now = time.monotonic()
+        if (
+            self._changelog_cache_key == cache_key
+            and self._changelog_cache_md
+            and (now - self._changelog_checked_ts) < GITHUB_RELEASE_CACHE_SECONDS
+        ):
+            return self._changelog_cache_md
+        getter = getattr(self._runtime.client, "async_get_changelog_markdown", None)
+        if callable(getter):
+            notes = await getter(
+                AGY_HEADLESS_CHANGELOG_RAW_URL,
+                installed_version=inst if inst != "unknown" else None,
+                latest_version=lat if lat != "unknown" else None,
+                full_url=AGY_HEADLESS_CHANGELOG_URL,
+            )
+            if isinstance(notes, str) and notes.strip():
+                self._changelog_cache_key = cache_key
+                self._changelog_cache_md = notes.strip()
+                self._changelog_checked_ts = now
+                return self._changelog_cache_md
         return (
             f"### Antigravity Headless `{inst}` → `{lat}`\n\n"
             f"See [CHANGELOG.md]({AGY_HEADLESS_CHANGELOG_URL})."

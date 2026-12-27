@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 
 from .client_actions_auth import AgyHeadlessAuthActionsMixin
-from .client_github import fetch_github_release_notes
+from .client_github import fetch_changelog_markdown, fetch_github_release_notes
 from .const import INSTANCE_TYPE_ADDON
 from .exceptions import CannotConnectError, InvalidAuthError
 
@@ -227,6 +227,25 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
             return None
         match = re.search(r'^version:\s*["\']?([^"\'\s]+)["\']?', text, re.MULTILINE)
         return match.group(1).strip() if match else None
+
+    async def async_get_changelog_markdown(
+        self,
+        changelog_url: str,
+        *,
+        installed_version: str | None = None,
+        latest_version: str | None = None,
+        full_url: str | None = None,
+        max_chars: int = 12000,
+    ) -> str | None:
+        """Fetch raw CHANGELOG.md and extract sections strictly in (installed, latest]."""
+        return await fetch_changelog_markdown(
+            self._session,
+            changelog_url,
+            installed_version=installed_version,
+            latest_version=latest_version,
+            full_url=full_url,
+            max_chars=max_chars,
+        )
 
     async def async_update_cli(self) -> dict[str, Any]:
         """Trigger Antigravity CLI update on remote endpoint or add-on status server."""
