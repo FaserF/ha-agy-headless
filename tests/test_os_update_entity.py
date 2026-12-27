@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.machinery
+import logging
 import sys
 import types
 from types import SimpleNamespace
@@ -19,8 +20,8 @@ def _ensure_ha_stubs() -> None:
         import homeassistant.exceptions  # noqa: F401
 
         return
-    except ImportError:
-        pass
+    except ImportError as exc:
+        logging.getLogger(__name__).debug("Installing HA stubs: %s", exc)
 
     def _mod(name: str, is_pkg: bool = True) -> types.ModuleType:
         m = sys.modules.get(name)

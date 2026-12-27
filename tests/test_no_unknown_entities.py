@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import logging
 import sys
 import types
 from dataclasses import dataclass
@@ -19,8 +20,8 @@ def _install_ha_stubs() -> None:
         import homeassistant.core  # noqa: F401
 
         return
-    except ImportError:
-        pass
+    except ImportError as exc:
+        logging.getLogger(__name__).debug("Installing HA stubs: %s", exc)
 
     def _mod(name: str, is_pkg: bool = True) -> Any:
         m = sys.modules.get(name)
