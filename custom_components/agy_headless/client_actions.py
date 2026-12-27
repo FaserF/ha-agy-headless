@@ -290,7 +290,14 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
             msg = str(err).lower()
             if "404" not in msg and "not found" not in msg:
                 raise
-            data = await self._post_action("update-headless", payload={}, timeout=190)
+            try:
+                data = await self._post_action("update-headless", payload={}, timeout=190)
+            except CannotConnectError as fallback_err:
+                if "404" in str(fallback_err).lower() or "not found" in str(fallback_err).lower():
+                    raise CannotConnectError(
+                        "Remote node does not expose an in-place OTA endpoint (likely Docker/Komodo-managed). Pull the latest image or update the Komodo stack instead."
+                    ) from fallback_err
+                raise
         if isinstance(data, dict) and data.get("ok") is False:
             detail = str(
                 data.get("error") or data.get("detail") or "Headless update failed"
