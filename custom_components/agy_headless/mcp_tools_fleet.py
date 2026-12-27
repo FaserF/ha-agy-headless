@@ -367,3 +367,7 @@ def register_extra_fleet_tools(
             "_supervisor"
         ) or await async_ensure_supervisor(hass)
         return await sup.async_run_tick(dry_run=bool(args.get("dry_run", False)))
+
+    from .mcp_tools_scrum import register_scrum_fleet_mcp_tools
+
+    register_scrum_fleet_mcp_tools(core, hass, _iter_runtimes)

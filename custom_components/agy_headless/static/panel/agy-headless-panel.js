@@ -11713,8 +11713,11 @@ var _y = class extends k {
 			default_thinking: "medium",
 			omnifilter_enabled: !0,
 			omnifilter_model: "auto/smart",
-			auto_dispatch_enabled: !0
-		}, this._dbBackend = "sqlite", this._omniAvailable = !1, this._offline = !1, this._busy = !1, this._err = "", this._title = "", this._repo = "", this._prio = "P2", this._model = "hydrogen", this._thinking = "medium", this._prompt = "", this._subInputs = {};
+			auto_dispatch_enabled: !0,
+			github_projects_enabled: !1,
+			quotanap_gate_enabled: !0,
+			paseo_routing_enabled: !0
+		}, this._dbBackend = "sqlite", this._omniAvailable = !1, this._quotanapLight = "green", this._paseoAvailable = !1, this._ghSync = {}, this._offline = !1, this._busy = !1, this._err = "", this._title = "", this._repo = "", this._prio = "P2", this._model = "hydrogen", this._thinking = "medium", this._executor = "auto", this._skillPreset = "", this._targetNode = "auto", this._autonomyMode = "branch_pr", this._prompt = "", this._subInputs = {}, this._cmtInputs = {}, this._cmtVis = {}, this._openComments = {};
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._refresh();
@@ -11724,7 +11727,7 @@ var _y = class extends k {
 			this._busy = !0, this._err = "";
 			try {
 				let e = await this.hass.callWS({ type: "agy_headless/scrum_state" });
-				this._offline = !!e.offline, this._tasks = e.tasks || [], this._repos = e.repos || [], e.settings && (this._settings = e.settings), this._dbBackend = e.dbBackend?.backend || "sqlite", this._omniAvailable = !!e.omnirouteAvailable;
+				this._offline = !!e.offline, this._tasks = e.tasks || [], this._repos = e.repos || [], e.settings && (this._settings = e.settings), this._dbBackend = e.dbBackend?.backend || "sqlite", this._omniAvailable = !!e.omnirouteAvailable, this._quotanapLight = e.quotanapLight || "green", this._paseoAvailable = !!e.paseoAvailable, this._ghSync = e.githubSync || {};
 			} catch (e) {
 				this._offline = !0, this._err = String(e);
 			} finally {
@@ -11773,12 +11776,18 @@ var _y = class extends k {
 			});
 			e.ok && e.optimized && (n = e.optimized);
 		}
+		let r = this._repos.find((e) => e.path === this._repo);
 		await this._action("POST", "api/scrum/tasks", {
 			title: this._title.trim() || t.slice(0, 60),
 			repo_path: this._repo,
+			repo_full_name: r?.repo_full_name || "",
 			priority: this._prio,
 			model: this._model || "hydrogen",
 			thinking_level: this._thinking || "medium",
+			executor: this._executor,
+			skill_preset: this._skillPreset,
+			target_node: this._targetNode === "auto" ? "" : this._targetNode,
+			autonomy_mode: this._autonomyMode,
 			raw_prompt: t,
 			prompt: n,
 			status: e
@@ -11791,55 +11800,89 @@ var _y = class extends k {
 			[e]: ""
 		}, await this._action("POST", `api/scrum/tasks/${encodeURIComponent(e)}/subtasks`, { prompt: t }));
 	}
-	render() {
+	async _addComment(e) {
+		let t = (this._cmtInputs[e] || "").trim();
+		if (!t) return;
+		let n = this._cmtVis[e] || "internal";
+		this._cmtInputs = {
+			...this._cmtInputs,
+			[e]: ""
+		}, await this._action("POST", `api/scrum/tasks/${encodeURIComponent(e)}/comments`, {
+			body: t,
+			visibility: n,
+			kind: n === "external" ? "handoff" : "note",
+			author: "panel"
+		});
+	}
+	_renderCard(e) {
+		let t = e.comments || [], n = !!this._openComments[e.task_id], r = this._cmtVis[e.task_id] || "internal";
 		return w`
-      <div class="scrum-wrap">
-        <div class="ha-glass-card scrum-bar">
-          <div class="ha-row-wrap agy-fs-sm3">
-            ${this._offline ? L("Add-on Scrum Offline", "warn") : L(`DB: ${this._dbBackend.toUpperCase()}`, "pos")}
-            ${L(`OmniRoute: ${this._omniAvailable ? this._settings.omnifilter_enabled ? "ON" : "OFF" : "Offline"}`, this._omniAvailable && this._settings.omnifilter_enabled ? "pos" : "neutral")}
-            ${L(`24/7: ${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}`, this._settings.auto_dispatch_enabled ? "pos" : "neutral")}
-          </div>
-          <div class="ha-btn-row">
-            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { omnifilter_enabled: !this._settings.omnifilter_enabled })}>Toggle OmniFilter</button>
-            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { auto_dispatch_enabled: !this._settings.auto_dispatch_enabled })}>Toggle 24/7</button>
-            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._refresh()}>Refresh</button>
-          </div>
+      <div class="scrum-card">
+        <div class="ha-row-between">
+          <strong>${e.priority} · ${e.title}</strong>
+          <span class="scrum-badge">${e.status}</span>
         </div>
-
-        ${this._err ? w`<div class="ha-glass-card ha-text-neg">${this._err}</div>` : ""}
-
-        <div class="ha-glass-card scrum-form">
-          <div class="scrum-row">
-            <input class="scrum-input" placeholder="Title (optional)" .value=${this._title} @input=${(e) => this._title = e.target.value} />
-            <select class="scrum-select" .value=${this._repo} @change=${(e) => this._repo = e.target.value}>
-              <option value="">(Active Workspace)</option>
-              ${this._repos.map((e) => w`<option value=${e.path}>${e.name} (${e.branch}${e.dirty ? "*" : ""})</option>`)}
-            </select>
-            <select class="scrum-select" .value=${this._prio} @change=${(e) => this._prio = e.target.value}>
-              <option value="P0">P0 Critical</option>
-              <option value="P1">P1 High</option>
-              <option value="P2">P2 Medium</option>
-              <option value="P3">P3 Low</option>
-            </select>
-            <input class="scrum-input" placeholder="Model" .value=${this._model} @input=${(e) => this._model = e.target.value} />
-            <select class="scrum-select" .value=${this._thinking} @change=${(e) => this._thinking = e.target.value}>
-              <option value="low">Thinking: Low</option>
-              <option value="medium">Thinking: Medium</option>
-              <option value="high">Thinking: High</option>
-              <option value="xhigh">Thinking: XHigh</option>
-            </select>
-          </div>
-          <textarea class="scrum-textarea" rows="3" placeholder="Prompt or /command (e.g. /plan /grill-me)..." .value=${this._prompt} @input=${(e) => this._prompt = e.target.value}></textarea>
-          <div class="scrum-actions">
-            <button class="ha-ui-btn" @click=${() => void this._prefilterPreview()}>Preview OmniFilter</button>
-            <button class="ha-ui-btn" @click=${() => void this._createTask("backlog")}>+ Backlog Idea</button>
-            <button class="ha-ui-btn primary" @click=${() => void this._createTask("planned")}>+ Plan & Auto-Run</button>
-          </div>
+        <div class="scrum-meta">
+          <span class="scrum-badge">${e.task_id}</span>
+          <span>${e.repo_full_name || (e.repo_path || "default").split("/").pop()}</span>
+          <span class="scrum-badge">${e.resolved_executor || e.executor || "auto"}${e.escalated_from_paseo ? " (↑AGY)" : ""}</span>
+          ${e.source && e.source !== "manual" ? w`<span class="scrum-badge">${e.source}</span>` : ""}
+          ${e.target_node ? w`<span class="scrum-badge">@${e.target_node}</span>` : ""}
+          ${e.github_project_item_id ? w`<span class="scrum-badge scrum-badge-ext">GH</span>` : ""}
+          ${e.issue_url ? w`<a class="scrum-link" href=${e.issue_url} target="_blank" rel="noreferrer">#${e.issue_number || "issue"}</a>` : ""}
+          ${e.pr_url ? w`<a class="scrum-link" href=${e.pr_url} target="_blank" rel="noreferrer">PR #${e.pr_number || ""}</a>` : ""}
         </div>
-
-        <div class="scrum-board">
-          ${[
+        <div class="agy-scrum-prompt">${e.prompt}</div>
+        ${e.progress_summary ? w`<div class="scrum-meta">▸ ${e.progress_summary}</div>` : ""}
+        ${e.error_summary ? w`<div class="scrum-meta ha-text-neg">! ${e.error_summary}</div>` : ""}
+        ${(e.subtasks || []).map((e) => w`<div class="scrum-meta">↳ ${e.prompt} (${e.status})</div>`)}
+        <div class="sub-row">
+          <input class="scrum-input" placeholder="Add subtask..." .value=${this._subInputs[e.task_id] || ""} @input=${(t) => this._subInputs = {
+			...this._subInputs,
+			[e.task_id]: t.target.value
+		}} />
+          <button class="ha-ui-btn" @click=${() => void this._addSubtask(e.task_id)}>+Sub</button>
+        </div>
+        <div class="scrum-actions">
+          ${e.status === "backlog" ? w`<button class="ha-ui-btn" @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`, { status: "planned" })}>Plan</button>` : ""}
+          ${e.status === "running" ? "" : w`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/dispatch`)}>Run</button>`}
+          ${e.status !== "in_review" && e.status !== "done" ? w`<button class="ha-ui-btn" @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`, { status: "in_review" })}>Review</button>` : ""}
+          ${e.status === "done" ? "" : w`<button class="ha-ui-btn" @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`, { status: "done" })}>Done</button>`}
+          <button class="ha-ui-btn" @click=${() => this._openComments = {
+			...this._openComments,
+			[e.task_id]: !n
+		}}>Notes (${e.comment_count ?? t.length})</button>
+          <button class="ha-ui-btn" @click=${() => void this._action("DELETE", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`)}>Del</button>
+        </div>
+        ${n ? w`
+          <div class="scrum-comments">
+            ${t.map((e) => w`
+              <div class="scrum-cmt">
+                <span class="scrum-badge ${e.visibility === "external" ? "scrum-badge-ext" : "scrum-badge-int"}">${e.visibility === "external" ? "EXT" : "INT"}</span>
+                <strong> ${e.author}</strong> (${e.kind}): ${e.body}
+              </div>
+            `)}
+            <div class="sub-row">
+              <select class="scrum-select" style="width:92px" .value=${r} @change=${(t) => this._cmtVis = {
+			...this._cmtVis,
+			[e.task_id]: t.target.value
+		}}>
+                <option value="internal">Internal</option>
+                <option value="external">External</option>
+              </select>
+              <input class="scrum-input" placeholder=${r === "external" ? "External (GitHub-synced)..." : "Internal note (local only)..."} .value=${this._cmtInputs[e.task_id] || ""} @input=${(t) => this._cmtInputs = {
+			...this._cmtInputs,
+			[e.task_id]: t.target.value
+		}} />
+              <button class="ha-ui-btn" @click=${() => void this._addComment(e.task_id)}>Post</button>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+	}
+	render() {
+		let e = [
 			{
 				key: "backlog",
 				label: "Backlog",
@@ -11852,49 +11895,89 @@ var _y = class extends k {
 			},
 			{
 				key: "active",
-				label: "Queued / Running",
+				label: "In Progress",
 				statuses: ["queued", "running"]
 			},
 			{
 				key: "paused",
-				label: "Paused (Quota)",
-				statuses: ["paused_quota"]
+				label: "Paused / Blocked",
+				statuses: ["paused_quota", "failed"]
+			},
+			{
+				key: "review",
+				label: "In Review",
+				statuses: ["in_review"]
 			},
 			{
 				key: "done",
-				label: "Done / Failed",
-				statuses: ["done", "failed"]
+				label: "Done",
+				statuses: ["done"]
 			}
-		].map((e) => {
+		], t = !!this._settings.github_projects_enabled, n = t ? this._ghSync.scope_ok === !1 ? "warn" : "pos" : "neutral", r = t ? this._ghSync.scope_ok === !1 ? "GH: Scope Missing" : "GH Projects: ON" : "GH Projects: OFF", i = this._quotanapLight === "red" ? "neg" : this._quotanapLight === "yellow" ? "warn" : "pos";
+		return w`
+      <div class="scrum-wrap">
+        <div class="ha-glass-card scrum-bar">
+          <div class="ha-row-wrap agy-fs-sm3">
+            ${this._offline ? L("Add-on Scrum Offline", "warn") : L(`DB: ${this._dbBackend.toUpperCase()}`, "pos")}
+            ${L(`QuotaNap: ${this._quotanapLight.toUpperCase()}`, i)}
+            ${L(`Paseo: ${this._settings.paseo_routing_enabled ? this._paseoAvailable ? "ON" : "No URL" : "OFF"}`, this._settings.paseo_routing_enabled && this._paseoAvailable ? "pos" : "neutral")}
+            ${L(`Omni: ${this._omniAvailable ? this._settings.omnifilter_enabled ? "ON" : "OFF" : "Off"}`, this._omniAvailable && this._settings.omnifilter_enabled ? "pos" : "neutral")}
+            ${L(`24/7: ${this._settings.auto_dispatch_enabled ? "ON" : "OFF"}`, this._settings.auto_dispatch_enabled ? "pos" : "neutral")}
+            ${L(r, n)}
+          </div>
+          <div class="ha-btn-row">
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { github_projects_enabled: !t })}>Toggle GH Sync</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy || !t} @click=${() => void this._action("POST", "api/scrum/github/sync")}>Sync GH</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { paseo_routing_enabled: !this._settings.paseo_routing_enabled })}>Toggle Paseo</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { quotanap_gate_enabled: !this._settings.quotanap_gate_enabled })}>QuotaNap Gate</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { auto_dispatch_enabled: !this._settings.auto_dispatch_enabled })}>Toggle 24/7</button>
+            <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._refresh()}>Refresh</button>
+          </div>
+        </div>
+
+        ${this._err ? w`<div class="ha-glass-card ha-text-neg">${this._err}</div>` : ""}
+        ${this._ghSync.last_error ? w`<div class="ha-glass-card ha-text-warn">GitHub Sync: ${this._ghSync.last_error}</div>` : ""}
+
+        <div class="ha-glass-card scrum-form">
+          <div class="scrum-row">
+            <input class="scrum-input" placeholder="Title (optional)" .value=${this._title} @input=${(e) => this._title = e.target.value} />
+            <select class="scrum-select" .value=${this._repo} @change=${(e) => this._repo = e.target.value}>
+              <option value="">(Active Workspace)</option>
+              ${this._repos.map((e) => w`<option value=${e.path}>${e.repo_full_name || e.name} (${e.branch}${e.dirty ? "*" : ""})</option>`)}
+            </select>
+            <select class="scrum-select" .value=${this._prio} @change=${(e) => this._prio = e.target.value}>
+              <option value="P0">P0 Critical</option><option value="P1">P1 High</option>
+              <option value="P2">P2 Medium</option><option value="P3">P3 Low</option>
+            </select>
+            <select class="scrum-select" .value=${this._executor} @change=${(e) => this._executor = e.target.value}>
+              <option value="auto">Executor: Auto</option><option value="agy">AGY</option><option value="paseo">Paseo</option>
+            </select>
+            <select class="scrum-select" .value=${this._skillPreset} @change=${(e) => this._skillPreset = e.target.value}>
+              <option value="">Preset: None</option><option value="/plan">/plan</option><option value="/bug-fix">/bug-fix</option>
+              <option value="/swarm-review">/swarm-review</option><option value="/fswarm">/fswarm</option><option value="/tdd-bdd">/tdd-bdd</option>
+            </select>
+            <select class="scrum-select" .value=${this._targetNode} @change=${(e) => this._targetNode = e.target.value}>
+              <option value="auto">Node: Auto</option><option value="ha">ha</option><option value="dell">dell</option><option value="oracle">oracle</option>
+            </select>
+            <select class="scrum-select" .value=${this._autonomyMode} @change=${(e) => this._autonomyMode = e.target.value}>
+              <option value="branch_pr">Branch + PR</option><option value="review_only">Review Only</option><option value="direct">Direct</option>
+            </select>
+          </div>
+          <textarea class="scrum-textarea" rows="3" placeholder="Prompt or /command (e.g. /plan /grill-me)..." .value=${this._prompt} @input=${(e) => this._prompt = e.target.value}></textarea>
+          <div class="scrum-actions">
+            <button class="ha-ui-btn" @click=${() => void this._prefilterPreview()}>Preview OmniFilter</button>
+            <button class="ha-ui-btn" @click=${() => void this._createTask("backlog")}>+ Backlog Idea</button>
+            <button class="ha-ui-btn primary" @click=${() => void this._createTask("planned")}>+ Plan & Auto-Run</button>
+          </div>
+        </div>
+
+        <div class="scrum-board">
+          ${e.map((e) => {
 			let t = this._tasks.filter((t) => e.statuses.includes(t.status));
 			return w`
               <div class="scrum-col">
                 <div class="agy-scrum-col-title">${e.label} (${t.length})</div>
-                ${t.map((e) => w`
-                  <div class="scrum-card">
-                    <div class="ha-row-between">
-                      <strong>${e.priority} · ${e.title}</strong>
-                      <span>${e.status}</span>
-                    </div>
-                    <div class="scrum-meta">
-                      <span>${(e.repo_path || "default").split("/").pop()}</span>
-                      <span>${e.model}/${e.thinking_level}</span>
-                    </div>
-                    <div class="agy-scrum-prompt">${e.prompt}</div>
-                    ${(e.subtasks || []).map((e) => w`<div class="scrum-meta">↳ ${e.prompt} (${e.status})</div>`)}
-                    <div class="sub-row">
-                      <input class="scrum-input" placeholder="Add subtask..." .value=${this._subInputs[e.task_id] || ""} @input=${(t) => this._subInputs = {
-				...this._subInputs,
-				[e.task_id]: t.target.value
-			}} />
-                      <button class="ha-ui-btn" @click=${() => void this._addSubtask(e.task_id)}>+Sub</button>
-                    </div>
-                    <div class="scrum-actions">
-                      ${e.status === "running" ? "" : w`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/dispatch`)}>Run</button>`}
-                      <button class="ha-ui-btn" @click=${() => void this._action("DELETE", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`)}>Delete</button>
-                    </div>
-                  </div>
-                `)}
+                ${t.map((e) => this._renderCard(e))}
               </div>
             `;
 		})}
@@ -11909,23 +11992,29 @@ var _y = class extends k {
       .scrum-wrap { display: grid; gap: 12px; }
       .scrum-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
       .scrum-form { display: grid; gap: 8px; }
-      .scrum-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+      .scrum-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
       .scrum-input, .scrum-select, .scrum-textarea {
-        width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px;
+        width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
         border: 1px solid var(--divider-color, rgba(255,255,255,0.12));
-        background: var(--surface-2, rgba(255,255,255,0.05)); color: inherit; font: inherit;
+        background: var(--surface-2, rgba(255,255,255,0.05)); color: inherit; font: inherit; font-size: 0.85rem;
       }
-      .scrum-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+      .scrum-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px; }
       .scrum-col { background: var(--surface-2, rgba(255,255,255,0.03)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; }
-      .scrum-card { background: var(--card-background-color, rgba(0,0,0,0.2)); border: 1px solid var(--divider-color, rgba(255,255,255,0.1)); border-radius: 8px; padding: 8px; display: grid; gap: 6px; font-size: 0.85rem; }
-      .scrum-meta { font-size: 0.75rem; opacity: 0.75; display: flex; flex-wrap: wrap; gap: 6px; }
-      .scrum-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+      .scrum-card { background: var(--card-background-color, rgba(0,0,0,0.2)); border: 1px solid var(--divider-color, rgba(255,255,255,0.1)); border-radius: 8px; padding: 8px; display: grid; gap: 6px; font-size: 0.82rem; }
+      .scrum-meta { font-size: 0.72rem; opacity: 0.8; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+      .scrum-badge { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(255,255,255,0.16)); font-size: 0.68rem; }
+      .scrum-badge-ext { border-color: var(--success-color, #22c55e); }
+      .scrum-badge-int { border-color: var(--warning-color, #f59e0b); }
+      .scrum-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+      .scrum-comments { border-top: 1px solid var(--divider-color, rgba(255,255,255,0.1)); padding-top: 6px; display: grid; gap: 4px; }
+      .scrum-cmt { font-size: 0.72rem; background: var(--surface-2, rgba(255,255,255,0.04)); padding: 4px 6px; border-radius: 6px; white-space: pre-wrap; }
       .sub-row { display: flex; gap: 4px; }
-      .agy-scrum-col-title { font-weight: 600; font-size: 0.8rem; opacity: 0.8; }
-      .agy-scrum-prompt { white-space: pre-wrap; max-height: 60px; overflow: hidden; }
+      .agy-scrum-col-title { font-weight: 600; font-size: 0.8rem; opacity: 0.85; }
+      .agy-scrum-prompt { white-space: pre-wrap; max-height: 54px; overflow: hidden; opacity: 0.9; }
+      a.scrum-link { color: var(--primary-color, #60a5fa); text-decoration: none; }
     `
 ], _y);
-Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_tasks", void 0), Z([j()], Q.prototype, "_repos", void 0), Z([j()], Q.prototype, "_settings", void 0), Z([j()], Q.prototype, "_dbBackend", void 0), Z([j()], Q.prototype, "_omniAvailable", void 0), Z([j()], Q.prototype, "_offline", void 0), Z([j()], Q.prototype, "_busy", void 0), Z([j()], Q.prototype, "_err", void 0), Z([j()], Q.prototype, "_title", void 0), Z([j()], Q.prototype, "_repo", void 0), Z([j()], Q.prototype, "_prio", void 0), Z([j()], Q.prototype, "_model", void 0), Z([j()], Q.prototype, "_thinking", void 0), Z([j()], Q.prototype, "_prompt", void 0), Z([j()], Q.prototype, "_subInputs", void 0), Q = Z([en("agy-scrum-tab")], Q);
+Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_tasks", void 0), Z([j()], Q.prototype, "_repos", void 0), Z([j()], Q.prototype, "_settings", void 0), Z([j()], Q.prototype, "_dbBackend", void 0), Z([j()], Q.prototype, "_omniAvailable", void 0), Z([j()], Q.prototype, "_quotanapLight", void 0), Z([j()], Q.prototype, "_paseoAvailable", void 0), Z([j()], Q.prototype, "_ghSync", void 0), Z([j()], Q.prototype, "_offline", void 0), Z([j()], Q.prototype, "_busy", void 0), Z([j()], Q.prototype, "_err", void 0), Z([j()], Q.prototype, "_title", void 0), Z([j()], Q.prototype, "_repo", void 0), Z([j()], Q.prototype, "_prio", void 0), Z([j()], Q.prototype, "_model", void 0), Z([j()], Q.prototype, "_thinking", void 0), Z([j()], Q.prototype, "_executor", void 0), Z([j()], Q.prototype, "_skillPreset", void 0), Z([j()], Q.prototype, "_targetNode", void 0), Z([j()], Q.prototype, "_autonomyMode", void 0), Z([j()], Q.prototype, "_prompt", void 0), Z([j()], Q.prototype, "_subInputs", void 0), Z([j()], Q.prototype, "_cmtInputs", void 0), Z([j()], Q.prototype, "_cmtVis", void 0), Z([j()], Q.prototype, "_openComments", void 0), Q = Z([en("agy-scrum-tab")], Q);
 // \0virtual:ha-repo-meta
 var e2 = {
 	name: "Antigravity Headless",

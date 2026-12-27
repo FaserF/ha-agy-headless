@@ -166,69 +166,76 @@ checkpoint_context:
 
 create_scrum_task:
   name: Create Scrum Task
-  description: Create or queue a Scrum task on the Antigravity Headless 24/7 board.
+  description: Create or dedup-update a Scrum Swarm Board task (auto Paseo/AGY routing).
   fields:
-    entry_id:
-      name: Config Entry ID
-      selector:
-        text:
-    title:
-      name: Title
-      selector:
-        text:
-    repo_path:
-      name: Target Repository Path
-      selector:
-        text:
-    prompt:
-      name: Prompt
-      required: true
-      selector:
-        text:
-          multiline: true
-    priority:
-      name: Priority
-      default: "P2"
-      selector:
-        select:
-          options: ["P0", "P1", "P2", "P3"]
-    model:
-      name: Model
-      default: "hydrogen"
-      selector:
-        text:
-    thinking_level:
-      name: Thinking Level
-      default: "medium"
-      selector:
-        select:
-          options: ["low", "medium", "high", "xhigh"]
-    status:
-      name: Initial Column
-      default: "planned"
-      selector:
-        select:
-          options: ["backlog", "planned", "queued"]
+    entry_id: { name: Config Entry ID, selector: { text: {} } }
+    title: { name: Title, selector: { text: {} } }
+    repo_path: { name: Repository Path, selector: { text: {} } }
+    repo_full_name: { name: GitHub Repo (owner/repo), selector: { text: {} } }
+    target_node: { name: Target Fleet Node, selector: { text: {} } }
+    source: { name: Source, default: "manual", selector: { text: {} } }
+    skill_preset: { name: Skill Preset, selector: { text: {} } }
+    autonomy_mode: { name: Autonomy Mode, default: "branch_pr", selector: { select: { options: ["branch_pr", "review_only", "direct"] } } }
+    executor: { name: Executor, default: "auto", selector: { select: { options: ["auto", "agy", "paseo"] } } }
+    dedup_key: { name: Canonical Dedup Key, selector: { text: {} } }
+    issue_number: { name: Issue Number, selector: { number: { mode: box } } }
+    issue_url: { name: Issue URL, selector: { text: {} } }
+    branch_name: { name: Branch Name, selector: { text: {} } }
+    pr_number: { name: PR Number, selector: { number: { mode: box } } }
+    pr_url: { name: PR URL, selector: { text: {} } }
+    prompt: { name: Prompt, required: true, selector: { text: { multiline: true } } }
+    priority: { name: Priority, default: "P2", selector: { select: { options: ["P0", "P1", "P2", "P3"] } } }
+    model: { name: Model, default: "hydrogen", selector: { text: {} } }
+    thinking_level: { name: Thinking Level, default: "medium", selector: { select: { options: ["low", "medium", "high", "xhigh"] } } }
+    status: { name: Initial Column, default: "planned", selector: { select: { options: ["backlog", "planned", "queued", "in_review", "done"] } } }
 
 add_scrum_subtask:
   name: Add Scrum Subtask
   description: Add a subtask to an existing Scrum task (enqueues live into ACP if running).
   fields:
-    entry_id:
-      name: Config Entry ID
-      selector:
-        text:
-    task_id:
-      name: Scrum Task ID
-      required: true
-      selector:
-        text:
-    prompt:
-      name: Subtask Prompt
-      required: true
-      selector:
-        text:
-          multiline: true
+    entry_id: { name: Config Entry ID, selector: { text: {} } }
+    task_id: { name: Scrum Task ID, required: true, selector: { text: {} } }
+    prompt: { name: Subtask Prompt, required: true, selector: { text: { multiline: true } } }
+
+add_scrum_comment:
+  name: Add Scrum Comment
+  description: Post an internal (local-only) or external (GitHub-synced) comment on a Scrum task.
+  fields:
+    entry_id: { name: Config Entry ID, selector: { text: {} } }
+    task_id: { name: Scrum Task ID, required: true, selector: { text: {} } }
+    body: { name: Comment Body, required: true, selector: { text: { multiline: true } } }
+    visibility: { name: Visibility, default: "internal", selector: { select: { options: ["internal", "external"] } } }
+    kind: { name: Kind, default: "note", selector: { text: {} } }
+    author: { name: Author, default: "ha", selector: { text: {} } }
+
+sync_scrum_github_projects:
+  name: Sync Scrum GitHub Projects
+  description: Trigger bidirectional sync between AGY Scrum and GitHub Projects v2.
+  fields:
+    entry_id: { name: Config Entry ID, selector: { text: {} } }
+
+intake_sentinel_scrum_task:
+  name: Intake Sentinel Scrum Task
+  description: Deduplicated intake endpoint for HA Sentinel errors, GitHub webhooks, PR reviews, and CI failures.
+  fields:
+    entry_id: { name: Config Entry ID, selector: { text: {} } }
+    title: { name: Title, required: true, selector: { text: {} } }
+    body: { name: Body / Diagnostics, selector: { text: { multiline: true } } }
+    repo_full_name: { name: GitHub Repo (owner/repo), selector: { text: {} } }
+    severity: { name: Severity, default: "error", selector: { text: {} } }
+    source: { name: Source, default: "sentinel", selector: { text: {} } }
+    dedup_key: { name: Dedup Key, selector: { text: {} } }
+    executor: { name: Executor, default: "auto", selector: { select: { options: ["auto", "agy", "paseo"] } } }
+    skill_preset: { name: Skill Preset, selector: { text: {} } }
+    status: { name: Status, selector: { text: {} } }
+    branch_name: { name: Branch Name, selector: { text: {} } }
+    issue_number: { name: Issue Number, selector: { number: { mode: box } } }
+    issue_url: { name: Issue URL, selector: { text: {} } }
+    pr_number: { name: PR Number, selector: { number: { mode: box } } }
+    pr_url: { name: PR URL, selector: { text: {} } }
+    comment_body: { name: Comment Body, selector: { text: { multiline: true } } }
+    comment_visibility: { name: Comment Visibility, default: "external", selector: { select: { options: ["internal", "external"] } } }
+    auto_plan: { name: Auto Plan, default: false, selector: { boolean: {} } }
 
 execute_ai_task:
   name: Execute AI Task
@@ -270,33 +277,16 @@ analyze_camera:
   name: Analyze Camera
   description: Analyze a Home Assistant camera entity with Antigravity.
   fields:
-    entry_id:
-      name: Entry ID
-      selector:
-        text:
-    camera_entity_id:
-      name: Camera Entity
-      required: true
-      selector:
-        entity:
-          domain: camera
-    prompt:
-      name: Prompt
-      selector:
-        text:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    camera_entity_id: { name: Camera Entity, required: true, selector: { entity: { domain: camera } } }
+    prompt: { name: Prompt, selector: { text: {} } }
 
 suggest_automations:
   name: Suggest Automations
   description: Suggest practical Home Assistant automations via Antigravity.
   fields:
-    entry_id:
-      name: Entry ID
-      selector:
-        text:
-    custom_prompt:
-      name: Custom Prompt
-      selector:
-        text:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    custom_prompt: { name: Custom Prompt, selector: { text: {} } }
 
 generate_home_briefing:
   name: Generate Home Briefing

@@ -42,7 +42,10 @@ async def ws_scrum_state(
         )
         return
     try:
-        scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
+        try:
+            scrum = await rt.client.async_scrum_request("GET", "api/scrum/state")
+        except Exception:  # noqa: BLE001
+            scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
         repos = await rt.client.async_scrum_request("GET", "api/repos")
         connection.send_result(msg["id"], {**scrum, "repos": repos.get("repos", [])})
     except Exception as err:
@@ -57,7 +60,7 @@ async def ws_scrum_state(
         Any,
         {
             vol.Required("type"): "agy_headless/scrum_action",
-            vol.Required("method"): vol.In(["GET", "POST", "PATCH", "DELETE"]),
+            vol.Required("method"): vol.In(["GET", "POST", "PUT", "PATCH", "DELETE"]),
             vol.Required("path"): str,
             vol.Optional("payload"): dict,
             vol.Optional("entry_id"): str,
