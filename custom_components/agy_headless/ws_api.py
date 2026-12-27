@@ -22,6 +22,7 @@ from .ws_chat import (
     ws_session_history,
     ws_sessions,
 )
+from .ws_fleet import async_register_fleet_ws
 from .ws_permissions import ws_list_permissions, ws_respond_permission
 from .ws_quota import (
     ws_cluster_rebalance,
@@ -417,4 +418,5 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
     ):
         websocket_api.async_register_command(hass, cmd)
     async_register_admin_ws(hass)
+    async_register_fleet_ws(hass)
     hass.data[f"{DOMAIN}_ws_registered"] = True

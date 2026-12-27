@@ -189,3 +189,80 @@ export interface QuotaNapStatus {
   offline?: boolean;
   error?: string;
 }
+
+export type SessionTriageState =
+  | "needs_input"
+  | "waiting_approval"
+  | "blocked_quota"
+  | "error"
+  | "running"
+  | "done"
+  | "idle"
+  | "archived";
+
+export type SessionSource = "agy" | "swarm" | "paseo" | "hermes";
+
+export interface QuestionOption {
+  index: number;
+  label: string;
+  recommended?: boolean;
+}
+
+export interface PendingQuestion {
+  question_id?: string;
+  kind: "ask_question" | "plan_approval" | "permission" | "free_text";
+  prompt: string;
+  multi_select?: boolean;
+  options: QuestionOption[];
+}
+
+export interface SessionStep {
+  title: string;
+  status: "pending" | "in_progress" | "done" | "skipped" | "failed";
+}
+
+export interface FleetSessionItem {
+  session_id: string;
+  id?: string;
+  source: SessionSource;
+  node_entry_id: string;
+  node_name: string;
+  project: string;
+  title: string;
+  triage_state: SessionTriageState;
+  summary_1l: string;
+  summary_source: "omniroute_cached" | "local_heuristic";
+  summary_hash?: string;
+  pending_question?: PendingQuestion | null;
+  steps?: SessionStep[];
+  parent_session_id?: string | null;
+  child_session_ids?: string[];
+  swarm_role?: "coordinator" | "worker" | "subagent" | null;
+  context_pct?: number | null;
+  model?: string;
+  mode?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  muted?: boolean;
+  updated_at?: string;
+}
+
+export interface FleetSessionCounts {
+  needs_input: number;
+  waiting_approval: number;
+  blocked_quota: number;
+  error: number;
+  running: number;
+  done: number;
+  idle: number;
+  archived: number;
+  total: number;
+}
+
+export interface FleetSessionsPayload {
+  ok: boolean;
+  sessions: FleetSessionItem[];
+  counts: FleetSessionCounts;
+  projects: string[];
+  nodes: string[];
+}

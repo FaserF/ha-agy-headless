@@ -123,10 +123,12 @@ export function renderPanel(host: any) {
   const clusterAlertCount =
     (fleet?.auth_error_nodes?.length ?? 0) +
     Math.max(0, (fleet?.nodes_total ?? 0) - (fleet?.nodes_online ?? 0));
+  const fc = host._fleetCounts;
+  const chatAttention = (fc?.needs_input ?? 0) + (fc?.waiting_approval ?? 0) + (fc?.blocked_quota ?? 0) + (fc?.error ?? 0);
   const tabs: HaNavItem<"overview" | "cluster" | "chat" | "quotapool" | "scrum" | "admin" | "diagnostics">[] = [
     { id: "overview", label: "Overview", shortLabel: "Home", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>` },
     { id: "cluster", label: "Cluster", shortLabel: "Fleet", badge: clusterAlertCount > 0 ? clusterAlertCount : undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v-3h2v3h2v2h-2v2h-2v-2h-2v-2z"/></svg>` },
-    { id: "chat", label: "Remote", shortLabel: "Chat", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
+    { id: "chat", label: "Hub", shortLabel: "Hub", badge: chatAttention > 0 ? chatAttention : undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>` },
     { id: "quotapool", label: "Quota & Pool", shortLabel: "Quota", badge: inst?.healthy_accounts ?? undefined, icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>` },
     { id: "scrum", label: "Scrum", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>` },
     { id: "admin", label: "Admin", shortLabel: "Admin", icon: svg`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.14 7.14 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.03.31-.05.63-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>` },
@@ -190,6 +192,23 @@ export function renderPanel(host: any) {
               onSubTabChange: (t) => {
                 host._chatSubTab = t;
                 if (t === "builtin" && !host._sessions.length) void host._loadSessions();
+                if (t === "fleet") void host._loadFleetSessions();
+              },
+              commandCenter: {
+                sessions: host._fleetSessions, counts: host._fleetCounts, triageFilter: host._fleetTriageFilter,
+                sourceFilter: host._fleetSourceFilter, nodeFilter: host._fleetNodeFilter, search: host._sessionSearch,
+                activeSessionId: host._activeSessionId, expandedSwarms: host._expandedSwarms, messages: host._messages,
+                draft: host._chatDraft, sending: host._chatSending, loading: host._fleetLoading, loadingHistory: host._historyLoading, dictating: host._dictating,
+                onTriageFilter: (f) => (host._fleetTriageFilter = f), onSourceFilter: (s) => (host._fleetSourceFilter = s),
+                onNodeFilter: (n) => (host._fleetNodeFilter = n), onSearch: (q) => (host._sessionSearch = q),
+                onSelectSession: (s) => { if (s.node_entry_id) host._selectedEntryId = s.node_entry_id; void host._selectSession(s.session_id); },
+                onToggleSwarm: (id) => host._toggleSwarm(id),
+                onAnswerOption: (s, idx, label) => void host._answerFleet(s, { option_indices: [idx], text: label }),
+                onApprove: (s, ok) => void host._answerFleet(s, { approve: ok }),
+                onLifecycle: (s, a) => void host._fleetLifecycle(s, a),
+                onDraftChange: (v) => (host._chatDraft = v), onSend: () => void host._sendPrompt(),
+                onVoiceDictate: () => host._voiceDictate(), onNewSession: () => { host._activeSessionId = ""; host._messages = []; },
+                onRefresh: () => void host._loadFleetSessions(),
               },
               onCopyUrl: (url) => {
                 void navigator.clipboard?.writeText(url);

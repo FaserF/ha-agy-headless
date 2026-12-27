@@ -30,6 +30,8 @@ import {
 } from "./admin-actions";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
 import { type ChatSubTab } from "./chat-tab";
+import { type CommandCenterTriageFilter } from "./command-center-tab";
+import { type FleetSessionCounts, type FleetSessionItem, type SessionSource } from "./types";
 import {
   clusterRebalance,
   clusterSwitchNode,
@@ -43,9 +45,13 @@ import {
 } from "./panel-actions";
 import { renderPanel } from "./panel-render";
 import {
+  answerFleetSession,
   compactSession,
+  emptyFleetCounts,
   exportUsage,
+  fleetSessionLifecycle,
   forceUpdateAgy,
+  loadFleetSessions,
   loadQuotaNap,
   loadSessions,
   loadUsage,
@@ -57,6 +63,7 @@ import {
   sendPrompt,
   sessionAction,
   submitOAuthCode,
+  subscribeFleet,
   switchAccount,
   updateRuntimeSetting,
 } from "./panel-session-actions";
@@ -73,7 +80,16 @@ export class AgyHeadlessPanel extends LitElement {
 
   @property({ attribute: false }) public hass?: HassLike;
   @state() private _tab: TabId = "overview";
-  @state() private _chatSubTab: ChatSubTab = "remote";
+  @state() private _chatSubTab: ChatSubTab = "fleet";
+  @state() private _fleetSessions: FleetSessionItem[] = [];
+  @state() private _fleetCounts: FleetSessionCounts = emptyFleetCounts();
+  @state() private _fleetLoading = false;
+  @state() private _fleetTriageFilter: CommandCenterTriageFilter = "all";
+  @state() private _fleetSourceFilter: "all" | SessionSource = "all";
+  @state() private _fleetNodeFilter = "";
+  @state() private _expandedSwarms: Set<string> = new Set();
+  @state() private _dictating = false;
+  private _fleetUnsub?: () => void;
   @state() private _quotaSubTab: QuotaPoolSubTab = "pool";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
@@ -197,6 +213,8 @@ export class AgyHeadlessPanel extends LitElement {
     }
     this._scrollChrome?.detach();
     this._silentRefresh?.stop();
+    this._fleetUnsub?.();
+    this._fleetUnsub = undefined;
   }
 
   willUpdate(changed: Map<string, unknown>): void {
@@ -205,10 +223,35 @@ export class AgyHeadlessPanel extends LitElement {
     }
     if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
       void this._load(false);
+      void this._loadFleetSessions();
+      void subscribeFleet(this);
     }
   }
 
   private _load(silent = false): Promise<void> { return loadSnapshot(this, silent); }
+  private _loadFleetSessions(): Promise<void> { return loadFleetSessions(this); }
+  private _answerFleet(s: FleetSessionItem, payload: { text?: string; option_indices?: number[]; approve?: boolean }): Promise<void> { return answerFleetSession(this, s, payload); }
+  private _fleetLifecycle(s: FleetSessionItem, action: "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "cancel" | "compact" | "handoff" | "delete" | "rename"): Promise<void> { return fleetSessionLifecycle(this, s, action); }
+  private _toggleSwarm(id: string): void {
+    const next = new Set(this._expandedSwarms);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this._expandedSwarms = next;
+  }
+  private _voiceDictate(): void {
+    const SR = (globalThis.window as any)?.SpeechRecognition || (globalThis.window as any)?.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = navigator.language || "en-US";
+    this._dictating = true;
+    rec.onresult = (ev: any) => {
+      const txt = ev?.results?.[0]?.[0]?.transcript || "";
+      if (txt) this._chatDraft = this._chatDraft ? `${this._chatDraft} ${txt}` : txt;
+    };
+    rec.onend = () => (this._dictating = false);
+    rec.onerror = () => (this._dictating = false);
+    rec.start();
+  }
   private _loadSessions(queryOverride?: string): Promise<void> { return loadSessions(this, queryOverride); }
   private _selectSession(id: string): Promise<void> { return selectSession(this, id); }
 

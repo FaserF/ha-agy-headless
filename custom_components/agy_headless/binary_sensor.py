@@ -57,6 +57,19 @@ BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
         source="health",
         value_fn=lambda d: int(d.get("unfinished_tasks_count") or 0) > 0,
     ),
+    AgyBinaryDescription(
+        key="attention_required",
+        translation_key="attention_required",
+        name="Attention Required",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        icon="mdi:bell-alert-outline",
+        source="health",
+        value_fn=lambda d: bool(
+            d.get("waiting_for_user")
+            or int(d.get("needs_input_count") or 0) > 0
+            or int(d.get("unfinished_tasks_count") or 0) > 0
+        ),
+    ),
 )
 
 

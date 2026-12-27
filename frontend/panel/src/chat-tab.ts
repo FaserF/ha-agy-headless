@@ -6,10 +6,11 @@ import {
   renderEmptyState,
   renderStatusPill,
 } from "@faserf/ha-ui";
+import { renderCommandCenterTab, type CommandCenterOptions } from "./command-center-tab";
 import { renderRemoteChatTab } from "./remote-chat-tab";
 import type { AgyInstance } from "./types";
 
-export type ChatSubTab = "remote" | "builtin";
+export type ChatSubTab = "fleet" | "remote" | "builtin";
 
 export interface ChatTabOptions {
   instance?: AgyInstance;
@@ -184,6 +185,7 @@ export interface UnifiedChatTabOptions extends ChatTabOptions {
   subTab: ChatSubTab;
   onSubTabChange: (tab: ChatSubTab) => void;
   onCopyUrl?: (url: string) => void;
+  commandCenter?: CommandCenterOptions;
 }
 
 export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResult {
@@ -191,7 +193,15 @@ export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResul
     <div class="ha-stack">
       <div class="ha-subtabs" role="tablist" aria-label="Chat Workspace Mode">
         <button
-          class="ha-subtab ${opts.subTab ==="remote" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab === "fleet" ? "active" : ""}"
+          role="tab"
+          aria-selected=${opts.subTab === "fleet" ? "true" : "false"}
+          @click=${() => opts.onSubTabChange("fleet")}
+        >
+          Command Center
+        </button>
+        <button
+          class="ha-subtab ${opts.subTab === "remote" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "remote" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("remote")}
@@ -199,7 +209,7 @@ export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResul
           Remote Workspace
         </button>
         <button
-          class="ha-subtab ${opts.subTab ==="builtin" ? "active" : ""}"
+          class="ha-subtab ${opts.subTab === "builtin" ? "active" : ""}"
           role="tab"
           aria-selected=${opts.subTab === "builtin" ? "true" : "false"}
           @click=${() => opts.onSubTabChange("builtin")}
@@ -207,13 +217,15 @@ export function renderUnifiedChatTab(opts: UnifiedChatTabOptions): TemplateResul
           Built-in Chat
         </button>
       </div>
-      ${opts.subTab === "remote"
-        ? renderRemoteChatTab({
-            instance: opts.instance,
-            cliVersion: opts.cliVersion,
-            onCopyUrl: opts.onCopyUrl,
-          })
-        : renderChatTab(opts)}
+      ${opts.subTab === "fleet" && opts.commandCenter
+        ? renderCommandCenterTab(opts.commandCenter)
+        : opts.subTab === "remote"
+          ? renderRemoteChatTab({
+              instance: opts.instance,
+              cliVersion: opts.cliVersion,
+              onCopyUrl: opts.onCopyUrl,
+            })
+          : renderChatTab(opts)}
     </div>
   `;
 }

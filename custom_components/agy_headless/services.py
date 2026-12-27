@@ -14,6 +14,7 @@ from .const import DOMAIN
 from .router_service import async_register_router_service
 from .services_ai import async_register_ai_services
 from .services_auth import async_register_auth_services
+from .services_fleet import async_register_fleet_services
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -491,3 +492,4 @@ async def async_register_services(hass: HomeAssistant) -> None:
     await async_register_ai_services(hass, _iter_runtimes)
     await async_register_auth_services(hass, _iter_runtimes)
     await async_register_router_service(hass)
+    await async_register_fleet_services(hass)

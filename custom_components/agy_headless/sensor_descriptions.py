@@ -327,4 +327,21 @@ CONTEXT_SENSORS: tuple[AgySensorDescription, ...] = (
         if isinstance(d.get("vector_memory"), dict)
         else 0,
     ),
+    AgySensorDescription(
+        key="needs_input_count",
+        translation_key="needs_input_count",
+        name="Needs Input Count",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:chat-alert-outline",
+        source="health",
+        value_fn=lambda d: int(d.get("needs_input_count") or (1 if d.get("waiting_for_user") else 0)),
+    ),
+    AgySensorDescription(
+        key="active_agents_summary",
+        translation_key="active_agents_summary",
+        name="Active Agents Summary",
+        icon="mdi:text-short",
+        source="health",
+        value_fn=lambda d: str(d.get("active_agents_summary") or d.get("last_task_summary") or "Idle")[:250],
+    ),
 )
