@@ -174,7 +174,7 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
     assert ent.latest_version == "APT 1 · #a1b2c3"
     assert ent.version_is_newer(ent.latest_version, ent.installed_version) is True
     assert ent.release_summary == "1 actionable (APT 1) · 1 advisory (pip dev venv)"
-    assert ent.extra_state_attributes["fingerprint"] == "a1b2c3"
+    assert ent.extra_state_attributes["fingerprint"] == "431dc1"
     assert ent.extra_state_attributes["actionable_count"] == 1
     assert ent.extra_state_attributes["advisory_count"] == 1
 

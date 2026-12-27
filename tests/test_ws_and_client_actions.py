@@ -46,7 +46,9 @@ class _Resp:
         return self._body
 
     async def text(self) -> str:
-        return self._text
+        if self._text:
+            return self._text
+        return json.dumps(self._body) if self._body else ""
 
     async def __aenter__(self):
         return self
