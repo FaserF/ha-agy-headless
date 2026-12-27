@@ -434,27 +434,13 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             for acc in data.get("accounts") or []:
                 acc_str = str(acc).strip()
                 if acc_str and acc_str not in quotas and acc_str not in existing_pool:
-                    quotas[acc_str] = {
-                        "email": acc_str,
-                        "status": "unknown",
-                        "tos_healthy": True,
-                        "eligible": False,
-                        "quota_exhausted": False,
-                    }
+                    quotas[acc_str] = {"email": acc_str, "status": "unknown", "tos_healthy": True, "eligible": False, "quota_exhausted": False}
             if data.get("active_account") and data["active_account"] not in quotas:
                 quotas[str(data["active_account"])] = {
                     "email": data["active_account"],
-                    "gemini_rem": data.get("gemini_rem"),
-                    "claude_rem": data.get("claude_rem"),
-                    "gemini_reset": data.get("gemini_reset"),
-                    "claude_reset": data.get("claude_reset"),
-                    "gemini_weekly_reset": data.get("gemini_weekly_reset"),
-                    "claude_weekly_reset": data.get("claude_weekly_reset"),
-                    "tos_healthy": data.get("tos_healthy", True),
-                    "tos_status": data.get("tos_status", "ok"),
-                    "quota_exhausted": data.get("quota_exhausted", False),
-                    "eligible": data.get("tos_healthy", True),
-                    "subscription": data.get("subscription"),
+                    **{k: data.get(k) for k in ("gemini_rem", "claude_rem", "gemini_reset", "claude_reset", "gemini_weekly_reset", "claude_weekly_reset", "subscription")},
+                    "tos_healthy": data.get("tos_healthy", True), "tos_status": data.get("tos_status", "ok"),
+                    "quota_exhausted": data.get("quota_exhausted", False), "eligible": data.get("tos_healthy", True),
                 }
             if quotas:
                 self._account_pool.merge_accounts(quotas)
@@ -466,9 +452,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 active_pool = self._account_pool.export().get(active_em) or {}
                 if active_pool.get("tos_healthy") is False:
                     data["tos_healthy"] = False
-                    data["tos_status"] = (
-                        active_pool.get("tos_status") or "family_tos_ban"
-                    )
+                    data["tos_status"] = active_pool.get("tos_status") or "family_tos_ban"
                     if active_pool.get("tos_source_account"):
                         data["tos_source_account"] = active_pool["tos_source_account"]
                     data["backoff_state"] = "paused"
@@ -491,12 +475,9 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             return data
         except RateLimitedError as err:
             payload: dict[str, Any] = {
-                "tos_status": "rate_limited",
-                "tos_healthy": False,
-                "quota_exhausted": True,
-                "gemini_rem": 0.0,
-                "backoff_state": "paused",
-                "reason": str(err),
+                "tos_status": "rate_limited", "tos_healthy": False,
+                "quota_exhausted": True, "gemini_rem": 0.0,
+                "backoff_state": "paused", "reason": str(err),
                 "last_probe": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 **self._account_pool.summary(),
             }
