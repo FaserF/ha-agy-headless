@@ -38,12 +38,6 @@ from .update_os import AgyOsUpdateEntity
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
 
-_ADDON_MANAGED_NOTE = (
-    "> **Note (Home Assistant App):** Antigravity CLI updates are also delivered automatically via "
-    "**Antigravity Headless App** updates. You can still trigger an immediate CLI update here, though "
-    "manual updates may be reverted on App restart until the App image is updated.\n\n"
-)
-
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
@@ -152,16 +146,13 @@ class AgyCliUpdateEntity(
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose transparent App-managed update notice on HA App instances."""
-        if self._runtime.instance_type == INSTANCE_TYPE_ADDON:
-            return {
-                "managed_by_addon": True,
-                "update_note": (
-                    "CLI updates also ship with Antigravity Home Assistant App updates; "
-                    "manual CLI updates may reset on App restart."
-                ),
-            }
-        return {"managed_by_addon": False}
+        """Expose transparent App-managed metadata without polluting release notes."""
+        is_addon = self._runtime.instance_type == INSTANCE_TYPE_ADDON
+        return {
+            "managed_by_addon": is_addon,
+            "updatable_via_ha": True,
+            "update_method": "addon_cli" if is_addon else "remote_cli",
+        }
 
     @property
     def release_summary(self) -> str | None:
@@ -248,21 +239,16 @@ class AgyCliUpdateEntity(
         await self._async_refresh_release_metadata()
 
     async def async_release_notes(self) -> str | None:
-        """Return Markdown release notes from 24h-cached GitHub Releases API + App notice."""
+        """Return pure Markdown release notes from 24h-cached GitHub Releases API."""
         await self._async_refresh_release_metadata()
-        prefix = (
-            _ADDON_MANAGED_NOTE
-            if self._runtime.instance_type == INSTANCE_TYPE_ADDON
-            else ""
-        )
         cache = self._runtime.github_cache
         if cache and cache.release_notes:
-            return f"{prefix}{cache.release_notes}"
+            return cache.release_notes
         if self._release_notes:
-            return f"{prefix}{self._release_notes}"
+            return self._release_notes
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
-        return f"{prefix}### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."
+        return f"### Antigravity CLI `{inst}` → `{lat}`\n\nSee [Official Changelog]({AGY_CLI_RELEASE_URL})."
 
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any
@@ -315,11 +301,7 @@ class AgyHeadlessUpdateEntity(
     _attr_name = "Antigravity Headless"
     _attr_title = "Antigravity Headless"
     _attr_icon = "mdi:server-network"
-    _attr_supported_features = (
-        UpdateEntityFeature.RELEASE_NOTES
-        | UpdateEntityFeature.INSTALL
-        | UpdateEntityFeature.PROGRESS
-    )
+    _attr_supported_features = UpdateEntityFeature.RELEASE_NOTES
     _attr_release_url = AGY_HEADLESS_CHANGELOG_URL
 
     def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
@@ -378,9 +360,11 @@ class AgyHeadlessUpdateEntity(
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose container image metadata for external Docker/Komodo updates."""
+        """Mark standalone Docker container as non-updatable via Home Assistant."""
         return {
             "managed_by_addon": False,
+            "updatable_via_ha": False,
+            "update_method": "docker_compose",
             "image": AGY_HEADLESS_IMAGE,
             "source_url": AGY_HEADLESS_CONFIG_YAML_URL,
         }
@@ -391,9 +375,7 @@ class AgyHeadlessUpdateEntity(
         latest = self.latest_version
         installed = self.installed_version
         if latest and version_is_newer(latest, installed):
-            return (
-                f"Antigravity Headless {latest} available (pull {AGY_HEADLESS_IMAGE})"
-            )
+            return f"Antigravity Headless {latest} available"
         return None
 
     async def _async_refresh_latest_version(self, *, force: bool = False) -> None:
@@ -448,14 +430,11 @@ class AgyHeadlessUpdateEntity(
                 self.async_write_ha_state()
 
     async def async_release_notes(self) -> str | None:
-        """Return Markdown update instructions and changelog link for Docker nodes."""
+        """Return pure upstream changelog link without manual Docker CLI boilerplate."""
         await self._async_refresh_latest_version()
         inst = self.installed_version or "unknown"
         lat = self.latest_version or "unknown"
         return (
             f"### Antigravity Headless `{inst}` → `{lat}`\n\n"
-            f"This node runs as a standalone Docker container (`{AGY_HEADLESS_IMAGE}`). "
-            "Update it via Komodo or Docker Compose:\n\n"
-            "```bash\ndocker compose pull && docker compose up -d\n```\n\n"
             f"See [CHANGELOG.md]({AGY_HEADLESS_CHANGELOG_URL})."
         )
