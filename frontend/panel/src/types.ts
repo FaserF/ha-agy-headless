@@ -70,18 +70,24 @@ export interface OsUpdateItem {
   name: string;
   current: string;
   latest: string;
+  advisory?: boolean;
 }
 
 export interface OsUpdatesInfo {
   entity_id?: string | null;
   pending_count: number;
+  actionable_count?: number;
+  advisory_count?: number;
+  major_count?: number;
   fingerprint?: string;
   installed_version?: string;
   latest_version?: string;
   checked_at?: number;
   os_name?: string;
   sources?: Record<string, number>;
+  advisory_sources?: Record<string, number>;
   updates?: OsUpdateItem[];
+  advisory_updates?: OsUpdateItem[];
   warnings?: string[];
   changelog_md?: string;
   skipped?: boolean;

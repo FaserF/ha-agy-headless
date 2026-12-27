@@ -208,40 +208,37 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
     async def async_get_github_release_notes(
         self, api_url: str, etag: str | None = None
     ) -> tuple[str | None, str | None, str | None, float | None]:
-        """Fetch release notes & tag with ETag and rate-limit header handling.
+        """Fetch release notes & tag via centralized GitHubApiClient + releases.atom fallback.
 
         Returns (body, tag_version, new_etag, rate_limit_reset_ts).
         """
-        headers = {
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "ha-agy-headless",
-        }
-        if etag:
-            headers["If-None-Match"] = etag
+        import json as _json
+        import re as _re
+
+        from .faserf_update.atom import parse_releases_atom
+        from .faserf_update.github_api import GitHubApiClient
+        from .faserf_update.rate_limit import parse_rate_limit_headers
+        from .faserf_update.transport import AiohttpTransport
+
+        client = GitHubApiClient(
+            AiohttpTransport(self._session),
+            user_agent="ha-agy-headless",
+            timeout_seconds=10.0,
+        )
         try:
-            async with asyncio.timeout(10):
-                async with self._session.get(api_url, headers=headers) as resp:
-                    if resp.status == 304:
-                        return None, None, etag, None
-                    remaining = resp.headers.get("X-RateLimit-Remaining")
-                    reset_hdr = resp.headers.get("X-RateLimit-Reset")
-                    retry_after = resp.headers.get("Retry-After")
-                    reset_ts: float | None = None
-                    if reset_hdr and reset_hdr.isdigit():
-                        reset_ts = float(reset_hdr)
-                    elif retry_after and retry_after.isdigit():
-                        reset_ts = datetime.now(tz=UTC).timestamp() + float(retry_after)
-                    if resp.status in (403, 429) or remaining == "0":
-                        return (
-                            None,
-                            None,
-                            etag,
-                            reset_ts or (datetime.now(tz=UTC).timestamp() + 3600),
-                        )
-                    if resp.status >= 400:
-                        return None, None, etag, None
-                    data = await resp.json()
-                    new_etag = resp.headers.get("ETag") or etag
+            resp = await client.get(api_url, etag=etag or "")
+            if resp is not None:
+                if resp.status == 304:
+                    return None, None, etag, None
+                snap = parse_rate_limit_headers(resp.headers)
+                reset_ts: float | None = None
+                if snap.reset_at:
+                    reset_ts = snap.reset_at
+                elif snap.retry_after_s:
+                    reset_ts = datetime.now(tz=UTC).timestamp() + snap.retry_after_s
+                if resp.status < 400 and snap.remaining != 0:
+                    data = _json.loads(resp.text)
+                    new_etag = resp.headers.get("etag") or etag
                     body = data.get("body") if isinstance(data, dict) else None
                     tag = data.get("tag_name") if isinstance(data, dict) else None
                     clean_body = (
@@ -255,7 +252,49 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
                         else None
                     )
                     return clean_body, clean_tag, new_etag, None
-        except (aiohttp.ClientError, TimeoutError):
+                if resp.status in (403, 429) or snap.remaining == 0:
+                    repo_match = _re.search(r"/repos/([^/]+/[^/]+)/", api_url)
+                    if repo_match:
+                        atom_url = (
+                            f"https://github.com/{repo_match.group(1)}/releases.atom"
+                        )
+                        try:
+                            async with asyncio.timeout(10):
+                                async with self._session.get(
+                                    atom_url, headers={"User-Agent": "ha-agy-headless"}
+                                ) as atom_resp:
+                                    if atom_resp.status == 200:
+                                        rels = parse_releases_atom(
+                                            await atom_resp.text()
+                                        )
+                                        stable = next(
+                                            (r for r in rels if not r.prerelease), None
+                                        )
+                                        if stable:
+                                            return (
+                                                stable.body or None,
+                                                stable.tag_name.lstrip("vV"),
+                                                etag,
+                                                reset_ts
+                                                or (
+                                                    datetime.now(tz=UTC).timestamp()
+                                                    + 3600
+                                                ),
+                                            )
+                        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+                            _LOGGER.debug(
+                                "releases.atom fallback failed for %s: %s",
+                                atom_url,
+                                exc,
+                            )
+                    return (
+                        None,
+                        None,
+                        etag,
+                        reset_ts or (datetime.now(tz=UTC).timestamp() + 3600),
+                    )
+            return None, None, etag, None
+        except (aiohttp.ClientError, TimeoutError, ValueError):
             return None, None, etag, None
 
     async def async_get_latest_headless_version(self, config_url: str) -> str | None:
