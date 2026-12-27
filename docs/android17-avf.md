@@ -5,7 +5,7 @@ Run `agy-headless` **directly and natively** inside Android 17's AVF CrosVM/pKVM
 - **Compiler & installer SSoT**: [`FaserF/hassio-addons/antigravity-headless/scripts/compile_android_release.py`](https://github.com/FaserF/hassio-addons/blob/master/antigravity-headless/scripts/compile_android_release.py)
 - **Zero-Docker CI guard**: [`check_zero_docker_android.py`](https://github.com/FaserF/hassio-addons/blob/master/antigravity-headless/scripts/check_zero_docker_android.py)
 - **ADB host onboarding helper**: [`android/adb-onboard.sh`](https://github.com/FaserF/hassio-addons/blob/master/antigravity-headless/android/adb-onboard.sh)
-- **Agent skill**: [`skills/android-smartphone/SKILL.md`](https://github.com/FaserF/hassio-addons/blob/master/antigravity-headless/rootfs/opt/ha-agy-harness/skills/android-smartphone/SKILL.md)
+- **Agent skill**: [`skills/android-smartphone/SKILL.md`](https://github.com/FaserF/hassio-addons/blob/master/antigravity-headless/rootfs/opt/ha-agy-harness/skills/android-smartphone/SKILL.md) <!-- eco:keep -->
 - **Integration Reverse-WS handler**: [`custom_components/agy_headless/ws_node.py`](../custom_components/agy_headless/ws_node.py)
 
 ## Quick Start
