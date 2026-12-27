@@ -140,13 +140,14 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
     )
     ent = AgyOsUpdateEntity(rt, "entry1")
     assert ent.unique_id == "entry1_os_system_update"
-    assert ent.installed_version == UP_TO_DATE_LABEL
-    assert ent.latest_version == UP_TO_DATE_LABEL
+    assert ent.installed_version == "System (current)"
+    assert ent.latest_version == "System (current)"
     assert ent.version_is_newer(ent.latest_version, ent.installed_version) is False
     assert ent.release_summary is None
 
     rt.health_coordinator.data = {
         "os_updates": {
+            "os_name": "Debian GNU/Linux 13 (trixie)",
             "pending_count": 2,
             "fingerprint": "a1b2c3",
             "latest_version": "2 updates (a1b2c3)",
@@ -168,10 +169,13 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
             "changelog_md": "#### APT (1)\n| `curl` | `8.11.0` | `8.11.1` |",
         }
     }
-    assert ent.latest_version == "2 updates (a1b2c3)"
+    assert ent.installed_version == "1 outdated"
+    assert ent.latest_version == "APT 1 · #a1b2c3"
     assert ent.version_is_newer(ent.latest_version, ent.installed_version) is True
-    assert ent.release_summary == "2 updates (APT: 1, pip: 1)"
+    assert ent.release_summary == "1 actionable (APT 1) · 1 advisory (pip dev venv)"
     assert ent.extra_state_attributes["fingerprint"] == "a1b2c3"
+    assert ent.extra_state_attributes["actionable_count"] == 1
+    assert ent.extra_state_attributes["advisory_count"] == 1
 
 
 def test_os_update_entity_skip_hash_semantics() -> None:
@@ -179,21 +183,27 @@ def test_os_update_entity_skip_hash_semantics() -> None:
         {
             "pending_count": 2,
             "fingerprint": "aaa111",
-            "latest_version": "2 updates (aaa111)",
-            "updates": [],
+            "updates": [
+                {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"},
+                {"source": "npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
+            ],
         }
     )
     ent = AgyOsUpdateEntity(rt, "entry1")
-    # Same fingerprint matches HA skipped_version
-    assert ent.latest_version == "2 updates (aaa111)"
+    first_latest = ent.latest_version
+    assert first_latest == "APT 1 · npm 1 · #aaa111"
     # Adding a new package changes fingerprint so HA re-triggers update
     rt.health_coordinator.data["os_updates"] = {
         "pending_count": 3,
         "fingerprint": "bbb222",
-        "latest_version": "3 updates (bbb222)",
-        "updates": [],
+        "updates": [
+            {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"},
+            {"source": "npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
+            {"source": "tool", "name": "yq", "current": "4.40", "latest": "4.45"},
+        ],
     }
-    assert ent.latest_version != "2 updates (aaa111)"
+    assert ent.latest_version != first_latest
+    assert ent.latest_version.endswith("#bbb222")
     assert ent.version_is_newer(ent.latest_version, ent.installed_version) is True
 
 
@@ -217,7 +227,7 @@ async def test_os_update_entity_release_notes_and_install() -> None:
     await ent.async_install(None, False)
     rt.client.async_install_os_updates.assert_awaited_once()
     rt.health_coordinator.async_refresh.assert_awaited_once()
-    assert ent.latest_version == UP_TO_DATE_LABEL
+    assert ent.latest_version == "System (current)"
 
     rt.client.async_install_os_updates = AsyncMock(
         return_value={"ok": False, "last_install": {"error": "apt failed"}}

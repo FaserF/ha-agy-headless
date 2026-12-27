@@ -37,7 +37,7 @@ from .exceptions import (
 
 _LOGGER = logging.getLogger(__name__)
 
-from .coordinator_events import (
+from .coordinator_events import (  # noqa: E402
     build_account_switched_payload,
     normalize_account_email,
 )

@@ -290,8 +290,8 @@ async def test_supervisor_paseo_discovery_and_dispatch() -> None:
         assert "boom" in (await disp(hass, cand, "hi"))["error"]  # type: ignore[arg-type]
     cand["base_url"] = ""
     assert (await disp(hass, cand, "hi"))["error"] == "paseo_dispatch_unavailable"  # type: ignore[arg-type]
-    hass.services._reg[("paseo", "send_prompt")] = AsyncMock()
-    hass.services.has_service = lambda d, s: (d, s) == ("paseo", "send_prompt")
+    hass.services._reg[("paseo", "execute_task")] = AsyncMock()
+    hass.services.has_service = lambda d, s: (d, s) == ("paseo", "execute_task")
     assert (await disp(hass, cand, "hi"))["via"] == "service"  # type: ignore[arg-type]
 
 

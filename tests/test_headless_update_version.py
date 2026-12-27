@@ -101,7 +101,7 @@ async def test_headless_update_entity_only_for_non_addon() -> None:
 
     notes = await headless_ent.async_release_notes()
     assert headless_ent.latest_version == "1.3.4"
-    assert "docker compose pull && docker compose up -d" in notes
+    assert "CHANGELOG.md" in notes
     assert "1.3.4" in notes
     assert "1.3.1" in (headless_ent.release_summary or "") or "1.3.4" in (
         headless_ent.release_summary or ""

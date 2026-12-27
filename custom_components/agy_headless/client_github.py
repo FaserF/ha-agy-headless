@@ -13,10 +13,29 @@ import aiohttp
 from .faserf_update.atom import parse_releases_atom
 from .faserf_update.github_api import GitHubApiClient
 from .faserf_update.rate_limit import parse_rate_limit_headers
-from .faserf_update.transport import AiohttpTransport
+from .faserf_update.transport import AiohttpTransport, HttpResponse, HttpTransport
 
 _LOGGER = logging.getLogger(__name__)
 _REPO_RE = re.compile(r"/repos/([^/]+/[^/]+)/")
+
+
+class _DuckTransport:
+    """Minimal duck-typed HttpTransport fallback for mock sessions in tests."""
+
+    def __init__(self, session: object) -> None:
+        self._session = session
+
+    async def get(
+        self,
+        url: str,
+        headers: dict[str, str],
+        timeout_seconds: float,
+    ) -> HttpResponse:
+        async with asyncio.timeout(timeout_seconds):
+            async with self._session.get(url, headers=headers) as resp:  # type: ignore[attr-defined]
+                hdrs = {k.lower(): str(v) for k, v in resp.headers.items()}
+                text = "" if resp.status == 304 else await resp.text()
+                return HttpResponse(status=resp.status, headers=hdrs, text=text)
 
 
 async def fetch_github_release_notes(
@@ -28,8 +47,13 @@ async def fetch_github_release_notes(
 
     Returns (body, tag_version, new_etag, rate_limit_reset_ts).
     """
+    transport: HttpTransport = (
+        AiohttpTransport(session)
+        if isinstance(session, aiohttp.ClientSession)
+        else _DuckTransport(session)
+    )
     client = GitHubApiClient(
-        AiohttpTransport(session),
+        transport,
         user_agent="ha-agy-headless",
         timeout_seconds=10.0,
     )

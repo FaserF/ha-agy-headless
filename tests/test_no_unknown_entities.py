@@ -398,4 +398,8 @@ def test_empty_dict_and_update_entity_never_unknown_or_unavailable() -> None:
     upd = upd_mod.AgyCliUpdateEntity(rt, "e1")
     assert upd.installed_version == "0.0.0"
     assert upd.latest_version == "0.0.0"
-    assert upd.extra_state_attributes == {"managed_by_addon": False}
+    assert upd.extra_state_attributes == {
+        "managed_by_addon": False,
+        "updatable_via_ha": True,
+        "update_method": "remote_cli",
+    }

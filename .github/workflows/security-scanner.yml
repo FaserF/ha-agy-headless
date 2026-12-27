@@ -31,5 +31,5 @@ jobs:
     with:
       mode: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'diff' }}
       strict_security: true
-      template_ref: 51ad8cd544f0d8ef8f5a56070057973674555fc6
+      template_ref: d546c57d8b902b50b03b272190c8ba526f5f454a
     secrets: inherit
