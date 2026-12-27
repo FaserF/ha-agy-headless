@@ -24,6 +24,10 @@ from .const import (
     INSTANCE_TYPE_ADDON,
     MIN_HEALTH_SCAN_INTERVAL,
 )
+from .coordinator_events import (
+    build_account_switched_payload,
+    normalize_account_email,
+)
 from .exceptions import AgyHeadlessError, is_unreachable_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +59,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_switch_event_id: str | None = None
         self._last_reauth_event_id: str | None = None
         self._last_recovery_incident_id: str | None = None
+        self._pending_cache_save_qc: Any = None
 
     def mark_activity(self) -> None:
         """Record recent workload/dispatch activity to defer idle auto-stop."""
@@ -113,6 +118,10 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data.setdefault("on_demand_sleeping", False)
         data.setdefault("last_activity_ts", self.last_activity_ts)
         self._emit_proactive_events(data)
+        pending_qc = self._pending_cache_save_qc
+        self._pending_cache_save_qc = None
+        if pending_qc is not None and hasattr(pending_qc, "_async_save_cache"):
+            await pending_qc._async_save_cache()
         return data
 
     def _emit_proactive_events(self, data: dict[str, Any]) -> None:
@@ -143,34 +152,38 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
             self._last_routine_triggered_at = rtn_ts
         sw = data.get("last_account_switch")
-        if (
-            isinstance(sw, dict)
-            and sw.get("event_id")
-            and sw.get("event_id") != self._last_switch_event_id
-        ):
-            if self._last_switch_event_id is not None:
-                payload = dict(sw)
-                rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
-                qc = getattr(rt, "quota_coordinator", None)
+        if isinstance(sw, dict) and sw.get("event_id"):
+            ev_id = str(sw["event_id"]).strip()
+            rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id) if isinstance(getattr(self.hass, "data", None), dict) else None
+            qc = getattr(rt, "quota_coordinator", None)
+            prev_ev_id = self._last_switch_event_id or (
+                getattr(qc, "_last_switch_event_id", None) if qc is not None else None
+            )
+            if ev_id and ev_id != prev_ev_id:
+                to_em = str(sw.get("to_email") or sw.get("email") or "").strip()
+                to_l = normalize_account_email(to_em)
+                last_emitted = getattr(qc, "_last_emitted_account", None) if qc is not None else None
+                if prev_ev_id is not None and to_l and to_l != last_emitted:
+                    qdata = (getattr(qc, "data", None) or {}) if qc is not None else {}
+                    merged_data = {**qdata, **sw} if isinstance(qdata, dict) else dict(sw)
+                    payload = build_account_switched_payload(
+                        self.hass,
+                        entry_id=str(self._entry_id or ""),
+                        node_name=str(getattr(qc, "_node_name", None) or self._entry_id or ""),
+                        from_email=str(sw.get("from_email") or ""),
+                        to_email=to_em,
+                        reason=str(sw.get("reason") or "node_auto_switch"),
+                        data=merged_data,
+                        account_pool=getattr(qc, "_account_pool", None) if qc is not None else None,
+                        event_id=ev_id,
+                    )
+                    self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
+                    if qc is not None:
+                        qc._last_emitted_account = to_l
+                self._last_switch_event_id = ev_id
                 if qc is not None:
-                    payload.setdefault("node_name", getattr(qc, "_node_name", self._entry_id))
-                    pool = getattr(qc, "_account_pool", None)
-                    if pool is not None:
-                        ps = pool.summary()
-                        h_cnt = ps.get("healthy_accounts")
-                        payload.setdefault("healthy_accounts", h_cnt)
-                        payload.setdefault("total_accounts", ps.get("total_accounts"))
-                        payload.setdefault(
-                            "is_last_account",
-                            int(h_cnt) <= 1 if isinstance(h_cnt, int) else False,
-                        )
-                        payload.setdefault("next_account_ready", ps.get("next_account_ready"))
-                        payload.setdefault(
-                            "next_available_account", ps.get("next_available_account")
-                        )
-                payload.setdefault("resumed_chats_count", 0)
-                self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
-            self._last_switch_event_id = str(sw["event_id"])
+                    qc._last_switch_event_id = ev_id
+                    self._pending_cache_save_qc = qc
         auth = data.get("last_auth_issue")
         if (
             isinstance(auth, dict)

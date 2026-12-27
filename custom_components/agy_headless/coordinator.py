@@ -8,7 +8,6 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
-from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -38,6 +37,10 @@ from .exceptions import (
 
 _LOGGER = logging.getLogger(__name__)
 
+from .coordinator_events import (
+    build_account_switched_payload,
+    normalize_account_email,
+)
 from .coordinator_health import AgyHealthCoordinator, UpdateFailedUnreachable  # noqa: E402
 from .coordinator_switch import AutoSwitchMixin  # noqa: E402
 
@@ -81,6 +84,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self.auto_resume_override: bool | None = None
         self._last_active_account: str | None = None
         self._last_emitted_account: str | None = None
+        self._last_switch_event_id: str | None = None
         self._bypass_next_cache: bool = False
         self._last_tos_healthy: bool | None = None
         self._last_exhausted: bool | None = None
@@ -109,16 +113,29 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         )
 
     async def async_load_cache(self) -> None:
-        """Load persisted cache from HA storage."""
+        """Load persisted cache and switch tracking state from HA storage."""
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self._cache = QuotaCache(stored)
             prev = (stored.get("quota") or {}).get("payload")
             if isinstance(prev, dict) and prev.get("active_account"):
                 self._last_active_account = str(prev["active_account"])
+            emitted = normalize_account_email(stored.get("last_emitted_account"))
+            if not emitted and isinstance(prev, dict):
+                emitted = normalize_account_email(prev.get("active_account"))
+            if emitted:
+                self._last_emitted_account = emitted
+            ev_id = str(stored.get("last_switch_event_id") or "").strip()
+            if ev_id:
+                self._last_switch_event_id = ev_id
 
     async def _async_save_cache(self) -> None:
-        await self._store.async_save(self._cache.export())
+        exported = self._cache.export()
+        if self._last_emitted_account:
+            exported["last_emitted_account"] = self._last_emitted_account
+        if self._last_switch_event_id:
+            exported["last_switch_event_id"] = self._last_switch_event_id
+        await self._store.async_save(exported)
 
     @property
     def auto_switch_enabled(self) -> bool:
@@ -272,71 +289,20 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         data: dict[str, Any] | None = None,
     ) -> None:
         """Fire normalized agy_headless_account_switched event for HA automations & Telegram."""
-        snap = data or self.data or {}
-        target_info = self._account_pool.export().get(to_email) or {}
-        raw_rem = target_info.get("gemini_rem")
-        if raw_rem is None:
-            raw_rem = snap.get("gemini_rem")
-        rem_pct: float | None = None
-        if isinstance(raw_rem, (int, float)) and not isinstance(raw_rem, bool):
-            rem_f = float(raw_rem)
-            raw_scale = str(
-                target_info.get("quota_scale") or snap.get("quota_scale") or "percent"
-            ).strip().lower()
-            rem_pct = round(rem_f * 100.0 if raw_scale == "fraction" else rem_f, 1)
-        chooser_url = (
-            "https://accounts.google.com/AccountChooser?continue="
-            + quote("https://antigravity.google.com", safe="")
-            + "&Email="
-            + quote(to_email, safe="")
-        )
-        to_l = str(to_email or "").strip().lower()
+        to_l = normalize_account_email(to_email)
         if to_l:
             self._last_emitted_account = to_l
-        pool_summary = self._account_pool.summary()
-        healthy_cnt = pool_summary.get("healthy_accounts")
-        if healthy_cnt is None:
-            healthy_cnt = snap.get("healthy_accounts")
-        total_cnt = pool_summary.get("total_accounts")
-        if total_cnt is None:
-            total_cnt = snap.get("total_accounts")
-        is_last_account = (
-            int(healthy_cnt) <= 1 if isinstance(healthy_cnt, int) else False
+        payload = build_account_switched_payload(
+            self.hass,
+            entry_id=self._entry_id,
+            node_name=self._node_name,
+            from_email=from_email,
+            to_email=to_email,
+            reason=reason,
+            data=data or self.data or {},
+            account_pool=self._account_pool,
         )
-        resumed_cnt = snap.get("resumed_chats_count")
-        if resumed_cnt is None:
-            last_sw = snap.get("last_account_switch")
-            if isinstance(last_sw, dict):
-                resumed_cnt = last_sw.get("resumed_chats_count")
-        try:
-            resumed_chats_count = max(0, int(resumed_cnt or 0))
-        except (TypeError, ValueError):
-            resumed_chats_count = 0
-        self.hass.bus.async_fire(
-            f"{DOMAIN}_account_switched",
-            {
-                "entry_id": self._entry_id,
-                "node_name": self._node_name,
-                "from_email": from_email,
-                "to_email": to_email,
-                "reason": reason,
-                "subscription": target_info.get("subscription")
-                or snap.get("subscription"),
-                "gemini_rem": rem_pct,
-                "claude_rem": target_info.get("claude_rem"),
-                "gemini_reset": target_info.get("gemini_reset")
-                or snap.get("gemini_reset"),
-                "healthy_accounts": healthy_cnt,
-                "total_accounts": total_cnt,
-                "is_last_account": is_last_account,
-                "next_account_ready": pool_summary.get("next_account_ready")
-                or snap.get("next_account_ready"),
-                "next_available_account": pool_summary.get("next_available_account")
-                or snap.get("next_available_account"),
-                "resumed_chats_count": resumed_chats_count,
-                "remote_control_url": chooser_url,
-            },
-        )
+        self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
 
     def _record_switch_diag(
         self,
