@@ -40,7 +40,7 @@ describe("os-updates-card", () => {
     );
     expect(txt).toContain("Up to date");
     expect(txt).toContain("Check Now");
-    expect(txt).toContain("Install All");
+    expect(txt).toContain("Install System");
   });
 
   it("renders pending package table and skipped toggle", () => {
@@ -48,20 +48,22 @@ describe("os-updates-card", () => {
       ...baseInstance,
       os_updates: {
         entity_id: "update.oracle_system_packages",
-        pending_count: 2,
+        pending_count: 1,
+        actionable_count: 1,
+        advisory_count: 1,
         fingerprint: "a1b2c3",
         checked_at: Date.now() / 1000 - 120,
         os_name: "Debian 13",
         skipped: true,
-        skipped_version: "2 updates (a1b2c3)",
+        skipped_version: "APT 1 · #a1b2c3",
         updates: [
           { source: "apt", name: "curl", current: "8.11.0", latest: "8.11.1" },
-          { source: "pip", name: "ruff", current: "0.11.0", latest: "0.11.2" },
+          { source: "pip", name: "ruff", current: "0.11.0", latest: "0.11.2", advisory: true },
         ],
         warnings: ["GitHub rate-limited"],
       },
     };
-    expect(toText(renderOsUpdatesBadge(inst.os_updates))).toContain("2 OS Skipped");
+    expect(toText(renderOsUpdatesBadge(inst.os_updates))).toContain("1 OS Skipped");
     const txt = toText(
       renderOsUpdatesCard({
         instance: inst,
@@ -71,10 +73,11 @@ describe("os-updates-card", () => {
         onSkip: vi.fn(),
       }),
     );
-    expect(txt).toContain("2 skipped");
+    expect(txt).toContain("1 skipped");
     expect(txt).toContain("Clear Skip");
     expect(txt).toContain("curl");
     expect(txt).toContain("ruff");
+    expect(txt).toContain("advisory");
     expect(txt).toContain("GitHub rate-limited");
   });
 });
