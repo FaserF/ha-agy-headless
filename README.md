@@ -8,51 +8,46 @@
 # Antigravity Headless
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
-[![Downloads (Current release)](https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/ha-agy-headless/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/ha-agy-headless/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/FaserF/ha-agy-headless/latest/agy_headless.zip?label=Downloads&style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/ha-agy-headless?style=flat-square)](https://github.com/FaserF/ha-agy-headless/releases)
-[![License](https://img.shields.io/github/license/FaserF/ha-agy-headless.svg?style=flat-square)](LICENSE)
-[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-agy-headless&category=integration)
+[![License](https://img.shields.io/github/license/FaserF/ha-agy-headless?style=flat-square)](LICENSE)
+[![Home Assistant Marketplace](https://img.shields.io/badge/HA-Marketplace-blue?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository=FaserF/ha-agy-headless&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=agy_headless)
-[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/ha-agy-headless/)
+[![Documentation](https://img.shields.io/badge/docs-Documentation-blue?style=flat-square)](https://faserf.github.io/ha-agy-headless/)
 <!-- ha-marketplace:exclude-end -->
 
 Universal Home Assistant integration for Antigravity Headless add-on and remote instances
 
 ## 🧭 Quick Links
 
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/ha-agy-headless/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) |
-| [🏠 All HA Projects](https://fabiseitz.de/ha) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+[📖 Docs](https://faserf.github.io/ha-agy-headless/) · [🚀 Quickstart](#-quickstart) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/ha-agy-headless/issues) · [🏠 All HA Projects](https://fabiseitz.de/ha) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
 ## 📖 Website, Live Demo & Documentation
 
-> Explore the website & interactive documentation at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+> Explore the documentation at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — configuration guides, usage examples, and troubleshooting.
 
 [🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/) · [📄 Mcp](https://faserf.github.io/ha-agy-headless/mcp/) · [📄 Quota And Autoswitch](https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/)
 <!-- readme:docs-end -->
 
 <!-- readme:auto-start -->
 
-## 🏗️ Architecture Overview
+## 🏗️ Overview
 
-Universal Home Assistant integration for Antigravity Headless add-on and remote instances (`v1.2.3-dev0`)
+Universal Home Assistant integration for Antigravity Headless add-on and remote instances
 
-- **Type:** `ha-integration`
-- **Repository:** `https://github.com/FaserF/ha-agy-headless`
-- **HA Domain:** `agy_headless` (`local_polling`)
+- **Home Assistant Domain:** `agy_headless` (`local_polling`)
 
 ## 📋 Prerequisites
 
-- Home Assistant `2026.12.0+`
+- Home Assistant `2024.12.0+`
 - HACS / Home Assistant Marketplace (recommended) or manual copy
 
 ## 🚀 Quickstart
 
-1. Install via **Home Assistant Marketplace (fka HACS)** or copy `custom_components/agy_headless` into your HA `/config/custom_components/`.
+1. Install via **Home Assistant Marketplace** or copy `custom_components/agy_headless` into your HA `/config/custom_components/`.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & Services → Add Integration** and select **Antigravity Headless**.
 
@@ -61,10 +56,10 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | Key | Scope | Type | Description |
 | :--- | :--- | :--- | :--- |
 | `name` | `config:user, config:zeroconf_confirm` | `string/auto` | Instance Name |
-| `instance_type` | `config:user` | `string/auto` | Instance Type (addon or remote) |
-| `addon_slug` | `config:user` | `string/auto` | Supervisor Add-on Slug |
-| `status_url` | `config:user, options:settings` | `string/auto` | Remote Status URL (optional for add-on) |
-| `api_token` | `config:user, config:reauth_confirm, options:settings` | `string/auto` | Bearer API Token (optional) |
+| `instance_type` | `config:user, config:reconfigure` | `string/auto` | Instance Type (addon or remote) |
+| `addon_slug` | `config:user, config:reconfigure` | `string/auto` | Supervisor Add-on Slug |
+| `status_url` | `config:user, config:reconfigure, options:settings` | `string/auto` | Remote Status URL (optional for add-on) |
+| `api_token` | `config:user, config:reauth_confirm, config:reconfigure, options:settings` | `string/auto` | Bearer API Token (optional) |
 | `enable_quota_probe` | `config:user, options:settings` | `string/auto` | Enable Quota & ToS Monitoring |
 | `health_scan_interval` | `config:user, options:settings` | `string/auto` | Local Health Scan Interval (seconds, min 30) |
 | `quota_scan_interval` | `config:user, options:settings` | `string/auto` | Local Status & Quota Scan Interval (seconds, min 30) |
@@ -80,6 +75,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | `supervisor_enabled` | `config:user, options:settings` | `string/auto` | Enable Central Fleet Supervisor |
 | `supervisor_interval_seconds` | `config:user, options:settings` | `string/auto` | Supervisor Interval (seconds, 30-1800) |
 | `auto_reply_enabled` | `config:user, options:settings` | `string/auto` | Enable Idle Question Auto-Reply (via OmniRoute) |
+| `hermes_managed_auto_reply` | `config:user, options:settings` | `string/auto` | Delegate Auto-Reply & Approvals to Hermes |
 | `idle_auto_reply_minutes` | `config:user, options:settings` | `string/auto` | Idle Threshold Before Auto-Reply (minutes) |
 | `omniroute_model` | `config:user, options:settings` | `string/auto` | OmniRoute Model for Auto-Reply |
 | `auto_compact_enabled` | `config:user, options:settings` | `string/auto` | Enable Automatic Session Compaction |
@@ -99,15 +95,14 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 | `privacy_accepted` | `config:privacy` | `string/auto` | I understand and accept this data processing |
 | `sentinel_issues_opt_in` | `config:privacy` | `string/auto` | Optional: Share redacted error & diagnostic reports via HA Sentinel |
 | `sentinel_analytics_opt_in` | `config:privacy` | `string/auto` | Optional: Share anonymous usage counters via HA Sentinel |
-| `cluster_enabled` | `config:zeroconf_confirm` | `string/auto` | Enable Cluster Participation |
 
 ## 🔌 Services & Endpoints
 
-**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.agy_auth_rotate`, `agy_headless.analyze_camera`, `agy_headless.check_quota_reset`, `agy_headless.checkpoint_context`, `agy_headless.clean_auth_storage`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.export_accounts`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.new_ha_chat`, `agy_headless.recovery_action`, `agy_headless.refresh_quota`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.set_account_alias`, `agy_headless.stop_node`, `agy_headless.suggest_automations`, `agy_headless.wake_node`
+**Home Assistant Services:** `agy_headless.add_scrum_subtask`, `agy_headless.agy_auth_rotate`, `agy_headless.analyze_camera`, `agy_headless.check_quota_reset`, `agy_headless.checkpoint_context`, `agy_headless.clean_auth_storage`, `agy_headless.cleanup_ha_chats`, `agy_headless.cleanup_sessions`, `agy_headless.compact_session`, `agy_headless.create_scrum_task`, `agy_headless.dispatch_thread`, `agy_headless.execute_ai_task`, `agy_headless.export_accounts`, `agy_headless.generate_home_briefing`, `agy_headless.generate_image`, `agy_headless.handoff_to_paseo`, `agy_headless.list_permissions`, `agy_headless.new_ha_chat`, `agy_headless.recovery_action`, `agy_headless.refresh_quota`, `agy_headless.respond_permission`, `agy_headless.restart_instance`, `agy_headless.resume_task`, `agy_headless.rotate_account`, `agy_headless.route_task`, `agy_headless.run_supervisor_tick`, `agy_headless.schedule_routine`, `agy_headless.set_account_alias`, `agy_headless.stop_node`, `agy_headless.suggest_automations`, `agy_headless.sync_providers`, `agy_headless.wake_node`
 
-## 🔗 Automatic FaserF Ecosystem Connectors
+## 🔌 Integrations & Protocols
 
-| Connector | Protocol | Integration |
+| Integration | Protocol | Description |
 | :--- | :--- | :--- |
 | **Home Assistant Supervisor / Core** | `native` | Standardized `faserf-ha-templates` / `faserf-addon-sdk` lifecycle & repairs |
 
@@ -156,14 +151,6 @@ More sponsorship options: [https://github.com/sponsors/FaserF](https://github.co
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->
-## 🤖 Autonomous Agent Commands
-
-Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
-
-- `@faserf-hermes-agent review` — Request an on-demand automated code review.
-- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.
-- `@faserf-hermes-agent help` — Display supported commands and capabilities.
-
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/ha-agy-headless/issues).
