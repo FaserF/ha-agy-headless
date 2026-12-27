@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from .pii_migration import async_sanitize_entry_and_registry
-
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
@@ -56,6 +54,7 @@ from .coordinator import AgyHealthCoordinator, AgyQuotaCoordinator
 from .frontend.panel import async_setup_panel
 from .ha_sentinel_discovery import async_register_with_ha_sentinel
 from .mcp_server import async_setup_mcp_server
+from .pii_migration import async_sanitize_entry_and_registry
 from .services import async_register_services
 from .supervisor import async_ensure_supervisor, async_unload_supervisor
 from .ws_api import async_register_ws_api
@@ -138,6 +137,7 @@ async def _async_get_github_cache(
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Antigravity Headless from a config entry."""
+    await async_sanitize_entry_and_registry(hass, entry, "Antigravity Headless")
     cfg = {**entry.data, **entry.options}
     instance_type = str(cfg.get(CONF_INSTANCE_TYPE, INSTANCE_TYPE_ADDON))
     if instance_type == INSTANCE_TYPE_ADDON and entry.title in {
