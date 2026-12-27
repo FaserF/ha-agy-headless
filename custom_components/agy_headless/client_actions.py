@@ -5,12 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
 from .client_actions_auth import AgyHeadlessAuthActionsMixin
+from .client_github import fetch_github_release_notes
 from .const import INSTANCE_TYPE_ADDON
 from .exceptions import CannotConnectError, InvalidAuthError
 
@@ -212,90 +212,7 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
 
         Returns (body, tag_version, new_etag, rate_limit_reset_ts).
         """
-        import json as _json
-        import re as _re
-
-        from .faserf_update.atom import parse_releases_atom
-        from .faserf_update.github_api import GitHubApiClient
-        from .faserf_update.rate_limit import parse_rate_limit_headers
-        from .faserf_update.transport import AiohttpTransport
-
-        client = GitHubApiClient(
-            AiohttpTransport(self._session),
-            user_agent="ha-agy-headless",
-            timeout_seconds=10.0,
-        )
-        try:
-            resp = await client.get(api_url, etag=etag or "")
-            if resp is not None:
-                if resp.status == 304:
-                    return None, None, etag, None
-                snap = parse_rate_limit_headers(resp.headers)
-                reset_ts: float | None = None
-                if snap.reset_at:
-                    reset_ts = snap.reset_at
-                elif snap.retry_after_s:
-                    reset_ts = datetime.now(tz=UTC).timestamp() + snap.retry_after_s
-                if resp.status < 400 and snap.remaining != 0:
-                    data = _json.loads(resp.text)
-                    new_etag = resp.headers.get("etag") or etag
-                    body = data.get("body") if isinstance(data, dict) else None
-                    tag = data.get("tag_name") if isinstance(data, dict) else None
-                    clean_body = (
-                        str(body).strip()
-                        if isinstance(body, str) and body.strip()
-                        else None
-                    )
-                    clean_tag = (
-                        str(tag).strip().lstrip("vV")
-                        if isinstance(tag, str) and tag.strip()
-                        else None
-                    )
-                    return clean_body, clean_tag, new_etag, None
-                if resp.status in (403, 429) or snap.remaining == 0:
-                    repo_match = _re.search(r"/repos/([^/]+/[^/]+)/", api_url)
-                    if repo_match:
-                        atom_url = (
-                            f"https://github.com/{repo_match.group(1)}/releases.atom"
-                        )
-                        try:
-                            async with asyncio.timeout(10):
-                                async with self._session.get(
-                                    atom_url, headers={"User-Agent": "ha-agy-headless"}
-                                ) as atom_resp:
-                                    if atom_resp.status == 200:
-                                        rels = parse_releases_atom(
-                                            await atom_resp.text()
-                                        )
-                                        stable = next(
-                                            (r for r in rels if not r.prerelease), None
-                                        )
-                                        if stable:
-                                            return (
-                                                stable.body or None,
-                                                stable.tag_name.lstrip("vV"),
-                                                etag,
-                                                reset_ts
-                                                or (
-                                                    datetime.now(tz=UTC).timestamp()
-                                                    + 3600
-                                                ),
-                                            )
-                        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
-                            _LOGGER.debug(
-                                "releases.atom fallback failed for %s: %s",
-                                atom_url,
-                                exc,
-                            )
-                    return (
-                        None,
-                        None,
-                        etag,
-                        reset_ts or (datetime.now(tz=UTC).timestamp() + 3600),
-                    )
-            return None, None, etag, None
-        except (aiohttp.ClientError, TimeoutError, ValueError):
-            return None, None, etag, None
+        return await fetch_github_release_notes(self._session, api_url, etag=etag)
 
     async def async_get_latest_headless_version(self, config_url: str) -> str | None:
         """Fetch latest Antigravity Headless version from upstream config.yaml."""
