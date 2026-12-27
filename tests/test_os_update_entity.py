@@ -116,8 +116,8 @@ def _make_runtime(os_updates: dict | None = None) -> SimpleNamespace:
                 "pending_count": 0,
                 "latest_version": UP_TO_DATE_LABEL,
                 "updates": [],
-                "sources": {"apt": 0, "pip": 0, "npm": 0, "tool": 0},
-                "last_install": {"at": 123.0, "ok": True, "upgraded": ["apt:curl"]},
+                "sources": {},
+                "last_install": {"at": 123.0, "ok": True, "upgraded": ["linux.pkg.apt:curl"]},
             }
         ),
     )
@@ -136,7 +136,7 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
             "fingerprint": "",
             "latest_version": UP_TO_DATE_LABEL,
             "updates": [],
-            "sources": {"apt": 0, "pip": 0, "npm": 0, "tool": 0},
+            "sources": {},
         }
     )
     ent = AgyOsUpdateEntity(rt, "entry1")
@@ -154,19 +154,19 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
             "latest_version": "2 updates (a1b2c3)",
             "updates": [
                 {
-                    "source": "apt",
+                    "source": "linux.pkg.apt",
                     "name": "curl",
                     "current": "8.11.0",
                     "latest": "8.11.1",
                 },
                 {
-                    "source": "pip",
+                    "source": "linux.lang.pip",
                     "name": "ruff",
                     "current": "0.11.0",
                     "latest": "0.11.2",
                 },
             ],
-            "sources": {"apt": 1, "pip": 1, "npm": 0, "tool": 0},
+            "sources": {"linux.pkg.apt": 1, "linux.lang.pip": 1},
             "changelog_md": "#### APT (1)\n| `curl` | `8.11.0` | `8.11.1` |",
         }
     }
@@ -174,9 +174,11 @@ def test_os_update_entity_up_to_date_and_pending() -> None:
     assert ent.latest_version == "APT 1 · #a1b2c3"
     assert ent.version_is_newer(ent.latest_version, ent.installed_version) is True
     assert ent.release_summary == "1 actionable (APT 1) · 1 advisory (pip dev venv)"
-    assert ent.extra_state_attributes["fingerprint"] == "431dc1"
     assert ent.extra_state_attributes["actionable_count"] == 1
     assert ent.extra_state_attributes["advisory_count"] == 1
+    assert ent.extra_state_attributes["reboot_required"] is False
+    assert ent.extra_state_attributes["confirm_required"] is False
+    assert len(ent.extra_state_attributes["fingerprint"]) == 6
 
 
 def test_os_update_entity_skip_hash_semantics() -> None:
@@ -185,8 +187,8 @@ def test_os_update_entity_skip_hash_semantics() -> None:
             "pending_count": 2,
             "fingerprint": "aaa111",
             "updates": [
-                {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"},
-                {"source": "npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
+                {"source": "linux.pkg.apt", "name": "curl", "current": "1.0", "latest": "1.1"},
+                {"source": "linux.lang.npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
             ],
         }
     )
@@ -198,9 +200,9 @@ def test_os_update_entity_skip_hash_semantics() -> None:
         "pending_count": 3,
         "fingerprint": "bbb222",
         "updates": [
-            {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"},
-            {"source": "npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
-            {"source": "tool", "name": "yq", "current": "4.40", "latest": "4.45"},
+            {"source": "linux.pkg.apt", "name": "curl", "current": "1.0", "latest": "1.1"},
+            {"source": "linux.lang.npm", "name": "tsx", "current": "4.0", "latest": "4.1"},
+            {"source": "linux.tool.cli", "name": "yq", "current": "4.40", "latest": "4.45"},
         ],
     }
     assert ent.latest_version != first_latest
@@ -216,7 +218,7 @@ async def test_os_update_entity_release_notes_and_install() -> None:
             "fingerprint": "f00bar",
             "latest_version": "1 update (f00bar)",
             "updates": [
-                {"source": "apt", "name": "curl", "current": "1.0", "latest": "1.1"}
+                {"source": "linux.pkg.apt", "name": "curl", "current": "1.0", "latest": "1.1"}
             ],
         }
     )

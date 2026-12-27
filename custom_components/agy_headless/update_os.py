@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .coordinator import AgyHealthCoordinator
 from .faserf_update.system_updates import (
     compute_system_fingerprint,
+    compute_system_metadata,
     count_by_source,
     format_source_breakdown,
     format_system_version_labels,
@@ -119,31 +120,27 @@ class AgyOsUpdateEntity(CoordinatorEntity[AgyHealthCoordinator], UpdateEntity):
             )
         if advisory:
             parts.append(f"{len(advisory)} advisory (pip dev venv)")
-        major = sum(
-            1
-            for u in (*actionable, *advisory)
-            if is_major_bump(str(u.get("current") or ""), str(u.get("latest") or ""))
-        )
-        if major > 0:
-            parts.append(f"⚠ {major} major")
+        meta = compute_system_metadata(actionable, advisory)
+        if meta["major_count"] > 0:
+            parts.append(f"⚠ {meta['major_count']} major")
+        if meta["reboot_required"]:
+            parts.append("↻ reboot")
         return " · ".join(parts)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose structured actionable + advisory updates, major count, and history."""
+        """Expose structured actionable + advisory updates, flags, and history."""
         info = self._os_data()
         actionable, advisory = _collect_updates(info)
         fp = compute_system_fingerprint(actionable)
-        major_count = sum(
-            1
-            for u in (*actionable, *advisory)
-            if is_major_bump(str(u.get("current") or ""), str(u.get("latest") or ""))
-        )
+        meta = compute_system_metadata(actionable, advisory)
         return {
             "pending_count": len(actionable),
             "actionable_count": len(actionable),
             "advisory_count": len(advisory),
-            "major_count": major_count,
+            "major_count": meta["major_count"],
+            "reboot_required": meta["reboot_required"],
+            "confirm_required": meta["confirm_required"],
             "fingerprint": fp,
             "sources": count_by_source(actionable),
             "advisory_sources": count_by_source(advisory),
