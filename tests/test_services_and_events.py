@@ -41,6 +41,7 @@ def test_services_yaml_matches_constants() -> None:
 
     svc_yaml = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
     assert set(svc_yaml.keys()) == {
+        "add_scrum_comment",
         "add_scrum_subtask",
         "agy_auth_rotate",
         "analyze_camera",
@@ -57,6 +58,7 @@ def test_services_yaml_matches_constants() -> None:
         "generate_home_briefing",
         "generate_image",
         "handoff_to_paseo",
+        "intake_sentinel_scrum_task",
         "list_permissions",
         "new_ha_chat",
         "recovery_action",
@@ -72,6 +74,7 @@ def test_services_yaml_matches_constants() -> None:
         "stop_node",
         "suggest_automations",
         "sync_providers",
+        "sync_scrum_github_projects",
         "wake_node",
     }
 
