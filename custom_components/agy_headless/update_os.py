@@ -15,7 +15,6 @@ from .faserf_update.system_updates import (
     count_by_source,
     format_source_breakdown,
     format_system_version_labels,
-    is_major_bump,
     render_system_changelog_markdown,
     split_actionable_and_advisory,
 )
