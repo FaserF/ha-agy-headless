@@ -99,6 +99,18 @@ def test_client_normalize_quota_payload() -> None:
     assert norm["fallback_provider"] == "omniroute"
 
 
+def test_intake_sentinel_schema_accepts_priority_and_autonomy_mode() -> None:
+    import yaml
+
+    svc_yaml = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+    fields = svc_yaml["intake_sentinel_scrum_task"]["fields"]
+    assert "priority" in fields
+    assert "autonomy_mode" in fields
+    src = (ROOT / "services_scrum.py").read_text(encoding="utf-8")
+    assert 'vol.Optional("priority")' in src
+    assert 'vol.Optional("autonomy_mode")' in src
+
+
 def test_client_normalize_timestamps_and_accounts() -> None:
     client_mod = _load_client()
     norm = client_mod._normalize_quota_payload(

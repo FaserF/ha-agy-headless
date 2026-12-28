@@ -223,6 +223,8 @@ intake_sentinel_scrum_task:
     body: { name: Body / Diagnostics, selector: { text: { multiline: true } } }
     repo_full_name: { name: GitHub Repo (owner/repo), selector: { text: {} } }
     severity: { name: Severity, default: "error", selector: { text: {} } }
+    priority: { name: Priority, selector: { text: {} } }
+    autonomy_mode: { name: Autonomy Mode, selector: { text: {} } }
     source: { name: Source, default: "sentinel", selector: { text: {} } }
     dedup_key: { name: Dedup Key, selector: { text: {} } }
     executor: { name: Executor, default: "auto", selector: { select: { options: ["auto", "agy", "paseo"] } } }

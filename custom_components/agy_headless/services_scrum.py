@@ -172,6 +172,8 @@ async def async_register_scrum_services(
                     vol.Optional("repo_full_name", default=""): cv.string,
                     vol.Optional("repo_path", default=""): cv.string,
                     vol.Optional("severity", default="error"): cv.string,
+                    vol.Optional("priority"): cv.string,
+                    vol.Optional("autonomy_mode"): cv.string,
                     vol.Optional("source", default="sentinel"): cv.string,
                     vol.Optional("dedup_key", default=""): cv.string,
                     vol.Optional("executor", default="auto"): cv.string,
