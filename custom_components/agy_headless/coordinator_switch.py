@@ -171,7 +171,7 @@ class AutoSwitchMixin:
             active_family |= self._account_pool.family_siblings(a_em)
 
         node_prio = DEFAULT_NODE_PRIORITY
-        if ce is not None:
+        if ce is not None and hasattr(ce, "async_get_entry"):
             own_entry = ce.async_get_entry(self._entry_id)
             if own_entry is not None:
                 o_opts = {**(own_entry.data or {}), **(own_entry.options or {})}
