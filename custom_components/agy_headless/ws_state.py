@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any, cast
 
 import voluptuous as vol
@@ -71,7 +72,7 @@ def ws_subscribe_state(
                 if coord is not None and hasattr(coord, "async_add_listener"):
                     unsubs.append(coord.async_add_listener(_schedule_state))
 
-    def _forward(ev_type: str):
+    def _forward(ev_type: str) -> Callable[[Event], None]:
         @callback
         def _handler(event: Event) -> None:
             _send({"type": ev_type, "data": dict(event.data or {})})
@@ -187,7 +188,7 @@ async def ws_set_node_priority(
         connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
         return
     hass.config_entries.async_update_entry(
-        entry, options={**(entry.options or {}), CONF_NODE_PRIORITY: prio}
+        entry, options={**dict(entry.options or {}), CONF_NODE_PRIORITY: prio}
     )
     connection.send_result(
         msg["id"], {"ok": True, "entry_id": entry_id, "priority": prio}

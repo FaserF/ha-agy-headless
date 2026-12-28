@@ -134,7 +134,7 @@ class AccountPoolCache:
                 merged["tos_source_account"] = None
                 merged["tos_appeal_url"] = None
                 merged["quota_exhausted"] = False
-                unban_sources = getattr(self, "_recent_unbans", set())
+                unban_sources: set[str] = getattr(self, "_recent_unbans", set())
                 unban_sources.add(email.lower())
                 self._recent_unbans = unban_sources
 
@@ -263,7 +263,7 @@ class AccountPoolCache:
             )
             active_ban = banned_source is not None and banned_source[2] >= freshest_ts
 
-            unbans = getattr(self, "_recent_unbans", set())
+            unbans: set[str] = getattr(self, "_recent_unbans", set())
             if unbans and any(m.lower() in unbans for m in members):
                 for m in members:
                     minf = self._accounts.get(m)

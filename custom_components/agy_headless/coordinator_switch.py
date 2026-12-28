@@ -176,7 +176,7 @@ class AutoSwitchMixin:
             if qdata.get("running") or int(qdata.get("agents_running") or 0) > 0:
                 peer_busy_emails.add(p_acc)
 
-        cur_family = self._account_pool.family_siblings(cur) if cur else set()
+        cur_family_siblings: set[str] = self._account_pool.family_siblings(cur) if cur else set()
         busy_family: set[str] = set()
         active_family: set[str] = set()
         for b_em in peer_busy_emails:
@@ -225,17 +225,17 @@ class AutoSwitchMixin:
         chosen_family = "gemini"
         # Smart Spread priority: treat family siblings as one shared quota group.
         candidate, score_reason, chosen_family = _pick(
-            base_exclude | peer_busy_emails | peer_active_emails | cur_family | busy_family | active_family
+            base_exclude | peer_busy_emails | peer_active_emails | cur_family_siblings | busy_family | active_family
         )
         if not candidate and ((peer_active_emails | active_family) - (peer_busy_emails | busy_family)):
             candidate, score_reason, chosen_family = _pick(
-                base_exclude | peer_busy_emails | cur_family | busy_family
+                base_exclude | peer_busy_emails | cur_family_siblings | busy_family
             )
         if not candidate and (peer_busy_emails or busy_family or claimed_others):
             candidate, score_reason, chosen_family = _pick(
-                ({cur} if cur else set()) | recent_excluded | cur_family
+                ({cur} if cur else set()) | recent_excluded | cur_family_siblings
             )
-        if not candidate and cur_family:
+        if not candidate and cur_family_siblings:
             candidate, score_reason, chosen_family = _pick(
                 ({cur} if cur else set()) | recent_excluded
             )
