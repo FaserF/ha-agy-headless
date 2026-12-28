@@ -13,8 +13,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-_LOGGER = logging.getLogger(__name__)
-
 try:
     import probatio as vol
 except ImportError:
@@ -371,7 +369,7 @@ class BaseOptionsFlow(OptionsSchemaMixin, ProgressFlowMixin, _OPTIONS_FLOW_BASE)
             if self.config_entry is not None:
                 return self.config_entry
         except (AttributeError, ValueError) as exc:
-            _LOGGER.debug("config_entry lookup skipped: %s", exc)
+            _LOGGER.debug("Config entry not yet attached on OptionsFlow: %s", exc)
         return getattr(self, "_legacy_config_entry", None)
 
     def get_option(self, key: str, default: Any = None) -> Any:
