@@ -17,6 +17,7 @@ from .cache_pool_scoring import (
     explain_switch_reason,
     plan_tier_rank,
     select_best_candidate,
+    select_best_candidate_with_family,
 )
 
 __all__ = ["AccountPoolCache", "explain_switch_reason", "plan_tier_rank"]
@@ -78,6 +79,8 @@ class AccountPoolCache:
             has_incoming_quota = (
                 info.get("gemini_rem") is not None
                 or info.get("gemini_weekly_rem") is not None
+                or info.get("claude_rem") is not None
+                or info.get("claude_weekly_rem") is not None
             )
             incoming_status_signal = info.get("tos_healthy") is False or bool(
                 info.get("quota_exhausted")
@@ -145,6 +148,8 @@ class AccountPoolCache:
                 or (
                     merged.get("gemini_rem") is None
                     and merged.get("gemini_weekly_rem") is None
+                    and merged.get("claude_rem") is None
+                    and merged.get("claude_weekly_rem") is None
                 )
             ):
                 merged["eligible"] = False
@@ -372,13 +377,9 @@ class AccountPoolCache:
         return None
 
     def best_switch_candidate(
-        self,
-        exclude_emails: set[str] | None = None,
-        assigned_emails: set[str] | None = None,
-        paid_only: bool = True,
-        allowed_emails: set[str] | None = None,
-        prefer_highest_tier: bool = False,
-        prefer_lower_tier: bool = False,
+        self, exclude_emails: set[str] | None = None, assigned_emails: set[str] | None = None,
+        paid_only: bool = True, allowed_emails: set[str] | None = None,
+        prefer_highest_tier: bool = False, prefer_lower_tier: bool = False,
         node_priority: str | None = None,
     ) -> str | None:
         """Select best healthy candidate using unified priority/7d/5h scoring."""
@@ -389,14 +390,24 @@ class AccountPoolCache:
             node_priority=node_priority,
         )[0]
 
+    def best_switch_candidate_with_family(
+        self, exclude_emails: set[str] | None = None, assigned_emails: set[str] | None = None,
+        paid_only: bool = True, allowed_emails: set[str] | None = None,
+        prefer_highest_tier: bool = False, prefer_lower_tier: bool = False,
+        node_priority: str | None = None, claude_fallback_threshold: float = 15.0,
+    ) -> tuple[str | None, str, str]:
+        """Select best healthy candidate and return (email, reason_tag, model_family)."""
+        return select_best_candidate_with_family(
+            self._accounts, exclude_emails=exclude_emails, assigned_emails=assigned_emails,
+            paid_only=paid_only, allowed_emails=allowed_emails,
+            prefer_highest_tier=prefer_highest_tier, prefer_lower_tier=prefer_lower_tier,
+            node_priority=node_priority, claude_fallback_threshold=claude_fallback_threshold,
+        )
+
     def best_switch_candidate_with_reason(
-        self,
-        exclude_emails: set[str] | None = None,
-        assigned_emails: set[str] | None = None,
-        paid_only: bool = True,
-        allowed_emails: set[str] | None = None,
-        prefer_highest_tier: bool = False,
-        prefer_lower_tier: bool = False,
+        self, exclude_emails: set[str] | None = None, assigned_emails: set[str] | None = None,
+        paid_only: bool = True, allowed_emails: set[str] | None = None,
+        prefer_highest_tier: bool = False, prefer_lower_tier: bool = False,
         node_priority: str | None = None,
     ) -> tuple[str | None, str]:
         """Select best healthy candidate and return (email_or_none, reason_tag)."""
@@ -445,8 +456,10 @@ class AccountPoolCache:
         email_to_group = {em: gid for gid, members in groups.items() for em in members}
         next_rst, next_em = self.next_ready_account(now=now)
         _keys = (
-            "gemini_rem", "gemini_weekly_rem", "claude_rem", "gemini_reset",
-            "gemini_weekly_reset", "last_checked", "plan_tier", "subscription",
+            "gemini_rem", "gemini_weekly_rem", "claude_rem", "claude_weekly_rem",
+            "gemini_reset", "gemini_weekly_reset", "claude_reset", "claude_weekly_reset",
+            "gemini_exhausted", "claude_exhausted",
+            "last_checked", "plan_tier", "subscription",
             "eligible", "tos_source_account", "tos_appeal_url", "tos_reason_detail",
             "tos_next_recheck_ts", "tos_recheck_count", "assigned_node",
         )

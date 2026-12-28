@@ -49,13 +49,25 @@ def is_token_dead(info: dict[str, Any]) -> bool:
 def effective_quota_pcts(
     info: dict[str, Any],
 ) -> tuple[float | None, float | None, float]:
-    """Return (5h_pct, weekly_pct, binding_min_pct)."""
+    """Return Gemini (5h_pct, weekly_pct, binding_min_pct)."""
     scale = info.get("quota_scale")
     g5 = _to_percent(info.get("gemini_rem"), scale)
     gw = _to_percent(info.get("gemini_weekly_rem"), scale)
     vals = [v for v in (g5, gw) if v is not None]
     eff = min(vals) if vals else 0.0
     return g5, gw, round(eff, 1)
+
+
+def effective_claude_quota_pcts(
+    info: dict[str, Any],
+) -> tuple[float | None, float | None, float]:
+    """Return Claude (5h_pct, weekly_pct, binding_min_pct)."""
+    scale = info.get("quota_scale")
+    c5 = _to_percent(info.get("claude_rem"), scale)
+    cw = _to_percent(info.get("claude_weekly_rem"), scale)
+    vals = [v for v in (c5, cw) if v is not None]
+    eff = min(vals) if vals else 0.0
+    return c5, cw, round(eff, 1)
 
 
 def _reset_sort_key(raw: Any, now: float) -> tuple[int, float]:
@@ -66,69 +78,13 @@ def _reset_sort_key(raw: Any, now: float) -> tuple[int, float]:
     return (1, 0.0)
 
 
-def select_best_candidate(
-    accounts: dict[str, dict[str, Any]],
+def _rank_rows(
+    rows: list[dict[str, Any]],
     *,
-    exclude_emails: set[str] | None = None,
-    assigned_emails: set[str] | None = None,
-    paid_only: bool = True,
-    allowed_emails: set[str] | None = None,
-    prefer_highest_tier: bool = False,
-    prefer_lower_tier: bool = False,
-    node_priority: str | None = None,
-    min_pct: float = 5.0,
-    now: float | None = None,
-) -> tuple[str | None, str]:
-    """Select best healthy candidate using priority-smart, started-7d-first, 5h-tie-break scoring."""
-    cur_ts = time.time() if now is None else now
-    excluded = {e.lower() for e in (exclude_emails or set()) if e}
-    assigned = {e.lower() for e in (assigned_emails or set()) if e}
-    allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
-    mode = str(node_priority or "").strip().lower()
-    if mode not in {"high", "normal"}:
-        mode = "high" if prefer_highest_tier else "normal"
-    is_high = mode == "high" or prefer_highest_tier
-
-    rows: list[dict[str, Any]] = []
-    for email, info in accounts.items():
-        if allowed is not None and email.lower() not in allowed:
-            continue
-        if email.lower() in excluded:
-            continue
-        if not bool(info.get("tos_healthy", True)) or not bool(
-            info.get("eligible", True)
-        ):
-            continue
-        if bool(info.get("quota_exhausted", False)) or is_token_dead(info):
-            continue
-        free = is_free_tier(info)
-        if paid_only and free:
-            continue
-        g5, gw, eff_pct = effective_quota_pcts(info)
-        if g5 is not None and g5 <= min_pct:
-            continue
-        if gw is not None and gw <= min_pct:
-            continue
-        tier_rank = plan_tier_rank(info.get("plan_tier"), info.get("subscription"))
-        started_7d = _reset_sort_key(info.get("gemini_weekly_reset"), cur_ts)
-        h5_reset = _reset_sort_key(info.get("gemini_reset"), cur_ts)
-        rows.append(
-            {
-                "email": email,
-                "unassigned": 1 if email.lower() in assigned else 0,
-                "tok_rank": token_health_rank(info),
-                "paid_rank": 1 if free else 0,
-                "is_ultra": 1 if tier_rank >= 4 else 0,
-                "tier_rank": tier_rank,
-                "unknown_quota": 0 if (g5 is not None or gw is not None) else 1,
-                "started_7d": started_7d,
-                "h5_reset": h5_reset,
-                "eff_pct": eff_pct,
-                "free": free,
-            }
-        )
-    if not rows:
-        return None, "no_candidate"
+    is_high: bool,
+    prefer_lower_tier: bool,
+) -> dict[str, Any]:
+    """Sort candidate rows using high/normal priority-smart rules and return winner."""
     if is_high:
         rows.sort(
             key=lambda r: (
@@ -158,18 +114,145 @@ def select_best_candidate(
                 r["email"].lower(),
             )
         )
-    best = rows[0]
+    return rows[0]
+
+
+def _reason_for(best: dict[str, Any], *, is_high: bool) -> str:
     if best["free"]:
-        reason = "fallback_free"
-    elif is_high:
-        reason = "high_tier_7d_urgent" if best["started_7d"][0] == 0 else "high_tier_headroom"
-    elif best["is_ultra"]:
-        reason = "normal_ultra_fallback"
-    elif best["started_7d"][0] == 0:
-        reason = "normal_7d_urgent"
-    else:
-        reason = "smart_headroom"
-    return str(best["email"]), reason
+        return "fallback_free"
+    if is_high:
+        return "high_tier_7d_urgent" if best["started_7d"][0] == 0 else "high_tier_headroom"
+    if best["is_ultra"]:
+        return "normal_ultra_fallback"
+    return "normal_7d_urgent" if best["started_7d"][0] == 0 else "smart_headroom"
+
+
+def select_best_candidate_with_family(
+    accounts: dict[str, dict[str, Any]],
+    *,
+    exclude_emails: set[str] | None = None,
+    assigned_emails: set[str] | None = None,
+    paid_only: bool = True,
+    allowed_emails: set[str] | None = None,
+    prefer_highest_tier: bool = False,
+    prefer_lower_tier: bool = False,
+    node_priority: str | None = None,
+    min_pct: float = 5.0,
+    claude_fallback_threshold: float = 15.0,
+    now: float | None = None,
+) -> tuple[str | None, str, str]:
+    """3-pass selection: Gemini (>threshold) -> Claude (>min_pct) -> Gemini (min_pct..threshold)."""
+    cur_ts = time.time() if now is None else now
+    excluded = {e.lower() for e in (exclude_emails or set()) if e}
+    assigned = {e.lower() for e in (assigned_emails or set()) if e}
+    allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
+    mode = str(node_priority or "").strip().lower()
+    if mode not in {"high", "normal"}:
+        mode = "high" if prefer_highest_tier else "normal"
+    is_high = mode == "high" or prefer_highest_tier
+    thr = max(float(min_pct), float(claude_fallback_threshold))
+
+    gem_high: list[dict[str, Any]] = []
+    gem_low: list[dict[str, Any]] = []
+    claude_rows: list[dict[str, Any]] = []
+
+    for email, info in accounts.items():
+        if allowed is not None and email.lower() not in allowed:
+            continue
+        if email.lower() in excluded:
+            continue
+        if not bool(info.get("tos_healthy", True)) or is_token_dead(info):
+            continue
+        free = is_free_tier(info)
+        if paid_only and free:
+            continue
+        g5, gw, g_eff = effective_quota_pcts(info)
+        c5, cw, c_eff = effective_claude_quota_pcts(info)
+        has_g = g5 is not None or gw is not None
+        has_c = c5 is not None or cw is not None
+        g_exh = bool(info.get("gemini_exhausted", False)) or (
+            bool(info.get("quota_exhausted", False)) and not (has_c and c_eff > min_pct)
+        )
+        c_exh = bool(info.get("claude_exhausted", False))
+        # Respect explicit ineligible flag unless Claude quota is clearly still usable.
+        if not bool(info.get("eligible", True)) and not (
+            has_c and not c_exh and (c5 is None or c5 > min_pct) and (cw is None or cw > min_pct)
+        ):
+            continue
+
+        base = {
+            "email": email,
+            "unassigned": 1 if email.lower() in assigned else 0,
+            "tok_rank": token_health_rank(info),
+            "paid_rank": 1 if free else 0,
+            "tier_rank": (tr := plan_tier_rank(info.get("plan_tier"), info.get("subscription"))),
+            "is_ultra": 1 if tr >= 4 else 0,
+            "free": free,
+        }
+        if not g_exh and (g5 is None or g5 > min_pct) and (gw is None or gw > min_pct):
+            g_row = {
+                **base,
+                "unknown_quota": 0 if has_g else 1,
+                "started_7d": _reset_sort_key(info.get("gemini_weekly_reset"), cur_ts),
+                "h5_reset": _reset_sort_key(info.get("gemini_reset"), cur_ts),
+                "eff_pct": g_eff,
+            }
+            if (not has_g) or g_eff > thr:
+                gem_high.append(g_row)
+            else:
+                gem_low.append(g_row)
+        if has_c and not c_exh and (c5 is None or c5 > min_pct) and (cw is None or cw > min_pct):
+            claude_rows.append(
+                {
+                    **base,
+                    "unknown_quota": 0,
+                    "started_7d": _reset_sort_key(info.get("claude_weekly_reset"), cur_ts),
+                    "h5_reset": _reset_sort_key(info.get("claude_reset"), cur_ts),
+                    "eff_pct": c_eff,
+                }
+            )
+
+    if gem_high:
+        best = _rank_rows(gem_high, is_high=is_high, prefer_lower_tier=prefer_lower_tier)
+        return str(best["email"]), _reason_for(best, is_high=is_high), "gemini"
+    if claude_rows:
+        best = _rank_rows(claude_rows, is_high=is_high, prefer_lower_tier=prefer_lower_tier)
+        return str(best["email"]), f"claude_fallback_{_reason_for(best, is_high=is_high)}", "claude"
+    if gem_low:
+        best = _rank_rows(gem_low, is_high=is_high, prefer_lower_tier=prefer_lower_tier)
+        return str(best["email"]), f"gemini_low_fallback_{_reason_for(best, is_high=is_high)}", "gemini"
+    return None, "no_candidate", "gemini"
+
+
+def select_best_candidate(
+    accounts: dict[str, dict[str, Any]],
+    *,
+    exclude_emails: set[str] | None = None,
+    assigned_emails: set[str] | None = None,
+    paid_only: bool = True,
+    allowed_emails: set[str] | None = None,
+    prefer_highest_tier: bool = False,
+    prefer_lower_tier: bool = False,
+    node_priority: str | None = None,
+    min_pct: float = 5.0,
+    claude_fallback_threshold: float = 15.0,
+    now: float | None = None,
+) -> tuple[str | None, str]:
+    """Select best healthy candidate using priority-smart, Gemini-first + Claude fallback scoring."""
+    email, reason, _ = select_best_candidate_with_family(
+        accounts,
+        exclude_emails=exclude_emails,
+        assigned_emails=assigned_emails,
+        paid_only=paid_only,
+        allowed_emails=allowed_emails,
+        prefer_highest_tier=prefer_highest_tier,
+        prefer_lower_tier=prefer_lower_tier,
+        node_priority=node_priority,
+        min_pct=min_pct,
+        claude_fallback_threshold=claude_fallback_threshold,
+        now=now,
+    )
+    return email, reason
 
 
 def explain_switch_reason(

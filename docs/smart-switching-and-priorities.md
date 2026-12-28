@@ -43,6 +43,13 @@ Every switch writes `switch_score_reason` into node state and into the `agy_head
 - **Opt-In Primary Fallback (`is_primary_node`):** When enabled on one node, the primary node takes priority during single-survivor contention; non-primary peers yield until additional accounts recover.
 - **Conservative Thresholds Preserved:** Idle low-quota switching triggers at `<= 5.0%` (5h or weekly), with a `900s` global cooldown and `1800s` recent-account exclusion window.
 
+## Gemini-First Claude Fallback
+
+1. **Priority 1 — Gemini:** Selection always evaluates healthy accounts with Gemini remaining strictly above `claude_fallback_gemini_threshold_pct` (default `15.0%`) using the exact `high`/`normal` tier, started-7d, and 5h tie-break rules.
+2. **Priority 2 — Claude Fallback:** Only when no healthy eligible account has `> 15%` Gemini left, the selector ranks Claude-capable accounts (`claude_rem > 5%` and `claude_weekly_rem > 5%`) using `claude_weekly_reset` and `claude_reset`. On switch, `model_family="claude"` and `model_override` (`claude_fallback_model`, default `claude-sonnet-4-6`) are passed to the node and emitted on `agy_headless_account_switched`.
+3. **Priority 3 — Last-Resort Gemini (`5%–15%`):** Only if no Claude account exceeds `5%`, the selector uses the remaining `5%–15%` Gemini pool.
+4. **Stay Until Exhausted:** Once a node enters Claude fallback, it remains on Claude until that account's Claude quota drops `<= 5%` (or hits a ToS ban), at which point the selector re-evaluates **Gemini Priority 1** first.
+
 ## Monitoring Switch Reasons (Automation Example)
 
 ```yaml

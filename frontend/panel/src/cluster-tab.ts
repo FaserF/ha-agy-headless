@@ -133,6 +133,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                   <strong class="pool-email">${inst.name}</strong>
                   <div class="pool-pills">
                     ${inst.node_priority === "high" || inst.is_primary_node ? renderStatusPill("★ High Prio", "accent") : renderStatusPill("Normal", "neutral")}
+                    ${inst.active_model_family === "claude" ? renderStatusPill("Claude Fallback", "warn") : nothing}
                     ${renderStatusPill(inst.healthy ? "Online" : "Offline", inst.healthy ? "pos" : "neg")}
                     ${renderStatusPill(inst.busy ? "Busy" : "Idle", inst.busy ? "warn" : "neutral")}
                     ${inst.version ? renderStatusPill(`v${inst.version}`, "accent") : nothing}
@@ -157,6 +158,17 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                   exhausted: activeAcc?.gemini_weekly_pct === 0,
                   resetText: fmtFutureCountdown("in", activeAcc?.gemini_weekly_reset),
                 },
+                ...(inst.active_model_family === "claude" || activeAcc?.claude_5h_pct != null
+                  ? [
+                      {
+                        label: "Claude 5h",
+                        pct: activeAcc?.claude_5h_pct ?? null,
+                        blocked: activeAcc?.tos_healthy === false,
+                        exhausted: activeAcc?.claude_5h_pct === 0,
+                        resetText: fmtFutureCountdown("in", activeAcc?.claude_reset),
+                      },
+                    ]
+                  : []),
               ])}
               <div class="ha-row-between agy-mt-8">
                 ${renderStatusPill(diag.text, diag.tone)}

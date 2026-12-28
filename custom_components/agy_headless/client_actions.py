@@ -77,12 +77,20 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
         return await stop_addon_via_supervisor(self)
 
     async def async_switch_account(
-        self, account: str | None = None, auto_resume: bool | None = None
+        self,
+        account: str | None = None,
+        auto_resume: bool | None = None,
+        model_family: str | None = None,
+        model_override: str | None = None,
     ) -> dict[str, Any]:
         """Switch active account by email, alias, row number, account ID, or '-'."""
         payload: dict[str, Any] = {"account": account} if account else {}
         if auto_resume is not None:
             payload["auto_resume"] = auto_resume
+        if model_family:
+            payload["model_family"] = model_family
+        if model_override is not None:
+            payload["model_override"] = model_override
         try:
             return await self._post_action(
                 "api/accounts/switch", payload=payload, timeout=45

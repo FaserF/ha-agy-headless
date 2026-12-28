@@ -22,6 +22,8 @@ from .const import (
     CONF_AUTO_RESUME_COMPACT_KB,
     CONF_AUTO_SYNC_INTEGRATIONS,
     CONF_CHAT_MODEL,
+    CONF_CLAUDE_FALLBACK_MODEL,
+    CONF_CLAUDE_FALLBACK_THRESHOLD,
     CONF_COMPACT_THRESHOLD_PCT,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_EXCLUDED_ACCOUNTS,
@@ -65,6 +67,8 @@ from .const import (
     DEFAULT_AUTO_REPLY_ENABLED,
     DEFAULT_AUTO_RESUME_COMPACT,
     DEFAULT_AUTO_RESUME_COMPACT_KB,
+    DEFAULT_CLAUDE_FALLBACK_MODEL,
+    DEFAULT_CLAUDE_FALLBACK_THRESHOLD,
     DEFAULT_COMPACT_THRESHOLD_PCT,
     DEFAULT_FALLBACK_PROVIDER,
     DEFAULT_FREE_TIER_SCAN_INTERVAL,
@@ -145,6 +149,8 @@ def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
     out[CONF_AUTO_RESUME_COMPACT] = bool(out.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))
     out[CONF_AUTO_RESUME_COMPACT_KB] = min(1000, max(50, int(out.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))))
     out[CONF_TOS_RECHECK_ENABLED] = bool(out.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))
+    out[CONF_CLAUDE_FALLBACK_THRESHOLD] = min(50.0, max(5.0, float(out.get(CONF_CLAUDE_FALLBACK_THRESHOLD, DEFAULT_CLAUDE_FALLBACK_THRESHOLD))))
+    out[CONF_CLAUDE_FALLBACK_MODEL] = str(out.get(CONF_CLAUDE_FALLBACK_MODEL) or DEFAULT_CLAUDE_FALLBACK_MODEL).strip() or DEFAULT_CLAUDE_FALLBACK_MODEL
     try:
         from faserf_ha_templates.mcp_server_base import ensure_ha_mcp_token  # type: ignore[import-not-found]
     except ImportError:
@@ -239,74 +245,16 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             ): vol.All(vol.Coerce(int), vol.Range(min=30, max=1800)),
             vol.Optional(CONF_AUTO_REPLY_ENABLED, default=bool(defaults.get(CONF_AUTO_REPLY_ENABLED, DEFAULT_AUTO_REPLY_ENABLED))): bool,
             vol.Optional(CONF_HERMES_MANAGED_AUTO_REPLY, default=bool(defaults.get(CONF_HERMES_MANAGED_AUTO_REPLY, DEFAULT_HERMES_MANAGED_AUTO_REPLY))): bool,
-            vol.Optional(
-                CONF_IDLE_AUTO_REPLY_MINUTES,
-                default=int(
-                    defaults.get(
-                        CONF_IDLE_AUTO_REPLY_MINUTES, DEFAULT_IDLE_AUTO_REPLY_MINUTES
-                    )
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
-            vol.Optional(
-                CONF_OMNIROUTE_MODEL,
-                default=str(
-                    defaults.get(CONF_OMNIROUTE_MODEL) or DEFAULT_OMNIROUTE_MODEL
-                ),
-            ): str,
-            vol.Optional(
-                CONF_AUTO_COMPACT_ENABLED,
-                default=bool(
-                    defaults.get(
-                        CONF_AUTO_COMPACT_ENABLED, DEFAULT_AUTO_COMPACT_ENABLED
-                    )
-                ),
-            ): bool,
-            vol.Optional(
-                CONF_COMPACT_THRESHOLD_PCT,
-                default=int(
-                    defaults.get(
-                        CONF_COMPACT_THRESHOLD_PCT, DEFAULT_COMPACT_THRESHOLD_PCT
-                    )
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=40, max=95)),
-            vol.Optional(
-                CONF_AUTO_HEAL_ERRORS,
-                default=bool(
-                    defaults.get(CONF_AUTO_HEAL_ERRORS, DEFAULT_AUTO_HEAL_ERRORS)
-                ),
-            ): bool,
-            vol.Optional(
-                CONF_MAX_AUTO_RETRIES,
-                default=int(
-                    defaults.get(CONF_MAX_AUTO_RETRIES, DEFAULT_MAX_AUTO_RETRIES)
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=10)),
-            vol.Optional(
-                CONF_EXCLUDED_ACCOUNTS,
-                default=str(defaults.get(CONF_EXCLUDED_ACCOUNTS) or ""),
-            ): str,
-            vol.Optional(
-                CONF_PREFERRED_DOMAINS,
-                default=str(defaults.get(CONF_PREFERRED_DOMAINS) or ""),
-            ): str,
-            vol.Optional(
-                CONF_QUOTA_RESET_WATCHER_ENABLED,
-                default=bool(
-                    defaults.get(
-                        CONF_QUOTA_RESET_WATCHER_ENABLED,
-                        DEFAULT_QUOTA_RESET_WATCHER_ENABLED,
-                    )
-                ),
-            ): bool,
-            vol.Optional(
-                CONF_QUOTA_RESET_INTERVAL_HOURS,
-                default=int(
-                    defaults.get(
-                        CONF_QUOTA_RESET_INTERVAL_HOURS,
-                        DEFAULT_QUOTA_RESET_INTERVAL_HOURS,
-                    )
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=48)),
+            vol.Optional(CONF_IDLE_AUTO_REPLY_MINUTES, default=int(defaults.get(CONF_IDLE_AUTO_REPLY_MINUTES, DEFAULT_IDLE_AUTO_REPLY_MINUTES))): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
+            vol.Optional(CONF_OMNIROUTE_MODEL, default=str(defaults.get(CONF_OMNIROUTE_MODEL) or DEFAULT_OMNIROUTE_MODEL)): str,
+            vol.Optional(CONF_AUTO_COMPACT_ENABLED, default=bool(defaults.get(CONF_AUTO_COMPACT_ENABLED, DEFAULT_AUTO_COMPACT_ENABLED))): bool,
+            vol.Optional(CONF_COMPACT_THRESHOLD_PCT, default=int(defaults.get(CONF_COMPACT_THRESHOLD_PCT, DEFAULT_COMPACT_THRESHOLD_PCT))): vol.All(vol.Coerce(int), vol.Range(min=40, max=95)),
+            vol.Optional(CONF_AUTO_HEAL_ERRORS, default=bool(defaults.get(CONF_AUTO_HEAL_ERRORS, DEFAULT_AUTO_HEAL_ERRORS))): bool,
+            vol.Optional(CONF_MAX_AUTO_RETRIES, default=int(defaults.get(CONF_MAX_AUTO_RETRIES, DEFAULT_MAX_AUTO_RETRIES))): vol.All(vol.Coerce(int), vol.Range(min=0, max=10)),
+            vol.Optional(CONF_EXCLUDED_ACCOUNTS, default=str(defaults.get(CONF_EXCLUDED_ACCOUNTS) or "")): str,
+            vol.Optional(CONF_PREFERRED_DOMAINS, default=str(defaults.get(CONF_PREFERRED_DOMAINS) or "")): str,
+            vol.Optional(CONF_QUOTA_RESET_WATCHER_ENABLED, default=bool(defaults.get(CONF_QUOTA_RESET_WATCHER_ENABLED, DEFAULT_QUOTA_RESET_WATCHER_ENABLED))): bool,
+            vol.Optional(CONF_QUOTA_RESET_INTERVAL_HOURS, default=int(defaults.get(CONF_QUOTA_RESET_INTERVAL_HOURS, DEFAULT_QUOTA_RESET_INTERVAL_HOURS))): vol.All(vol.Coerce(int), vol.Range(min=1, max=48)),
             vol.Optional(
                 CONF_QUOTA_RESET_INCLUDE_FREE,
                 default=bool(
@@ -320,6 +268,8 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             vol.Optional(CONF_AUTO_RESUME_COMPACT, default=bool(defaults.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))): bool,
             vol.Optional(CONF_AUTO_RESUME_COMPACT_KB, default=int(defaults.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))): vol.All(vol.Coerce(int), vol.Range(min=50, max=1000)),
             vol.Optional(CONF_TOS_RECHECK_ENABLED, default=bool(defaults.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))): bool,
+            vol.Optional(CONF_CLAUDE_FALLBACK_THRESHOLD, default=float(defaults.get(CONF_CLAUDE_FALLBACK_THRESHOLD, DEFAULT_CLAUDE_FALLBACK_THRESHOLD))): vol.All(vol.Coerce(float), vol.Range(min=5.0, max=50.0)),
+            vol.Optional(CONF_CLAUDE_FALLBACK_MODEL, default=str(defaults.get(CONF_CLAUDE_FALLBACK_MODEL) or DEFAULT_CLAUDE_FALLBACK_MODEL)): str,
             **on_demand_options_schema_fields(defaults),
         }
     )

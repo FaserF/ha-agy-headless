@@ -21,10 +21,14 @@ except ImportError:
     from .agent_supervisor_base import parse_csv_set
 
 from .const import (
+    CONF_CLAUDE_FALLBACK_MODEL,
+    CONF_CLAUDE_FALLBACK_THRESHOLD,
     CONF_EXCLUDED_ACCOUNTS,
     CONF_IS_PRIMARY_NODE,
     CONF_NODE_PRIORITY,
     DEFAULT_AUTO_SWITCH_COOLDOWN,
+    DEFAULT_CLAUDE_FALLBACK_MODEL,
+    DEFAULT_CLAUDE_FALLBACK_THRESHOLD,
     DEFAULT_NODE_PRIORITY,
     DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS,
     DOMAIN,
@@ -43,6 +47,8 @@ class AutoSwitchMixin:
     _node_name: str | None
     _allow_free_accounts: bool
     _last_active_account: str | None
+    _active_model_family: str
+    _active_model_override: str | None
     _account_pool: AccountPoolCache
     _save_pool_cb: Any
     _last_auto_switch_ts: float
@@ -80,28 +86,36 @@ class AutoSwitchMixin:
             return
         g_raw = data.get("gemini_rem")
         gw_raw = data.get("gemini_weekly_rem")
+        c_raw = data.get("claude_rem")
+        cw_raw = data.get("claude_weekly_rem")
         scale = str(data.get("quota_scale") or "percent").strip().lower()
-        if isinstance(g_raw, (int, float)) and not isinstance(g_raw, bool):
-            g_pct: float | None = (
-                float(g_raw) * 100.0 if scale == "fraction" else float(g_raw)
+        def _norm(val: Any) -> float | None:
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                return float(val) * 100.0 if scale == "fraction" else float(val)
+            return None
+        g_pct, gw_pct, c_pct, cw_pct = _norm(g_raw), _norm(gw_raw), _norm(c_raw), _norm(cw_raw)
+        cur_family = str(
+            data.get("active_model_family") or getattr(self, "_active_model_family", "gemini")
+        ).strip().lower()
+        if cur_family not in {"gemini", "claude"}:
+            cur_family = "gemini"
+        self._active_model_family = cur_family
+        if cur_family == "claude":
+            low_quota = (c_pct is not None and c_pct <= 5.0) or (cw_pct is not None and cw_pct <= 5.0)
+            hard_failure = (
+                bool(data.get("claude_exhausted"))
+                or not data.get("tos_healthy", True)
+                or (c_pct is not None and c_pct <= 0.0)
+                or (cw_pct is not None and cw_pct <= 0.0)
             )
         else:
-            g_pct = None
-        if isinstance(gw_raw, (int, float)) and not isinstance(gw_raw, bool):
-            gw_pct: float | None = (
-                float(gw_raw) * 100.0 if scale == "fraction" else float(gw_raw)
+            low_quota = (g_pct is not None and g_pct <= 5.0) or (gw_pct is not None and gw_pct <= 5.0)
+            hard_failure = (
+                bool(data.get("quota_exhausted"))
+                or not data.get("tos_healthy", True)
+                or (g_pct is not None and g_pct <= 0.0)
+                or (gw_pct is not None and gw_pct <= 0.0)
             )
-        else:
-            gw_pct = None
-        low_quota = (g_pct is not None and g_pct <= 5.0) or (
-            gw_pct is not None and gw_pct <= 5.0
-        )
-        hard_failure = (
-            bool(data.get("quota_exhausted"))
-            or not data.get("tos_healthy", True)
-            or (g_pct is not None and g_pct <= 0.0)
-            or (gw_pct is not None and gw_pct <= 0.0)
-        )
         if not (hard_failure or low_quota):
             self._record_switch_diag("healthy", reason="active_account_ok")
             return
@@ -171,6 +185,8 @@ class AutoSwitchMixin:
             active_family |= self._account_pool.family_siblings(a_em)
 
         node_prio = DEFAULT_NODE_PRIORITY
+        claude_thr = DEFAULT_CLAUDE_FALLBACK_THRESHOLD
+        claude_model = DEFAULT_CLAUDE_FALLBACK_MODEL
         if ce is not None and hasattr(ce, "async_get_entry"):
             own_entry = ce.async_get_entry(self._entry_id)
             if own_entry is not None:
@@ -180,6 +196,12 @@ class AutoSwitchMixin:
                     node_prio = raw_p
                 elif bool(o_opts.get(CONF_IS_PRIMARY_NODE, False)):
                     node_prio = "high"
+                raw_thr = o_opts.get(CONF_CLAUDE_FALLBACK_THRESHOLD)
+                if isinstance(raw_thr, (int, float)) and not isinstance(raw_thr, bool):
+                    claude_thr = max(5.0, min(50.0, float(raw_thr)))
+                raw_mdl = str(o_opts.get(CONF_CLAUDE_FALLBACK_MODEL) or "").strip()
+                if raw_mdl:
+                    claude_model = raw_mdl
 
         claimed_others = (
             self._account_pool.claimed_by_others(self._entry_id, now=now)
@@ -187,48 +209,39 @@ class AutoSwitchMixin:
             else set()
         )
         base_exclude = ({cur} if cur else set()) | recent_excluded | claimed_others
+        def _pick(excl: set[str]) -> tuple[str | None, str, str]:
+            if hasattr(self._account_pool, "best_switch_candidate_with_family"):
+                return self._account_pool.best_switch_candidate_with_family(
+                    exclude_emails=excl, paid_only=not self._allow_free_accounts,
+                    allowed_emails=allowed_emails, node_priority=node_prio,
+                    claude_fallback_threshold=claude_thr,
+                )
+            em, rs = self._account_pool.best_switch_candidate_with_reason(
+                exclude_emails=excl, paid_only=not self._allow_free_accounts,
+                allowed_emails=allowed_emails, node_priority=node_prio,
+            )
+            return em, rs, "gemini"
+
+        chosen_family = "gemini"
         # Smart Spread priority: treat family siblings as one shared quota group.
-        candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
-            exclude_emails=base_exclude
-            | peer_busy_emails
-            | peer_active_emails
-            | cur_family
-            | busy_family
-            | active_family,
-            paid_only=not self._allow_free_accounts,
-            allowed_emails=allowed_emails,
-            node_priority=node_prio,
+        candidate, score_reason, chosen_family = _pick(
+            base_exclude | peer_busy_emails | peer_active_emails | cur_family | busy_family | active_family
         )
         if not candidate and ((peer_active_emails | active_family) - (peer_busy_emails | busy_family)):
-            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
-                exclude_emails=base_exclude
-                | peer_busy_emails
-                | cur_family
-                | busy_family,
-                paid_only=not self._allow_free_accounts,
-                allowed_emails=allowed_emails,
-                node_priority=node_prio,
+            candidate, score_reason, chosen_family = _pick(
+                base_exclude | peer_busy_emails | cur_family | busy_family
             )
         if not candidate and (peer_busy_emails or busy_family or claimed_others):
-            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
-                exclude_emails=(({cur} if cur else set()) | recent_excluded | cur_family),
-                paid_only=not self._allow_free_accounts,
-                allowed_emails=allowed_emails,
-                node_priority=node_prio,
+            candidate, score_reason, chosen_family = _pick(
+                ({cur} if cur else set()) | recent_excluded | cur_family
             )
         if not candidate and cur_family:
-            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
-                exclude_emails=({cur} if cur else set()) | recent_excluded,
-                paid_only=not self._allow_free_accounts,
-                allowed_emails=allowed_emails,
-                node_priority=node_prio,
+            candidate, score_reason, chosen_family = _pick(
+                ({cur} if cur else set()) | recent_excluded
             )
         if not candidate and recent_excluded:
-            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
-                exclude_emails=({cur} if cur else set()) | manual_excluded,
-                paid_only=not self._allow_free_accounts,
-                allowed_emails=allowed_emails,
-                node_priority=node_prio,
+            candidate, score_reason, chosen_family = _pick(
+                ({cur} if cur else set()) | manual_excluded
             )
         if not candidate:
             local_quotas = data.get("account_quotas") or {}
@@ -266,10 +279,19 @@ class AutoSwitchMixin:
             )
             if self._save_pool_cb:
                 await self._save_pool_cb()
+        model_override = claude_model if chosen_family == "claude" else None
         try:
-            res = await self.client.async_switch_account(
-                candidate, auto_resume=self.auto_resume_enabled
-            )
+            try:
+                res = await self.client.async_switch_account(
+                    candidate,
+                    auto_resume=self.auto_resume_enabled,
+                    model_family=chosen_family,
+                    model_override=model_override,
+                )
+            except TypeError:
+                res = await self.client.async_switch_account(
+                    candidate, auto_resume=self.auto_resume_enabled
+                )
         except InvalidAuthError as err:
             if hasattr(self._account_pool, "release_claim"):
                 self._account_pool.release_claim(self._entry_id)
@@ -333,8 +355,12 @@ class AutoSwitchMixin:
             )
             return
         reason = (
-            "tos_violation" if not data.get("tos_healthy", True) else "quota_exhausted"
+            "tos_violation"
+            if not data.get("tos_healthy", True)
+            else ("claude_fallback" if chosen_family == "claude" else "quota_exhausted")
         )
+        self._active_model_family = chosen_family
+        self._active_model_override = model_override
         self._record_switch_diag(
             "shared_last_survivor" if shared_survivor else "switched",
             reason=reason,
@@ -342,6 +368,10 @@ class AutoSwitchMixin:
             shared_last_survivor=shared_survivor,
         )
         data["active_account"] = actual_to
+        data["active_model_family"] = chosen_family
+        data["active_model_override"] = model_override
+        data["model_family"] = chosen_family
+        data["model_override"] = model_override
         data["quota_exhausted"] = False
         data["tos_status"] = "ok"
         data["tos_healthy"] = True

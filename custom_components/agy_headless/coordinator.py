@@ -84,6 +84,8 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self.auto_switch_override = auto_switch
         self.auto_resume_override: bool | None = None
         self._last_active_account: str | None = None
+        self._active_model_family: str = "gemini"
+        self._active_model_override: str | None = None
         self._last_emitted_account: str | None = None
         self._last_switch_event_id: str | None = None
         self._bypass_next_cache: bool = False

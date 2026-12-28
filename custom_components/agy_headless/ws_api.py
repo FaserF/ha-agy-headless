@@ -379,6 +379,13 @@ def ws_snapshot(
                 ),
                 "version": health.get("version"),
                 "active_account": active_em,
+                "active_model_family": str(
+                    quota.get("active_model_family")
+                    or getattr(rt.quota_coordinator, "_active_model_family", "gemini")
+                    or "gemini"
+                ),
+                "active_model_override": quota.get("active_model_override")
+                or getattr(rt.quota_coordinator, "_active_model_override", None),
                 "active_account_quota": active_account_quota,
                 "quota_exhausted": eff_exhausted,
                 "plan_tier": quota.get("plan_tier"),

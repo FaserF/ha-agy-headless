@@ -75,7 +75,9 @@ def build_fleet_accounts_snapshot(hass: Any) -> list[dict[str, Any]]:
                 "entry_id": str(eid),
                 "node_name": node_name,
                 "active_account": active or "unknown",
+                "active_model_family": str(qdata.get("active_model_family") or "gemini"),
                 "gemini_rem": rem_pct,
+                "claude_rem": normalize_pct(qdata.get("claude_rem"), qdata.get("quota_scale")),
                 "online": online,
             }
         )
@@ -179,6 +181,12 @@ def build_account_switched_payload(
         payload["failed_sessions"] = list(failed_sessions)[:5]
     if snap.get("switch_score_reason"):
         payload["switch_score_reason"] = str(snap["switch_score_reason"])
+    if snap.get("model_family") or snap.get("active_model_family"):
+        payload["model_family"] = str(
+            snap.get("model_family") or snap.get("active_model_family")
+        )
+    if snap.get("model_override") is not None:
+        payload["model_override"] = snap.get("model_override")
     if event_id:
         payload["event_id"] = event_id
     return payload

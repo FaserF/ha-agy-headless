@@ -14085,6 +14085,7 @@ function l6(e) {
                   <strong class="pool-email">${t.name}</strong>
                   <div class="pool-pills">
                     ${t.node_priority === "high" || t.is_primary_node ? L("★ High Prio", "accent") : L("Normal", "neutral")}
+                    ${t.active_model_family === "claude" ? L("Claude Fallback", "warn") : E}
                     ${L(t.healthy ? "Online" : "Offline", t.healthy ? "pos" : "neg")}
                     ${L(t.busy ? "Busy" : "Idle", t.busy ? "warn" : "neutral")}
                     ${t.version ? L(`v${t.version}`, "accent") : E}
@@ -14094,19 +14095,29 @@ function l6(e) {
                   ${t.active_account || "No active account"} · ${i} peer(s)${a === null ? "" : ` · sync ${Math.round(a / 60)}m ago`}
                 </div>
               </div>
-              ${my([{
-			label: "Gemini 5h",
-			pct: n?.gemini_5h_pct ?? n?.quota_pct ?? null,
-			blocked: n?.tos_healthy === !1,
-			exhausted: !!t.quota_exhausted,
-			resetText: s6("in", n?.cooldown_until)
-		}, {
-			label: "Gemini 7d",
-			pct: n?.gemini_weekly_pct ?? null,
-			blocked: n?.tos_healthy === !1,
-			exhausted: n?.gemini_weekly_pct === 0,
-			resetText: s6("in", n?.gemini_weekly_reset)
-		}])}
+              ${my([
+			{
+				label: "Gemini 5h",
+				pct: n?.gemini_5h_pct ?? n?.quota_pct ?? null,
+				blocked: n?.tos_healthy === !1,
+				exhausted: !!t.quota_exhausted,
+				resetText: s6("in", n?.cooldown_until)
+			},
+			{
+				label: "Gemini 7d",
+				pct: n?.gemini_weekly_pct ?? null,
+				blocked: n?.tos_healthy === !1,
+				exhausted: n?.gemini_weekly_pct === 0,
+				resetText: s6("in", n?.gemini_weekly_reset)
+			},
+			...t.active_model_family === "claude" || n?.claude_5h_pct != null ? [{
+				label: "Claude 5h",
+				pct: n?.claude_5h_pct ?? null,
+				blocked: n?.tos_healthy === !1,
+				exhausted: n?.claude_5h_pct === 0,
+				resetText: s6("in", n?.claude_reset)
+			}] : []
+		])}
               <div class="ha-row-between agy-mt-8">
                 ${L(r.text, r.tone)}
                 <div class="ha-btn-row end">

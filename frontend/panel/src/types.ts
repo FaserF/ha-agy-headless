@@ -118,6 +118,8 @@ export interface AgyInstance {
   is_primary_node?: boolean;
   node_priority?: "normal" | "high" | string;
   active_account?: string;
+  active_model_family?: "gemini" | "claude" | string;
+  active_model_override?: string | null;
   active_account_quota?: AccountQuota | null;
   quota_exhausted?: boolean;
   plan_tier?: string;
