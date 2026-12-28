@@ -168,9 +168,9 @@ def test_ab_a_rotation_and_tos_recovery_events() -> None:
     qc._last_switch_event_id = None
     qc.data = {}
 
-    with (
-        patch("custom_components.agy_headless.coordinator.ir.async_create_issue"),
-        patch("custom_components.agy_headless.coordinator.ir.async_delete_issue"),
+    with patch.dict(
+        AgyQuotaCoordinator._emit_transition_events.__globals__,
+        {"ir": MagicMock()},
     ):
         qc._emit_transition_events({"active_account": "b@example.com", "tos_healthy": False, "tos_status": "tos_violation"})
         qc._emit_transition_events({"active_account": "a@example.com", "tos_healthy": True, "tos_status": "unbanned"})
