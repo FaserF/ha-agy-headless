@@ -256,6 +256,7 @@ async def ws_update_settings(
             vol.Required("type"): "agy_headless/switch_account",
             vol.Required("account"): str,
             vol.Optional("entry_id"): str,
+            vol.Optional("auto_resume"): bool,
         },
     )
 )
@@ -271,17 +272,66 @@ async def ws_switch_account(
         connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
         return
     email = str(msg["account"]).strip()
+    auto_resume = bool(
+        msg["auto_resume"]
+        if "auto_resume" in msg
+        else getattr(rt.quota_coordinator, "auto_resume_enabled", True)
+    )
     try:
         res = await rt.client.async_scrum_request(
-            "POST", "api/accounts/switch", payload={"account": email}
+            "POST",
+            "api/accounts/switch",
+            payload={"account": email, "reason": "manual_panel", "auto_resume": auto_resume, "force": True},
         )
         await rt.quota_coordinator.async_force_refresh()
+        if hasattr(rt.health_coordinator, "async_refresh"):
+            await rt.health_coordinator.async_refresh()
         connection.send_result(
             msg["id"],
             {
                 "ok": True,
                 **(res if isinstance(res, dict) else {"active_account": email}),
             },
+        )
+    except Exception as err:
+        connection.send_result(msg["id"], {"ok": False, "error": str(err)})
+
+
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/recheck_tos",
+            vol.Required("account"): str,
+            vol.Optional("entry_id"): str,
+            vol.Optional("manual_unban", default=False): bool,
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_recheck_tos(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Recheck (or manually unban) a ToS-banned account on the selected instance."""
+    rt = _resolve_rt(hass, msg.get("entry_id"))
+    if rt is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
+        return
+    email = str(msg["account"]).strip()
+    manual_unban = bool(msg.get("manual_unban", False))
+    try:
+        res = await rt.client.async_scrum_request(
+            "POST",
+            "api/accounts/tos/recheck",
+            payload={"account": email, "manual_unban": manual_unban},
+        )
+        await rt.quota_coordinator.async_force_refresh()
+        if hasattr(rt.health_coordinator, "async_refresh"):
+            await rt.health_coordinator.async_refresh()
+        connection.send_result(
+            msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
         )
     except Exception as err:
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})

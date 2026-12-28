@@ -18,6 +18,8 @@ from .const import (
     CONF_AUTO_COMPACT_ENABLED,
     CONF_AUTO_HEAL_ERRORS,
     CONF_AUTO_REPLY_ENABLED,
+    CONF_AUTO_RESUME_COMPACT,
+    CONF_AUTO_RESUME_COMPACT_KB,
     CONF_AUTO_SYNC_INTEGRATIONS,
     CONF_CHAT_MODEL,
     CONF_COMPACT_THRESHOLD_PCT,
@@ -41,6 +43,7 @@ from .const import (
     CONF_MCPHUB_ENABLED,
     CONF_MCPHUB_URL,
     CONF_NEGATIVE_CACHE_SECONDS,
+    CONF_NODE_PRIORITY,
     CONF_OMNIROUTE_MODEL,
     CONF_PASEO_API_KEY,
     CONF_PASEO_ENABLED,
@@ -56,9 +59,12 @@ from .const import (
     CONF_SUPERVISOR_ENABLED,
     CONF_SUPERVISOR_INTERVAL_SECONDS,
     CONF_SYSTEM_PROMPT,
+    CONF_TOS_RECHECK_ENABLED,
     DEFAULT_AUTO_COMPACT_ENABLED,
     DEFAULT_AUTO_HEAL_ERRORS,
     DEFAULT_AUTO_REPLY_ENABLED,
+    DEFAULT_AUTO_RESUME_COMPACT,
+    DEFAULT_AUTO_RESUME_COMPACT_KB,
     DEFAULT_COMPACT_THRESHOLD_PCT,
     DEFAULT_FALLBACK_PROVIDER,
     DEFAULT_FREE_TIER_SCAN_INTERVAL,
@@ -72,6 +78,7 @@ from .const import (
     DEFAULT_JITTER_SECONDS,
     DEFAULT_MAX_AUTO_RETRIES,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
+    DEFAULT_NODE_PRIORITY,
     DEFAULT_OMNIROUTE_MODEL,
     DEFAULT_QUOTA_RESET_INCLUDE_FREE,
     DEFAULT_QUOTA_RESET_INTERVAL_HOURS,
@@ -82,6 +89,7 @@ from .const import (
     DEFAULT_SUPERVISOR_ENABLED,
     DEFAULT_SUPERVISOR_INTERVAL_SECONDS,
     DEFAULT_SYSTEM_PROMPT,
+    DEFAULT_TOS_RECHECK_ENABLED,
     DOMAIN,
     MAX_JITTER_SECONDS,
     MIN_FREE_TIER_SCAN_INTERVAL,
@@ -132,6 +140,11 @@ def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
         int(out.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL)),
     )
     out[CONF_ALLOW_FREE_ACCOUNTS] = bool(out.get(CONF_ALLOW_FREE_ACCOUNTS, False))
+    prio = str(out.get(CONF_NODE_PRIORITY) or DEFAULT_NODE_PRIORITY).strip().lower()
+    out[CONF_NODE_PRIORITY] = prio if prio in {"normal", "high"} else DEFAULT_NODE_PRIORITY
+    out[CONF_AUTO_RESUME_COMPACT] = bool(out.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))
+    out[CONF_AUTO_RESUME_COMPACT_KB] = min(1000, max(50, int(out.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))))
+    out[CONF_TOS_RECHECK_ENABLED] = bool(out.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))
     try:
         from faserf_ha_templates.mcp_server_base import ensure_ha_mcp_token  # type: ignore[import-not-found]
     except ImportError:
@@ -302,13 +315,11 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                     )
                 ),
             ): bool,
-            vol.Optional(
-                CONF_QUOTA_RESET_PROVIDER,
-                default=str(
-                    defaults.get(CONF_QUOTA_RESET_PROVIDER)
-                    or DEFAULT_QUOTA_RESET_PROVIDER
-                ),
-            ): vol.In(["auto", "agyresets", "geminireset"]),
+            vol.Optional(CONF_QUOTA_RESET_PROVIDER, default=str(defaults.get(CONF_QUOTA_RESET_PROVIDER) or DEFAULT_QUOTA_RESET_PROVIDER)): vol.In(["auto", "agyresets", "geminireset"]),
+            vol.Optional(CONF_NODE_PRIORITY, default=str(defaults.get(CONF_NODE_PRIORITY) or DEFAULT_NODE_PRIORITY)): vol.In(["normal", "high"]),
+            vol.Optional(CONF_AUTO_RESUME_COMPACT, default=bool(defaults.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))): bool,
+            vol.Optional(CONF_AUTO_RESUME_COMPACT_KB, default=int(defaults.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))): vol.All(vol.Coerce(int), vol.Range(min=50, max=1000)),
+            vol.Optional(CONF_TOS_RECHECK_ENABLED, default=bool(defaults.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))): bool,
             **on_demand_options_schema_fields(defaults),
         }
     )

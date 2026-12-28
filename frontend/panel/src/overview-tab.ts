@@ -12,8 +12,12 @@ import {
   isExhaustedAccount,
   isUnknownAccount,
 } from "./quota-utils";
+import { renderBusyButtonLabel } from "./busy-progress";
 import { renderOsUpdatesBadge } from "./os-updates-card";
 import type { AccountQuota, AgyInstance } from "./types";
+
+const TOS_BAD = new Set(["tos_violation", "family_tos_ban", "verification_required", "validation_required", "account_ineligible", "http_403"]);
+const isTosBad = (inst: AgyInstance, acc?: AccountQuota) => acc?.tos_healthy === false || inst.tos_healthy === false || TOS_BAD.has(String(inst.tos_status || "").toLowerCase());
 
 export interface OverviewTabOptions {
   loaded: boolean;
@@ -54,7 +58,7 @@ function renderActiveAccountQuotaCard(
     `;
   }
 
-  const tosBanned = activeAcc?.tos_healthy === false || inst.tos_status === "tos_violation";
+  const tosBanned = isTosBad(inst, activeAcc);
   const exhausted = activeAcc ? isExhaustedAccount(activeAcc) : Boolean(inst.quota_exhausted);
   const unknown = activeAcc ? isUnknownAccount(activeAcc) : true;
   const g5 = activeAcc?.gemini_5h_pct ?? activeAcc?.quota_pct ?? null;
@@ -133,7 +137,7 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
   const activeAcc =
     inst.active_account_quota ??
     inst.accounts?.find((a) => a.active || (inst.active_account && a.email === inst.active_account));
-  const tosBanned = activeAcc?.tos_healthy === false || inst.tos_status === "tos_violation";
+  const tosBanned = isTosBad(inst, activeAcc);
   const exhausted = activeAcc ? isExhaustedAccount(activeAcc) : Boolean(inst.quota_exhausted);
   const badgeLabel = !inst.healthy
     ? "Unreachable"
@@ -165,8 +169,11 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
             ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
             : nothing}
           <button class="ha-ui-btn" @click=${opts.onOpenChat}>Open Remote</button>
+          <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onRefreshQuota(inst.entry_id)}>
+            ${renderBusyButtonLabel(opts.busy, "Refresh", "Refreshing…")}
+          </button>
           <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshQuota(inst.entry_id))}>
-            Force Quota
+            ${renderBusyButtonLabel(opts.busy, "Force Quota", "Probing…")}
           </button>
         `,
       })}

@@ -6,6 +6,7 @@ import {
   renderSkeletonCards,
   renderStatusPill,
 } from "@faserf/ha-ui";
+import { renderBusyButtonLabel } from "./busy-progress";
 import {
   TIER_ORDER,
   fmtFutureCountdown,
@@ -36,6 +37,7 @@ export interface AccountsTabOptions {
   switchingEmail?: string;
   onSwitchAccount?: (email: string) => void;
   onLogoutAccount?: (email: string) => void;
+  onRecheckTos?: (email: string, manualUnban?: boolean) => void;
 }
 
 function accountRank(a: AccountQuota): number {
@@ -243,9 +245,15 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                   exhausted: !tosBanned && c5 !== null && c5 <= 0.01,
                 },
               ])}
-              ${opts.onSwitchAccount || opts.onLogoutAccount
+              ${tosBanned && (acc.tos_source_account || acc.tos_appeal_url || acc.tos_reason_detail)
+                ? html`<div class="ha-hero-sub agy-fs-xs2">${acc.tos_source_account ? html`Via: ${acc.tos_source_account} · ` : nothing}${acc.tos_reason_detail || ""}${acc.tos_appeal_url ? html` <a href=${acc.tos_appeal_url} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : nothing}</div>`
+                : nothing}
+              ${opts.onSwitchAccount || opts.onLogoutAccount || (tosBanned && opts.onRecheckTos)
                 ? html`
                     <div class="pool-card-actions">
+                      ${tosBanned && opts.onRecheckTos
+                        ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRecheckTos?.(acc.email, false)}>${renderBusyButtonLabel(opts.busy, "Check ToS", "Checking…")}</button>`
+                        : nothing}
                       ${opts.onSwitchAccount
                         ? html`
                             <button
@@ -253,7 +261,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                               ?disabled=${Boolean(acc.active || tosBanned || opts.switchingEmail === acc.email)}
                               @click=${() => opts.onSwitchAccount?.(acc.email)}
                             >
-                              ${opts.switchingEmail === acc.email ? "Switching…" : acc.active ? "Active" : "Switch"}
+                              ${opts.switchingEmail === acc.email ? renderBusyButtonLabel(true, "Switch", "Switching…") : acc.active ? "Active" : "Switch"}
                             </button>
                           `
                         : nothing}

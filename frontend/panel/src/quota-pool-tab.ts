@@ -34,6 +34,7 @@ export interface QuotaPoolTabOptions {
   onAddAccount?: () => void;
   onSwitchAccount?: (email: string) => void;
   onLogoutAccount?: (email: string) => void;
+  onRecheckTos?: (email: string, manualUnban?: boolean) => void;
   onQuotaAction: (action: "poll" | "checkpoint" | "resume") => void;
   onRefreshUsage?: () => void;
   onExportUsage?: () => void;
@@ -165,6 +166,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
             onAddAccount: opts.onAddAccount,
             onSwitchAccount: opts.onSwitchAccount,
             onLogoutAccount: opts.onLogoutAccount,
+            onRecheckTos: opts.onRecheckTos,
           })
         : renderQuotaNapTab({
             instance: inst,

@@ -234,22 +234,19 @@ export async function switchAccount(host: { hass?: HassLike; [key: string]: any 
   if (!host.hass || !inst || !email || host._switchingEmail) return;
   host._switchingEmail = email;
   host._err = "";
+  host._setBusyAction?.({ label: `Switching to ${email}…`, detail: "Rotating token, waiting for ACP & resuming chats", step: 1, totalSteps: 3 });
   try {
-    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
-      type: "agy_headless/switch_account",
-      entry_id: inst.entry_id,
-      account: email,
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string; resumed_chats_count?: number; failed_session_ids?: string[] }>({
+      type: "agy_headless/switch_account", entry_id: inst.entry_id, account: email,
     });
     if (res?.ok) {
-      host._msg = `Switched active account to ${email}`;
+      host._setBusyAction?.({ label: "Refreshing state…", step: 3, totalSteps: 3 });
       await host._load(true);
-    } else {
-      host._err = `Switch failed: ${res?.error || "unknown error"}`;
-    }
-  } catch (err) {
-    host._err = `Switch failed: ${err instanceof Error ? err.message : String(err)}`;
-  } finally {
-    host._switchingEmail = "";
+      const cnt = Number(res.resumed_chats_count || 0), failCnt = Array.isArray(res.failed_session_ids) ? res.failed_session_ids.length : 0;
+      host._showToast?.(`Switched to ${email}${failCnt > 0 ? ` (${failCnt} resume failed)` : cnt > 0 ? ` (${cnt} resumed)` : ""}`, failCnt > 0 ? "warn" : "ok");
+    } else host._showToast?.(`Switch failed: ${res?.error || "unknown error"}`, "err");
+  } catch (err) { host._showToast?.(`Switch failed: ${err instanceof Error ? err.message : String(err)}`, "err"); } finally {
+    host._setBusyAction?.(null); host._switchingEmail = "";
   }
 }
 

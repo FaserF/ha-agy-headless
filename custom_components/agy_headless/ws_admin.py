@@ -204,8 +204,12 @@ async def ws_node_force_quota(
     except AgyHeadlessError as err:
         connection.send_error(msg["id"], "request_failed", str(err))
         return
-    if hasattr(rt.quota_coordinator, "async_request_refresh"):
+    if hasattr(rt.quota_coordinator, "async_force_refresh"):
+        await rt.quota_coordinator.async_force_refresh()
+    elif hasattr(rt.quota_coordinator, "async_request_refresh"):
         await rt.quota_coordinator.async_request_refresh()
+    if hasattr(rt.health_coordinator, "async_refresh"):
+        await rt.health_coordinator.async_refresh()
     connection.send_result(msg["id"], {"ok": True, "entry_id": entry_id, "quotas": res})
 
 

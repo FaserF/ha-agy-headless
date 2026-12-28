@@ -76,6 +76,10 @@ CONF_HA_CHAT_ROTATE_AFTER_MESSAGES = "ha_chat_rotate_after_messages"
 CONF_HA_CHAT_AUTO_CLEANUP = "ha_chat_auto_cleanup"
 CONF_CLUSTER_ENABLED = "cluster_enabled"
 CONF_IS_PRIMARY_NODE = "is_primary_node"
+CONF_NODE_PRIORITY = "node_priority"
+CONF_AUTO_RESUME_COMPACT = "auto_resume_compact"
+CONF_AUTO_RESUME_COMPACT_KB = "auto_resume_compact_kb"
+CONF_TOS_RECHECK_ENABLED = "tos_recheck_enabled"
 CONF_MCP_ENABLED = "mcp_enabled"
 CONF_MCP_API_TOKEN = "mcp_api_token"
 CONF_MCP_READ_ONLY = "mcp_read_only"
@@ -121,6 +125,10 @@ DEFAULT_STARTUP_GRACE_MINUTES = 5
 DEFAULT_START_TIMEOUT_SECONDS = 90
 DEFAULT_KEEP_AWAKE = False
 DEFAULT_AUTO_WAKE_ON_DISPATCH = True
+DEFAULT_NODE_PRIORITY = "normal"
+DEFAULT_AUTO_RESUME_COMPACT = True
+DEFAULT_AUTO_RESUME_COMPACT_KB = 150
+DEFAULT_TOS_RECHECK_ENABLED = True
 DEFAULT_QUOTA_RESET_WATCHER_ENABLED = True
 DEFAULT_QUOTA_RESET_INTERVAL_HOURS = 12
 DEFAULT_QUOTA_RESET_INCLUDE_FREE = True
@@ -173,5 +181,6 @@ TOS_SIGNAL_REASONS = frozenset(
         "validation_required",
         "http_403",
         "account_ineligible",
+        "family_tos_ban",
     }
 )

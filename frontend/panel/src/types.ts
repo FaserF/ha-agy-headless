@@ -54,6 +54,10 @@ export interface AccountQuota {
   tos_healthy?: boolean;
   tos_status?: string;
   tos_source_account?: string | null;
+  tos_appeal_url?: string | null;
+  tos_reason_detail?: string | null;
+  tos_next_recheck_ts?: number | null;
+  tos_recheck_count?: number | null;
   family_group?: string | null;
   cooldown_until?: string | null;
   last_checked?: number | null;
@@ -112,6 +116,7 @@ export interface AgyInstance {
   version?: string;
   cluster_enabled?: boolean;
   is_primary_node?: boolean;
+  node_priority?: "normal" | "high" | string;
   active_account?: string;
   active_account_quota?: AccountQuota | null;
   quota_exhausted?: boolean;
@@ -120,6 +125,7 @@ export interface AgyInstance {
   weekly_budget_usd?: number | null;
   five_hour_budget_usd?: number | null;
   tos_status?: string;
+  tos_healthy?: boolean;
   healthy_accounts?: number | null;
   total_accounts?: number | null;
   auto_switch_enabled?: boolean;

@@ -58,6 +58,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_task_summary: str | None = None
         self._last_routine_triggered_at: str | None = None
         self._last_switch_event_id: str | None = None
+        self._last_resume_failed_event_id: str | None = None
         self._last_reauth_event_id: str | None = None
         self._last_recovery_incident_id: str | None = None
         self._pending_cache_save_qc: Any = None
@@ -212,6 +213,21 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if qc is not None:
                     qc._last_switch_event_id = ev_id
                     self._pending_cache_save_qc = qc
+                failed_ids = list(sw.get("failed_session_ids") or [])
+                if failed_ids and ev_id != getattr(self, "_last_resume_failed_event_id", None):
+                    self.hass.bus.async_fire(
+                        f"{DOMAIN}_resume_failed",
+                        {
+                            "entry_id": str(eid or ""),
+                            "node_name": str(getattr(qc, "_node_name", None) or data.get("remote_name") or eid or ""),
+                            "from_email": str(sw.get("from_email") or ""),
+                            "to_email": to_em,
+                            "reason": str(sw.get("reason") or "node_auto_switch"),
+                            "failed_session_ids": failed_ids[:10],
+                            "event_id": ev_id,
+                        },
+                    )
+                    self._last_resume_failed_event_id = ev_id
         auth = data.get("last_auth_issue")
         if (
             isinstance(auth, dict)
@@ -219,7 +235,13 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             and auth.get("event_id") != self._last_reauth_event_id
         ):
             if self._last_reauth_event_id is not None:
-                self.hass.bus.async_fire(f"{DOMAIN}_reauth_required", dict(auth))
+                a_status = str(auth.get("status") or "").lower()
+                if a_status == "unbanned":
+                    self.hass.bus.async_fire(f"{DOMAIN}_account_reactivated", dict(auth))
+                elif "tos" in a_status or a_status in {"verification_required", "validation_required", "account_ineligible", "http_403"}:
+                    self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", dict(auth))
+                else:
+                    self.hass.bus.async_fire(f"{DOMAIN}_reauth_required", dict(auth))
             self._last_reauth_event_id = str(auth["event_id"])
         rec = data.get("recovery_status")
         esc = rec.get("last_recovery_escalation") if isinstance(rec, dict) else None

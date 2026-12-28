@@ -38,6 +38,7 @@ from .exceptions import (
 _LOGGER = logging.getLogger(__name__)
 
 from .coordinator_events import (  # noqa: E402
+    build_account_chooser_url,
     build_account_switched_payload,
     normalize_account_email,
 )
@@ -221,13 +222,18 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         """Fire HA bus events on ToS or quota state transitions for Telegram automations."""
         tos_ok = bool(data.get("tos_healthy", True))
         exhausted = bool(data.get("quota_exhausted", False))
+        active_em = str(data.get("active_account") or "").strip()
+        appeal_url = data.get("tos_appeal_url") or build_account_chooser_url(active_em)
         base_payload = {
             "entry_id": self._entry_id,
             "node_name": self._node_name,
+            "appeal_url": appeal_url,
             **data,
         }
         if self._last_tos_healthy is not False and not tos_ok:
             self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", base_payload)
+        elif self._last_tos_healthy is False and tos_ok:
+            self.hass.bus.async_fire(f"{DOMAIN}_account_reactivated", base_payload)
         if self._last_exhausted is not True and exhausted:
             self.hass.bus.async_fire(f"{DOMAIN}_quota_exhausted", base_payload)
         self._last_tos_healthy = tos_ok
@@ -248,6 +254,14 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 self._last_emitted_account
                 and self._last_emitted_account != active_l
             ):
+                # Defer to health_coordinator if it already has an unemitted richer switch event for active_l.
+                rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id) if isinstance(getattr(self.hass, "data", None), dict) else None
+                hc = getattr(rt, "health_coordinator", None)
+                h_sw = ((getattr(hc, "data", None) or {}).get("last_account_switch") if hc is not None else None) or {}
+                h_ev = str(h_sw.get("event_id") or "").strip() if isinstance(h_sw, dict) else ""
+                h_to = normalize_account_email(h_sw.get("to_email") or h_sw.get("email")) if isinstance(h_sw, dict) else None
+                if h_ev and h_to == active_l and h_ev != self._last_switch_event_id:
+                    return
                 self.emit_account_switched(
                     self._last_emitted_account,
                     active,
@@ -267,6 +281,11 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             "missing_token",
             "unauthenticated",
             "verification_required",
+            "validation_required",
+            "tos_violation",
+            "account_ineligible",
+            "http_403",
+            "family_tos_ban",
         }:
             ir.async_create_issue(
                 self.hass,
@@ -276,9 +295,9 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="reauth_required",
                 translation_placeholders={"node": str(self._node_name or "")},
-                data={"entry_id": self._entry_id},
+                data={"entry_id": self._entry_id, "appeal_url": appeal_url},
             )
-        elif tos_status == "ok":
+        elif tos_status in {"ok", "unbanned"}:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     def emit_account_switched(

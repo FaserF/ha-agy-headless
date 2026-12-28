@@ -126,21 +126,122 @@ export async function runAdminAction(
   }
 }
 
+export function setBusyAction(
+  host: AdminHost,
+  action: { label: string; detail?: string; step?: number; totalSteps?: number; tone?: "info" | "ok" | "warn" | "err" } | null,
+): void {
+  if (action === null) {
+    if (host._busyTimer) { globalThis.clearInterval(host._busyTimer); host._busyTimer = undefined; }
+    host._busyAction = null;
+    return;
+  }
+  const startedAt = host._busyAction?.startedAt ?? Date.now();
+  host._busyAction = { ...action, startedAt, elapsedSec: Math.floor((Date.now() - startedAt) / 1000) };
+  if (!host._busyTimer) {
+    host._busyTimer = globalThis.setInterval(() => {
+      if (host._busyAction) {
+        host._busyAction = { ...host._busyAction, elapsedSec: Math.floor((Date.now() - host._busyAction.startedAt) / 1000) };
+      }
+    }, 1000);
+  }
+}
+
+export async function refreshNode(host: AdminHost, entryId?: string): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target) return;
+  host._busy = true;
+  host._err = "";
+  setBusyAction(host, { label: "Refreshing node…", detail: "Fetching latest cached quota & health", step: 1, totalSteps: 2 });
+  try {
+    await host.hass.callWS({ type: "agy_headless/refresh_node", entry_id: target, force: false });
+    setBusyAction(host, { label: "Updating view…", step: 2, totalSteps: 2 });
+    await host._load(true);
+    host._showToast?.("Node refreshed.");
+  } catch (err) {
+    host._showToast?.(`Refresh failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+  } finally {
+    setBusyAction(host, null);
+    host._busy = false;
+  }
+}
+
+export async function refreshAllNodes(host: AdminHost, force = false): Promise<void> {
+  if (!host.hass) return;
+  host._busy = true;
+  host._err = "";
+  setBusyAction(host, {
+    label: force ? "Probing all cluster nodes…" : "Refreshing all cluster nodes…",
+    detail: force ? "Running live quota probes across fleet" : "Fetching cached snapshots across fleet",
+    step: 1, totalSteps: 2,
+  });
+  try {
+    await host.hass.callWS({ type: "agy_headless/refresh_all", force });
+    setBusyAction(host, { label: "Updating cluster view…", step: 2, totalSteps: 2 });
+    await host._load(true);
+    host._showToast?.(force ? "All nodes probed." : "All nodes refreshed.");
+  } catch (err) {
+    host._showToast?.(`Refresh all failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+  } finally {
+    setBusyAction(host, null);
+    host._busy = false;
+  }
+}
+
+export async function setNodePriority(host: AdminHost, entryId: string, priority: "normal" | "high"): Promise<void> {
+  if (!host.hass || !entryId) return;
+  host._busy = true;
+  try {
+    await host.hass.callWS({ type: "agy_headless/set_node_priority", entry_id: entryId, priority });
+    await host._load(true);
+    host._showToast?.(`Priority set to ${priority}.`);
+  } catch (err) {
+    host._showToast?.(`Priority update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function recheckTos(host: AdminHost, email: string, manualUnban = false, entryId?: string): Promise<void> {
+  const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
+  if (!host.hass || !target || !email) return;
+  host._busy = true;
+  setBusyAction(host, {
+    label: manualUnban ? `Unbanning ${email}…` : `Checking ToS status for ${email}…`,
+    detail: manualUnban ? "Clearing ban & refreshing family pool" : "Running live non-cached health check",
+    step: 1, totalSteps: 2,
+  });
+  try {
+    const res = await host.hass.callWS<{ ok?: boolean; tos_healthy?: boolean; error?: string }>({
+      type: "agy_headless/recheck_tos", entry_id: target, account: email, manual_unban: manualUnban,
+    });
+    setBusyAction(host, { label: "Updating account pool…", step: 2, totalSteps: 2 });
+    await host._load(true);
+    if (res?.ok === false) host._showToast?.(`ToS check failed: ${res.error || "error"}`, "err");
+    else if (res?.tos_healthy) host._showToast?.(`${email} is healthy again!`, "ok");
+    else host._showToast?.(`${email} is still ToS-restricted.`, "warn");
+  } catch (err) {
+    host._showToast?.(`ToS check failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+  } finally {
+    setBusyAction(host, null);
+    host._busy = false;
+  }
+}
+
 export async function forceQuotaProbe(host: AdminHost, entryId?: string): Promise<void> {
   const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
   if (!host.hass || !target) return;
   host._busy = true;
   host._err = "";
+  setBusyAction(host, { label: "Running live quota probe…", detail: "Querying accounts (may take 10–30s)", step: 1, totalSteps: 2 });
   try {
-    await host.hass.callWS({
-      type: "agy_headless/node_force_quota",
-      entry_id: target,
-    });
-    host._msg = "Live quota check completed.";
+    await host.hass.callWS({ type: "agy_headless/node_force_quota", entry_id: target });
+    setBusyAction(host, { label: "Syncing updated quotas…", step: 2, totalSteps: 2 });
     await host._load(true);
+    host._showToast?.("Live quota check completed.");
   } catch (err) {
-    host._err = `Quota check failed: ${err instanceof Error ? err.message : String(err)}`;
+    host._showToast?.(`Quota check failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
+    setBusyAction(host, null);
     host._busy = false;
   }
 }

@@ -21,13 +21,20 @@ import {
   installOsUpdates,
   loadAdminSettings,
   loadProvidersStatus,
+  recheckTos,
+  refreshAllNodes,
+  refreshNode,
   renameNode,
   runAdminAction,
   saveAdminSettings,
+  setBusyAction,
+  setNodePriority,
   skipOsUpdates,
   syncProviders,
   type NormalizedAdminSettings,
 } from "./admin-actions";
+import { ToastTimer, type ActionProgressState } from "./busy-progress";
+import { subscribeState } from "./panel-state-sub";
 import { type PoolFilter, type PoolSort } from "./accounts-tab";
 import { type ChatSubTab } from "./chat-tab";
 import { type CommandCenterTriageFilter } from "./command-center-tab";
@@ -90,6 +97,10 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _expandedSwarms: Set<string> = new Set();
   @state() private _dictating = false;
   private _fleetUnsub?: () => void;
+  private _stateUnsub?: () => void;
+  private _toastTimer = new ToastTimer();
+  private _busyTimer?: ReturnType<typeof setInterval>;
+  @state() private _busyAction: (ActionProgressState & { startedAt: number }) | null = null;
   @state() private _quotaSubTab: QuotaPoolSubTab = "pool";
   @state() private _sysTab: "config" | "about" = "config";
   @state() private _selectedEntryId = "";
@@ -215,6 +226,10 @@ export class AgyHeadlessPanel extends LitElement {
     this._silentRefresh?.stop();
     this._fleetUnsub?.();
     this._fleetUnsub = undefined;
+    this._stateUnsub?.();
+    this._stateUnsub = undefined;
+    this._toastTimer.clear();
+    setBusyAction(this, null);
   }
 
   willUpdate(changed: Map<string, unknown>): void {
@@ -225,8 +240,16 @@ export class AgyHeadlessPanel extends LitElement {
       void this._load(false);
       void this._loadFleetSessions();
       void subscribeFleet(this);
+      void subscribeState(this);
     }
   }
+
+  private _showToast(msg: string, tone: "info" | "ok" | "warn" | "err" = "ok"): void {
+    if (tone === "err") { this._err = msg; this._msg = ""; }
+    else { this._msg = msg; this._err = ""; }
+    this._toastTimer.show(() => { this._msg = ""; this._err = ""; }, undefined, tone);
+  }
+  private _setBusyAction(a: { label: string; detail?: string; step?: number; totalSteps?: number; tone?: "info" | "ok" | "warn" | "err" } | null): void { setBusyAction(this, a); }
 
   private _load(silent = false): Promise<void> { return loadSnapshot(this, silent); }
   private _loadFleetSessions(): Promise<void> { return loadFleetSessions(this); }
@@ -301,6 +324,10 @@ export class AgyHeadlessPanel extends LitElement {
   private _saveAdminSettings(patch: Record<string, unknown>, entryId?: string): Promise<void> { return saveAdminSettings(this, patch, entryId); }
   private _runAdminAction(action: string, args: Record<string, unknown> = {}, entryId?: string): Promise<void> { return runAdminAction(this, action, args, entryId); }
   private _forceQuotaProbe(entryId?: string): Promise<void> { return forceQuotaProbe(this, entryId); }
+  private _refreshNode(entryId?: string): Promise<void> { return refreshNode(this, entryId); }
+  private _refreshAllNodes(force = false): Promise<void> { return refreshAllNodes(this, force); }
+  private _setNodePriority(entryId: string, prio: "normal" | "high"): Promise<void> { return setNodePriority(this, entryId, prio); }
+  private _recheckTos(email: string, manualUnban = false): Promise<void> { return recheckTos(this, email, manualUnban); }
   private _checkOsUpdates(entryId?: string): Promise<void> { return checkOsUpdates(this, entryId); }
   private _installOsUpdates(entryId?: string): Promise<void> { return installOsUpdates(this, entryId); }
   private _skipOsUpdates(entryId?: string, clear = false): Promise<void> { return skipOsUpdates(this, entryId, clear); }

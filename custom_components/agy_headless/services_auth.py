@@ -23,6 +23,7 @@ SERVICE_SET_ACCOUNT_ALIAS = "set_account_alias"
 SERVICE_CLEAN_AUTH_STORAGE = "clean_auth_storage"
 SERVICE_EXPORT_ACCOUNTS = "export_accounts"
 SERVICE_CHECK_QUOTA_RESET = "check_quota_reset"
+SERVICE_RECHECK_TOS = "recheck_tos"
 
 
 async def async_register_auth_services(
@@ -176,6 +177,27 @@ async def async_register_auth_services(
             Any,
             vol.Schema({vol.Optional("force_apply", default=False): cv.boolean}),
         ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    async def _handle_recheck_tos(call: ServiceCall) -> dict[str, Any]:
+        entry_id = call.data.get("entry_id")
+        account = str(call.data["account"]).strip()
+        manual_unban = bool(call.data.get("manual_unban", False))
+        results: dict[str, Any] = {}
+        for eid, rt in iter_runtimes(hass, entry_id):
+            results[eid] = await rt.client.async_scrum_request(
+                "POST", "api/accounts/tos/recheck", payload={"account": account, "manual_unban": manual_unban}
+            )
+            await rt.quota_coordinator.async_force_refresh()
+            if hasattr(rt.health_coordinator, "async_refresh"):
+                await rt.health_coordinator.async_refresh()
+        return {"results": results}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RECHECK_TOS,
+        _handle_recheck_tos,
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Required("account"): cv.string, vol.Optional("manual_unban", default=False): cv.boolean})),
         supports_response=SupportsResponse.OPTIONAL,
     )
     async_setup_quota_reset_watcher(hass, iter_runtimes)

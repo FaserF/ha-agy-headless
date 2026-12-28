@@ -8,8 +8,25 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
+from .const import (
+    CONF_CLUSTER_ENABLED,
+    CONF_IS_PRIMARY_NODE,
+    CONF_NODE_PRIORITY,
+    DOMAIN,
+)
 from .exceptions import AgyHeadlessError
+
+
+def _node_priority(hass: HomeAssistant, entry_id: str) -> str:
+    entries = getattr(hass, "config_entries", None)
+    entry = entries.async_get_entry(entry_id) if entries is not None else None
+    if entry is None:
+        return "normal"
+    merged = {**(entry.data or {}), **(entry.options or {})}
+    raw = str(merged.get(CONF_NODE_PRIORITY) or "").strip().lower()
+    if raw in {"high", "normal"}:
+        return raw
+    return "high" if bool(merged.get(CONF_IS_PRIMARY_NODE, False)) else "normal"
 
 
 def _entry_flag(hass: HomeAssistant, entry_id: str, key: str, default: bool) -> bool:
@@ -30,6 +47,43 @@ def _iter_runtimes(hass: HomeAssistant) -> list[tuple[str, Any]]:
         for eid, rt in entries.items()
         if not str(eid).startswith("_") and hasattr(rt, "health_coordinator")
     ]
+
+
+async def async_refresh_all_nodes(
+    hass: HomeAssistant, *, force: bool = False
+) -> dict[str, Any]:
+    """Refresh all configured nodes (fast cached refresh or live quota probe)."""
+    results: dict[str, dict[str, Any]] = {}
+    errors: dict[str, str] = {}
+    for entry_id, rt in _iter_runtimes(hass):
+        node_name = getattr(rt.device_info, "name", None) or entry_id
+        try:
+            if force and hasattr(rt.client, "async_force_quota_probe"):
+                await rt.client.async_force_quota_probe()
+            qc = getattr(rt, "quota_coordinator", None)
+            hc = getattr(rt, "health_coordinator", None)
+            if qc is not None:
+                if hasattr(qc, "async_force_refresh"):
+                    await qc.async_force_refresh()
+                elif hasattr(qc, "async_request_refresh"):
+                    await qc.async_request_refresh()
+            if hc is not None:
+                if hasattr(hc, "async_refresh"):
+                    await hc.async_refresh()
+                elif hasattr(hc, "async_request_refresh"):
+                    await hc.async_request_refresh()
+            results[entry_id] = {"ok": True, "node": node_name, "force": force}
+        except AgyHeadlessError as err:
+            errors[entry_id] = str(err)
+            results[entry_id] = {"ok": False, "node": node_name, "error": str(err)}
+            _LOGGER.warning("Refresh failed on %s: %s", node_name, err)
+    return {
+        "ok": len(errors) < max(1, len(results)),
+        "force": force,
+        "results": results,
+        "errors": errors,
+        "ts": int(time.time()),
+    }
 
 
 async def async_sync_cluster_tokens(hass: HomeAssistant) -> dict[str, Any]:
@@ -86,17 +140,14 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
     switched: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
 
-    # Sort Primary Server first (0), then busy non-primary (1), then idle non-primary (2).
+    # Sort High Priority nodes first (0), then busy normal (1), then idle normal (2).
     active_runtimes = [
         (eid, rt)
         for eid, rt in runtimes
         if _entry_flag(hass, eid, CONF_CLUSTER_ENABLED, True)
     ]
-    primary_ids = {
-        eid
-        for eid, _rt in active_runtimes
-        if _entry_flag(hass, eid, CONF_IS_PRIMARY_NODE, False)
-    }
+    priorities = {eid: _node_priority(hass, eid) for eid, _rt in active_runtimes}
+    primary_ids = {eid for eid, p in priorities.items() if p == "high"}
     has_primary = bool(primary_ids)
     ordered = sorted(
         active_runtimes,
@@ -147,22 +198,27 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
         paid_only = not getattr(qc, "_allow_free_accounts", True)
         if is_primary:
             target = pool.best_switch_candidate(
+                exclude_emails=claimed_accounts | claimed_families,
                 paid_only=paid_only,
                 allowed_emails=allowed,
-                prefer_highest_tier=True,
+                node_priority="high",
+            ) or pool.best_switch_candidate(
+                paid_only=paid_only,
+                allowed_emails=allowed,
+                node_priority="high",
             )
-            shared_survivor = False
+            shared_survivor = bool(target and target.lower() in claimed_accounts)
         else:
             target = pool.best_switch_candidate(
                 exclude_emails=claimed_accounts | claimed_families,
                 paid_only=paid_only,
                 allowed_emails=allowed,
-                prefer_lower_tier=has_primary,
+                node_priority="normal",
             ) or pool.best_switch_candidate(
                 exclude_emails=claimed_accounts,
                 paid_only=paid_only,
                 allowed_emails=allowed,
-                prefer_lower_tier=has_primary,
+                node_priority="normal",
             )
             if not target and has_primary:
                 results[entry_id] = {
@@ -177,6 +233,7 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 target = pool.best_switch_candidate(
                     paid_only=paid_only,
                     allowed_emails=allowed,
+                    node_priority="normal",
                 )
             shared_survivor = bool(target and target.lower() in claimed_accounts)
         if not target:
@@ -189,6 +246,8 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
 
         claimed_accounts.add(target.lower())
         claimed_families |= {s.lower() for s in pool.family_siblings(target)}
+        if hasattr(pool, "claim_account"):
+            pool.claim_account(target, entry_id, ttl=300.0)
 
         if cur and target.lower() == cur.lower():
             results[entry_id] = {
@@ -205,8 +264,15 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 target, auto_resume=qc.auto_resume_enabled
             )
             actual = str((res or {}).get("active_account") or target).strip() or target
-            if isinstance(res, dict) and "resumed_chats_count" in res:
-                qdata["resumed_chats_count"] = res.get("resumed_chats_count")
+            if isinstance(res, dict):
+                for key in (
+                    "resumed_chats_count",
+                    "resumed_session_ids",
+                    "failed_session_ids",
+                    "failed_sessions",
+                ):
+                    if key in res:
+                        qdata[key] = res.get(key)
             qc.emit_account_switched(cur, actual, "cluster_rebalance", qdata)
             if hasattr(qc, "_async_save_cache"):
                 await qc._async_save_cache()

@@ -12,7 +12,12 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .cluster_ops import build_fleet_summary
-from .const import CONF_CLUSTER_ENABLED, CONF_IS_PRIMARY_NODE, DOMAIN
+from .const import (
+    CONF_CLUSTER_ENABLED,
+    CONF_IS_PRIMARY_NODE,
+    CONF_NODE_PRIORITY,
+    DOMAIN,
+)
 from .ws_admin import async_register_admin_ws
 from .ws_chat import (
     ws_cleanup_sessions,
@@ -31,12 +36,14 @@ from .ws_quota import (
     ws_oauth_login,
     ws_quota_overview,
     ws_quotanap_action,
+    ws_recheck_tos,
     ws_scrum_action,
     ws_scrum_state,
     ws_switch_account,
     ws_update_settings,
     ws_usage,
 )
+from .ws_state import async_register_state_ws
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -234,6 +241,10 @@ def ws_snapshot(
                     "tos_healthy": tos_ok,
                     "tos_status": info.get("tos_status") or "ok",
                     "tos_source_account": info.get("tos_source_account"),
+                    "tos_appeal_url": info.get("tos_appeal_url"),
+                    "tos_reason_detail": info.get("tos_reason_detail"),
+                    "tos_next_recheck_ts": info.get("tos_next_recheck_ts"),
+                    "tos_recheck_count": info.get("tos_recheck_count"),
                     "family_group": info.get("family_group"),
                     "cooldown_until": cooldown_until,
                     "last_checked": info.get("last_checked"),
@@ -352,6 +363,20 @@ def ws_snapshot(
                         entry_data.get(CONF_IS_PRIMARY_NODE, False),
                     )
                 ),
+                "node_priority": str(
+                    entry_opts.get(CONF_NODE_PRIORITY)
+                    or entry_data.get(CONF_NODE_PRIORITY)
+                    or (
+                        "high"
+                        if bool(
+                            entry_opts.get(
+                                CONF_IS_PRIMARY_NODE,
+                                entry_data.get(CONF_IS_PRIMARY_NODE, False),
+                            )
+                        )
+                        else "normal"
+                    )
+                ),
                 "version": health.get("version"),
                 "active_account": active_em,
                 "active_account_quota": active_account_quota,
@@ -411,6 +436,7 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         ws_usage,
         ws_update_settings,
         ws_switch_account,
+        ws_recheck_tos,
         ws_logout_account,
         ws_cluster_sync_tokens,
         ws_cluster_rebalance,
@@ -419,4 +445,5 @@ def async_register_ws_api(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, cmd)
     async_register_admin_ws(hass)
     async_register_fleet_ws(hass)
+    async_register_state_ws(hass)
     hass.data[f"{DOMAIN}_ws_registered"] = True

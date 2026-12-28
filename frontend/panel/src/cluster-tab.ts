@@ -6,6 +6,7 @@ import {
   renderSkeletonCards,
   renderStatusPill,
 } from "@faserf/ha-ui";
+import { renderBusyButtonLabel } from "./busy-progress";
 import { fmtFutureCountdown } from "./quota-utils";
 import type { AgyInstance, AutoSwitchDiagnostics, FleetSummary } from "./types";
 
@@ -16,8 +17,10 @@ export interface ClusterTabOptions {
   busy: boolean;
   onSyncTokens: () => void;
   onRebalance: () => void;
+  onRefreshAll?: (force?: boolean) => void;
   onRefreshNode: (entryId: string) => void;
   onForceQuota?: (entryId: string) => void;
+  onSetPriority?: (entryId: string, prio: "normal" | "high") => void;
   onRenameNode?: (entryId: string) => void;
   onSwitchNode: (entryId: string) => void;
   onSelectNode: (entryId: string) => void;
@@ -79,8 +82,11 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
           heroTone,
         ),
         actions: html`
+          ${opts.onRefreshAll
+            ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onRefreshAll!(false)}>${renderBusyButtonLabel(opts.busy, "Refresh All", "Refreshing…")}</button>`
+            : nothing}
           <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onSyncTokens}>Sync Tokens</button>
-          <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onRebalance}>Rebalance Cluster</button>
+          <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onRebalance}>${renderBusyButtonLabel(opts.busy, "Rebalance Cluster", "Rebalancing…")}</button>
         `,
       })}
 
@@ -126,7 +132,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                 <div class="ha-row-between">
                   <strong class="pool-email">${inst.name}</strong>
                   <div class="pool-pills">
-                    ${inst.is_primary_node ? renderStatusPill("★ Primary", "accent") : nothing}
+                    ${inst.node_priority === "high" || inst.is_primary_node ? renderStatusPill("★ High Prio", "accent") : renderStatusPill("Normal", "neutral")}
                     ${renderStatusPill(inst.healthy ? "Online" : "Offline", inst.healthy ? "pos" : "neg")}
                     ${renderStatusPill(inst.busy ? "Busy" : "Idle", inst.busy ? "warn" : "neutral")}
                     ${inst.version ? renderStatusPill(`v${inst.version}`, "accent") : nothing}
@@ -155,12 +161,16 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
               <div class="ha-row-between agy-mt-8">
                 ${renderStatusPill(diag.text, diag.tone)}
                 <div class="ha-btn-row end">
+                  ${opts.onSetPriority
+                    ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onSetPriority!(inst.entry_id, inst.node_priority === "high" ? "normal" : "high")}>${inst.node_priority === "high" ? "Set Normal" : "Set High"}</button>`
+                    : nothing}
                   ${opts.onRenameNode
                     ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`
                     : nothing}
                   <button class="ha-ui-btn sm" @click=${() => opts.onSelectNode(inst.entry_id)}>Pool</button>
                   <button class="ha-ui-btn sm" ?disabled=${opts.busy || !inst.healthy} @click=${() => opts.onSwitchNode(inst.entry_id)}>Switch</button>
-                  <button class="ha-ui-btn primary sm" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>Force Quota</button>
+                  <button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRefreshNode(inst.entry_id)}>Refresh</button>
+                  <button class="ha-ui-btn primary sm" ?disabled=${opts.busy} @click=${() => (opts.onForceQuota ? opts.onForceQuota(inst.entry_id) : opts.onRefreshNode(inst.entry_id))}>${renderBusyButtonLabel(opts.busy, "Force Quota", "Probing…")}</button>
                 </div>
               </div>
             </div>

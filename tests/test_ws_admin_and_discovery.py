@@ -83,8 +83,10 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
 
     health_coord = MagicMock()
     health_coord.async_request_refresh = AsyncMock()
+    health_coord.async_refresh = AsyncMock()
     quota_coord = MagicMock()
     quota_coord.async_request_refresh = AsyncMock()
+    quota_coord.async_force_refresh = AsyncMock()
 
     rt = types.SimpleNamespace(
         client=client,
@@ -123,7 +125,8 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
         hass, conn, {"id": 4, "entry_id": "n1"}
     )
     client.async_force_quota_probe.assert_awaited_once()
-    quota_coord.async_request_refresh.assert_awaited_once()
+    quota_coord.async_force_refresh.assert_awaited_once()
+    health_coord.async_refresh.assert_awaited_once()
 
 
 @pytest.mark.asyncio

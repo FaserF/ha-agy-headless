@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .cache import AccountPoolCache, QuotaCache
+from .cache_pool_scoring import explain_switch_reason, is_token_dead
 from .client import AgyHeadlessClient
 
 try:
@@ -21,7 +22,10 @@ except ImportError:
 
 from .const import (
     CONF_EXCLUDED_ACCOUNTS,
+    CONF_IS_PRIMARY_NODE,
+    CONF_NODE_PRIORITY,
     DEFAULT_AUTO_SWITCH_COOLDOWN,
+    DEFAULT_NODE_PRIORITY,
     DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS,
     DOMAIN,
 )
@@ -75,6 +79,7 @@ class AutoSwitchMixin:
             self._record_switch_diag("disabled", reason="auto_switch_disabled")
             return
         g_raw = data.get("gemini_rem")
+        gw_raw = data.get("gemini_weekly_rem")
         scale = str(data.get("quota_scale") or "percent").strip().lower()
         if isinstance(g_raw, (int, float)) and not isinstance(g_raw, bool):
             g_pct: float | None = (
@@ -82,11 +87,20 @@ class AutoSwitchMixin:
             )
         else:
             g_pct = None
-        low_quota = g_pct is not None and g_pct <= 5.0
+        if isinstance(gw_raw, (int, float)) and not isinstance(gw_raw, bool):
+            gw_pct: float | None = (
+                float(gw_raw) * 100.0 if scale == "fraction" else float(gw_raw)
+            )
+        else:
+            gw_pct = None
+        low_quota = (g_pct is not None and g_pct <= 5.0) or (
+            gw_pct is not None and gw_pct <= 5.0
+        )
         hard_failure = (
             bool(data.get("quota_exhausted"))
             or not data.get("tos_healthy", True)
             or (g_pct is not None and g_pct <= 0.0)
+            or (gw_pct is not None and gw_pct <= 0.0)
         )
         if not (hard_failure or low_quota):
             self._record_switch_diag("healthy", reason="active_account_ok")
@@ -150,46 +164,71 @@ class AutoSwitchMixin:
 
         cur_family = self._account_pool.family_siblings(cur) if cur else set()
         busy_family: set[str] = set()
+        active_family: set[str] = set()
         for b_em in peer_busy_emails:
             busy_family |= self._account_pool.family_siblings(b_em)
+        for a_em in peer_active_emails:
+            active_family |= self._account_pool.family_siblings(a_em)
 
-        base_exclude = ({cur} if cur else set()) | recent_excluded
-        # Smart Spread priority: avoid busy+idle peers & families first, then fall back to last survivor.
-        candidate = self._account_pool.best_switch_candidate(
+        node_prio = DEFAULT_NODE_PRIORITY
+        if ce is not None:
+            own_entry = ce.async_get_entry(self._entry_id)
+            if own_entry is not None:
+                o_opts = {**(own_entry.data or {}), **(own_entry.options or {})}
+                raw_p = str(o_opts.get(CONF_NODE_PRIORITY) or "").strip().lower()
+                if raw_p in {"high", "normal"}:
+                    node_prio = raw_p
+                elif bool(o_opts.get(CONF_IS_PRIMARY_NODE, False)):
+                    node_prio = "high"
+
+        claimed_others = (
+            self._account_pool.claimed_by_others(self._entry_id, now=now)
+            if hasattr(self._account_pool, "claimed_by_others")
+            else set()
+        )
+        base_exclude = ({cur} if cur else set()) | recent_excluded | claimed_others
+        # Smart Spread priority: treat family siblings as one shared quota group.
+        candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
             exclude_emails=base_exclude
             | peer_busy_emails
             | peer_active_emails
             | cur_family
-            | busy_family,
+            | busy_family
+            | active_family,
             paid_only=not self._allow_free_accounts,
             allowed_emails=allowed_emails,
+            node_priority=node_prio,
         )
-        if not candidate and (peer_active_emails - peer_busy_emails):
-            candidate = self._account_pool.best_switch_candidate(
+        if not candidate and ((peer_active_emails | active_family) - (peer_busy_emails | busy_family)):
+            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
                 exclude_emails=base_exclude
                 | peer_busy_emails
                 | cur_family
                 | busy_family,
                 paid_only=not self._allow_free_accounts,
                 allowed_emails=allowed_emails,
+                node_priority=node_prio,
             )
-        if not candidate and (peer_busy_emails or busy_family):
-            candidate = self._account_pool.best_switch_candidate(
-                exclude_emails=base_exclude | cur_family,
+        if not candidate and (peer_busy_emails or busy_family or claimed_others):
+            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
+                exclude_emails=(({cur} if cur else set()) | recent_excluded | cur_family),
                 paid_only=not self._allow_free_accounts,
                 allowed_emails=allowed_emails,
+                node_priority=node_prio,
             )
         if not candidate and cur_family:
-            candidate = self._account_pool.best_switch_candidate(
-                exclude_emails=base_exclude,
+            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
+                exclude_emails=({cur} if cur else set()) | recent_excluded,
                 paid_only=not self._allow_free_accounts,
                 allowed_emails=allowed_emails,
+                node_priority=node_prio,
             )
         if not candidate and recent_excluded:
-            candidate = self._account_pool.best_switch_candidate(
+            candidate, score_reason = self._account_pool.best_switch_candidate_with_reason(
                 exclude_emails=({cur} if cur else set()) | manual_excluded,
                 paid_only=not self._allow_free_accounts,
                 allowed_emails=allowed_emails,
+                node_priority=node_prio,
             )
         if not candidate:
             local_quotas = data.get("account_quotas") or {}
@@ -203,15 +242,20 @@ class AutoSwitchMixin:
             pool_data = self._account_pool.export()
             for acc in accounts:
                 acc_info = local_quotas.get(acc) or pool_data.get(acc) or {}
-                if bool(acc_info.get("tos_healthy", True)) and not bool(
-                    acc_info.get("quota_exhausted", False)
+                if (
+                    bool(acc_info.get("tos_healthy", True))
+                    and not bool(acc_info.get("quota_exhausted", False))
+                    and not is_token_dead(acc_info)
                 ):
                     candidate = acc
+                    score_reason = "local_fallback"
                     break
         if not candidate or (cur and candidate.lower() == cur.lower()):
             self._record_switch_diag("no_candidate", reason="no_healthy_candidate")
             return
         shared_survivor = candidate in peer_active_emails
+        if hasattr(self._account_pool, "claim_account"):
+            self._account_pool.claim_account(candidate, self._entry_id, ttl=300.0, now=now)
         if cur:
             self._account_pool.mark_account_status(
                 cur,
@@ -227,6 +271,8 @@ class AutoSwitchMixin:
                 candidate, auto_resume=self.auto_resume_enabled
             )
         except InvalidAuthError as err:
+            if hasattr(self._account_pool, "release_claim"):
+                self._account_pool.release_claim(self._entry_id)
             self._record_switch_diag(
                 "auth_error",
                 reason="switch_auth_failed",
@@ -258,6 +304,8 @@ class AutoSwitchMixin:
             )
             return
         except AgyHeadlessError as err:
+            if hasattr(self._account_pool, "release_claim"):
+                self._account_pool.release_claim(self._entry_id)
             self._record_switch_diag(
                 "error",
                 reason="switch_request_failed",
@@ -298,11 +346,35 @@ class AutoSwitchMixin:
         data["tos_status"] = "ok"
         data["tos_healthy"] = True
         data["backoff_state"] = "active"
-        if isinstance(res, dict) and "resumed_chats_count" in res:
-            data["resumed_chats_count"] = res.get("resumed_chats_count")
+        data["switch_score_reason"] = explain_switch_reason(
+            score_reason, shared_last_survivor=shared_survivor
+        )
+        if isinstance(res, dict):
+            for key in (
+                "resumed_chats_count",
+                "resumed_session_ids",
+                "failed_session_ids",
+                "failed_sessions",
+            ):
+                if key in res:
+                    data[key] = res.get(key)
         self._last_active_account = actual_to
         self._last_health_exhausted_key = None
         self.emit_account_switched(cur, actual_to, reason, data)
+        failed_ids = list(data.get("failed_session_ids") or [])
+        if failed_ids:
+            self.hass.bus.async_fire(
+                f"{DOMAIN}_resume_failed",
+                {
+                    "entry_id": self._entry_id,
+                    "node_name": self._node_name,
+                    "from_email": cur,
+                    "to_email": actual_to,
+                    "reason": reason,
+                    "failed_session_ids": failed_ids,
+                    "failed_sessions": list(data.get("failed_sessions") or [])[:5],
+                },
+            )
         self._cache = QuotaCache()
         if hasattr(self, "_async_save_cache"):
             await self._async_save_cache()

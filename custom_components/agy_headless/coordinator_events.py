@@ -134,6 +134,21 @@ def build_account_switched_payload(
     except (TypeError, ValueError):
         resumed_chats_count = 0
 
+    resumed_session_ids = snap.get("resumed_session_ids")
+    failed_session_ids = snap.get("failed_session_ids")
+    failed_sessions = snap.get("failed_sessions")
+    compacted_session_ids = snap.get("compacted_session_ids")
+    last_sw_dict = snap.get("last_account_switch")
+    if isinstance(last_sw_dict, dict):
+        if resumed_session_ids is None:
+            resumed_session_ids = last_sw_dict.get("resumed_session_ids")
+        if failed_session_ids is None:
+            failed_session_ids = last_sw_dict.get("failed_session_ids")
+        if failed_sessions is None:
+            failed_sessions = last_sw_dict.get("failed_sessions")
+        if compacted_session_ids is None:
+            compacted_session_ids = last_sw_dict.get("compacted_session_ids")
+
     payload: dict[str, Any] = {
         "entry_id": entry_id,
         "node_name": node_name,
@@ -152,11 +167,18 @@ def build_account_switched_payload(
         "next_available_account": pool_summary.get("next_available_account")
         or snap.get("next_available_account"),
         "resumed_chats_count": resumed_chats_count,
+        "resumed_session_ids": list(resumed_session_ids or [])[:10],
+        "failed_session_ids": list(failed_session_ids or [])[:10],
+        "compacted_session_ids": list(compacted_session_ids or [])[:10],
         "remote_control_url": build_account_chooser_url(to_email),
         "android_app_uri": ANTIGRAVITY_ANDROID_APP_URI,
         "android_app_package": ANTIGRAVITY_ANDROID_PACKAGE,
         "fleet_accounts": build_fleet_accounts_snapshot(hass),
     }
+    if failed_sessions:
+        payload["failed_sessions"] = list(failed_sessions)[:5]
+    if snap.get("switch_score_reason"):
+        payload["switch_score_reason"] = str(snap["switch_score_reason"])
     if event_id:
         payload["event_id"] = event_id
     return payload

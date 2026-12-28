@@ -21,6 +21,7 @@ import {
   type CommandPaletteItem,
   type HaNavItem,
 } from "@faserf/ha-ui";
+import { renderActionBanner } from "./busy-progress";
 import { renderAdminTab } from "./admin-tab";
 import { renderUnifiedChatTab } from "./chat-tab";
 import { renderClusterTab } from "./cluster-tab";
@@ -74,7 +75,7 @@ export function renderOverview(host: any) {
       if (next && next !== cur) void host._renameNode(entryId, next);
     },
     onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
-    onRefreshQuota: (entryId) => void host._refreshQuota(entryId),
+    onRefreshQuota: (entryId) => void host._refreshNode(entryId),
     onSyncModels: () => void host._loadSessions(),
     onForceUpdate: () => void host._forceUpdateAgy(),
     onModeChange: (mode) => void host._updateRuntimeSetting({ mode }),
@@ -160,31 +161,18 @@ export function renderPanel(host: any) {
       onBack: () => (host._tab = "overview"),
     })}
     <div class="ha-content">
-      ${renderInstanceSwitcher(host)}
+      ${renderInstanceSwitcher(host)}${renderActionBanner(host._busyAction)}
       ${host._tab === "overview"
         ? renderOverview(host)
         : host._tab === "cluster"
           ? renderClusterTab({
-              loaded: Boolean(host._snap),
-              instances: host._snap?.instances ?? [],
-              fleet: host._snap?.fleet,
-              busy: host._busy,
-              onSyncTokens: () => void host._clusterSyncTokens(),
-              onRebalance: () => void host._clusterRebalance(),
-              onRefreshNode: (entryId) => void host._refreshQuota(entryId),
-              onForceQuota: (entryId) => void host._forceQuotaProbe(entryId),
-              onRenameNode: (entryId) => {
-                const cur = host._snap?.instances.find((i: any) => i.entry_id === entryId)?.name || "";
-                const next = globalThis.prompt?.("Rename node", cur)?.trim();
-                if (next && next !== cur) void host._renameNode(entryId, next);
-              },
-              onSwitchNode: (entryId) => void host._clusterSwitchNode(entryId),
-              onSelectNode: (entryId) => {
-                host._selectedEntryId = entryId;
-                host._tab = "quotapool";
-                host._quotaSubTab = "pool";
-                void host._loadQuotaNap("status");
-              },
+              loaded: Boolean(host._snap), instances: host._snap?.instances ?? [], fleet: host._snap?.fleet, busy: host._busy,
+              onSyncTokens: () => void host._clusterSyncTokens(), onRebalance: () => void host._clusterRebalance(),
+              onRefreshAll: (f) => void host._refreshAllNodes(f), onRefreshNode: (id) => void host._refreshNode(id),
+              onForceQuota: (id) => void host._forceQuotaProbe(id), onSetPriority: (id, p) => void host._setNodePriority(id, p),
+              onRenameNode: (id) => { const cur = host._snap?.instances.find((i: any) => i.entry_id === id)?.name || ""; const next = globalThis.prompt?.("Rename node", cur)?.trim(); if (next && next !== cur) void host._renameNode(id, next); },
+              onSwitchNode: (id) => void host._clusterSwitchNode(id),
+              onSelectNode: (id) => { host._selectedEntryId = id; host._tab = "quotapool"; host._quotaSubTab = "pool"; void host._loadQuotaNap("status"); },
             })
           : host._tab === "chat"
           ? renderUnifiedChatTab({
@@ -287,6 +275,7 @@ export function renderPanel(host: any) {
                 onAddAccount: () => void host._openOAuthModal(),
                 onSwitchAccount: (em) => void host._switchAccount(em),
                 onLogoutAccount: (em) => void host._logoutAccount(em),
+                onRecheckTos: (em, u) => void host._recheckTos(em, u),
                 onQuotaAction: (a) => void host._loadQuotaNap(a),
                 onRefreshUsage: () => void host._loadUsage(),
                 onExportUsage: () => host._exportUsage(),

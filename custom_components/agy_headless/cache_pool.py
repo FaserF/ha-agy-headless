@@ -12,20 +12,14 @@ from .cache_common import (
     _parse_iso_ts,
     _to_percent,
 )
+from .cache_pool_scoring import (
+    ClaimLeaseStore,
+    explain_switch_reason,
+    plan_tier_rank,
+    select_best_candidate,
+)
 
-
-def plan_tier_rank(plan_tier: Any = None, subscription: Any = None) -> int:
-    """Rank account tiers: Free (0) < Plus (1) < Pro Trial (2) < Pro (3) < Ultra (4)."""
-    raw = f"{plan_tier or ''} {subscription or ''}".strip().lower()
-    if "ultra" in raw:
-        return 4
-    if "trial" in raw:
-        return 2
-    if "pro" in raw:
-        return 3
-    if "plus" in raw:
-        return 1
-    return 0
+__all__ = ["AccountPoolCache", "explain_switch_reason", "plan_tier_rank"]
 
 
 class AccountPoolCache:
@@ -33,6 +27,19 @@ class AccountPoolCache:
 
     def __init__(self, initial: dict[str, dict[str, Any]] | None = None) -> None:
         self._accounts: dict[str, dict[str, Any]] = dict(initial or {})
+        self._claims = ClaimLeaseStore()
+
+    def claim_account(self, email: str, node_id: str, ttl: float = 300.0, now: float | None = None) -> None:
+        self._claims.claim(email, node_id, ttl=ttl, now=now)
+
+    def release_claim(self, node_id: str) -> None:
+        self._claims.release(node_id)
+
+    def active_claims(self, now: float | None = None) -> dict[str, str]:
+        return self._claims.active(now=now)
+
+    def claimed_by_others(self, node_id: str, now: float | None = None) -> set[str]:
+        return self._claims.claimed_by_others(node_id, now=now)
 
     def export(self) -> dict[str, dict[str, Any]]:
         """Return JSON-serializable account pool snapshot."""
@@ -108,19 +115,25 @@ class AccountPoolCache:
                 merged[k] = v
 
             # A confirmed ToS ban must NEVER be downgraded by a quota-only 100% snapshot.
-            if (
-                prev_tos_ban
-                and not incoming_tos_ban
-                and not (
-                    info_ts > prev_ts
-                    and str(info.get("tos_status") or "").lower() == "unbanned"
-                )
-            ):
+            incoming_unbanned = (
+                info_ts > prev_ts
+                and str(info.get("tos_status") or "").lower() == "unbanned"
+            )
+            if prev_tos_ban and not incoming_tos_ban and not incoming_unbanned:
                 merged["tos_healthy"] = False
                 merged["tos_status"] = prev.get("tos_status") or "tos_violation"
                 merged["eligible"] = False
                 merged["quota_exhausted"] = True
                 merged["gemini_rem"] = 0.0
+            elif incoming_unbanned:
+                merged["tos_healthy"] = True
+                merged["tos_status"] = "unbanned"
+                merged["tos_source_account"] = None
+                merged["tos_appeal_url"] = None
+                merged["quota_exhausted"] = False
+                unban_sources = getattr(self, "_recent_unbans", set())
+                unban_sources.add(email.lower())
+                self._recent_unbans = unban_sources
 
             if info.get("gemini_rem") is None and prev.get("quota_exhausted"):
                 merged["quota_exhausted"] = True
@@ -245,6 +258,13 @@ class AccountPoolCache:
             )
             active_ban = banned_source is not None and banned_source[2] >= freshest_ts
 
+            unbans = getattr(self, "_recent_unbans", set())
+            if unbans and any(m.lower() in unbans for m in members):
+                for m in members:
+                    minf = self._accounts.get(m)
+                    if isinstance(minf, dict) and str(minf.get("tos_status") or "").lower() == "family_tos_ban":
+                        minf.update({"tos_healthy": True, "tos_status": "unbanned", "tos_source_account": None, "quota_exhausted": False})
+                active_ban = active_ban and (banned_source is not None and banned_source[0].lower() not in unbans)
             for em in members:
                 if em not in self._accounts:
                     continue
@@ -359,53 +379,33 @@ class AccountPoolCache:
         allowed_emails: set[str] | None = None,
         prefer_highest_tier: bool = False,
         prefer_lower_tier: bool = False,
+        node_priority: str | None = None,
     ) -> str | None:
-        """Select highest-quota healthy account, with optional Primary Server tier priority."""
-        excluded = {e.lower() for e in (exclude_emails or set()) if e}
-        assigned = {e.lower() for e in (assigned_emails or set()) if e}
-        allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
-        candidates: list[tuple[int, int, float, int, str]] = []
-        for email, info in self._accounts.items():
-            if allowed is not None and email.lower() not in allowed:
-                continue
-            if email.lower() in excluded:
-                continue
-            if not bool(info.get("tos_healthy", True)) or not bool(
-                info.get("eligible", True)
-            ):
-                continue
-            if bool(info.get("quota_exhausted", False)):
-                continue
-            if paid_only:
-                sub = str(info.get("subscription") or "").strip().lower()
-                pt = str(info.get("plan_tier") or "").strip().lower()
-                if pt == "free" or (sub and "free" in sub and "pro" not in sub):
-                    continue
-            g_rem = info.get("gemini_rem")
-            rem_pct = _to_percent(g_rem, info.get("quota_scale")) or 0.0
-            if g_rem is not None and rem_pct <= 5.0:
-                continue
-            tier_rank = plan_tier_rank(info.get("plan_tier"), info.get("subscription"))
-            unassigned_rank = 0 if email.lower() in assigned else 1
-            known_quota_rank = 1 if g_rem is not None else 0
-            candidates.append(
-                (unassigned_rank, known_quota_rank, round(rem_pct, 1), tier_rank, email)
-            )
-        if not candidates:
-            return None
-        if prefer_highest_tier:
-            candidates.sort(
-                key=lambda item: (item[3], item[1], item[2], item[0]), reverse=True
-            )
-        elif prefer_lower_tier:
-            candidates.sort(
-                key=lambda item: (item[0], -item[3], item[1], item[2]), reverse=True
-            )
-        else:
-            candidates.sort(
-                key=lambda item: (item[0], item[1], item[2], item[3]), reverse=True
-            )
-        return candidates[0][4]
+        """Select best healthy candidate using unified priority/7d/5h scoring."""
+        return self.best_switch_candidate_with_reason(
+            exclude_emails=exclude_emails, assigned_emails=assigned_emails,
+            paid_only=paid_only, allowed_emails=allowed_emails,
+            prefer_highest_tier=prefer_highest_tier, prefer_lower_tier=prefer_lower_tier,
+            node_priority=node_priority,
+        )[0]
+
+    def best_switch_candidate_with_reason(
+        self,
+        exclude_emails: set[str] | None = None,
+        assigned_emails: set[str] | None = None,
+        paid_only: bool = True,
+        allowed_emails: set[str] | None = None,
+        prefer_highest_tier: bool = False,
+        prefer_lower_tier: bool = False,
+        node_priority: str | None = None,
+    ) -> tuple[str | None, str]:
+        """Select best healthy candidate and return (email_or_none, reason_tag)."""
+        return select_best_candidate(
+            self._accounts, exclude_emails=exclude_emails, assigned_emails=assigned_emails,
+            paid_only=paid_only, allowed_emails=allowed_emails,
+            prefer_highest_tier=prefer_highest_tier, prefer_lower_tier=prefer_lower_tier,
+            node_priority=node_priority,
+        )
 
     def next_ready_account(
         self, now: float | None = None
@@ -444,6 +444,12 @@ class AccountPoolCache:
         groups = self.family_groups()
         email_to_group = {em: gid for gid, members in groups.items() for em in members}
         next_rst, next_em = self.next_ready_account(now=now)
+        _keys = (
+            "gemini_rem", "gemini_weekly_rem", "claude_rem", "gemini_reset",
+            "gemini_weekly_reset", "last_checked", "plan_tier", "subscription",
+            "eligible", "tos_source_account", "tos_appeal_url", "tos_reason_detail",
+            "tos_next_recheck_ts", "tos_recheck_count", "assigned_node",
+        )
         return {
             "healthy_accounts": len(healthy),
             "total_accounts": len(self._accounts),
@@ -452,20 +458,10 @@ class AccountPoolCache:
             "family_groups": groups,
             "accounts_summary": {
                 em: {
-                    "gemini_rem": inf.get("gemini_rem"),
-                    "gemini_weekly_rem": inf.get("gemini_weekly_rem"),
-                    "claude_rem": inf.get("claude_rem"),
-                    "gemini_reset": inf.get("gemini_reset"),
-                    "gemini_weekly_reset": inf.get("gemini_weekly_reset"),
-                    "last_checked": inf.get("last_checked"),
-                    "plan_tier": inf.get("plan_tier"),
-                    "subscription": inf.get("subscription"),
-                    "eligible": inf.get("eligible"),
+                    **{k: inf.get(k) for k in _keys},
                     "tos_healthy": inf.get("tos_healthy", True),
                     "tos_status": inf.get("tos_status", "ok"),
-                    "tos_source_account": inf.get("tos_source_account"),
                     "quota_exhausted": inf.get("quota_exhausted", False),
-                    "assigned_node": inf.get("assigned_node"),
                     "family_group": email_to_group.get(em),
                 }
                 for em, inf in sorted(self._accounts.items())
@@ -488,5 +484,4 @@ else:
     _cr_sys.modules["cache_release"] = _cr_mod
     _cr_spec.loader.exec_module(_cr_mod)
     GitHubReleaseCache = _cr_mod.GitHubReleaseCache  # type: ignore[misc]
-
 __all__ = ["AccountPoolCache", "GitHubReleaseCache", "plan_tier_rank"]

@@ -10,6 +10,7 @@ import {
   haUiPrimitiveStyles,
   haUiTokens,
 } from "@faserf/ha-ui";
+import { busyProgressCss } from "./busy-progress";
 
 export const panelStyles = [
   haUiTokens,
@@ -21,6 +22,7 @@ export const panelStyles = [
   haConfigStyles,
   haQuotaStatsStyles,
   ...haChatStyles,
+  busyProgressCss,
   css`
     .agy-badge-dim { opacity: 0.7; margin-left: 4px; }
     .agy-dim { opacity: 0.8; }
