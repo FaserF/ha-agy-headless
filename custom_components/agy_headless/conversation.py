@@ -60,12 +60,6 @@ async def async_setup_entry(
     rt = hass.data[DOMAIN][entry.entry_id]
     entity = AgyConversationEntity(hass, entry, rt)
     async_add_entities([entity])
-    if entity.auto_cleanup:
-        entry.async_create_background_task(
-            hass,
-            entity.async_rotate_ha_chat(reason="integration_reload"),
-            f"{DOMAIN}_ha_chat_reload_{entry.entry_id}",
-        )
 
 
 class AgyConversationEntity(

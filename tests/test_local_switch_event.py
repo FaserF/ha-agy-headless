@@ -153,3 +153,105 @@ def test_health_coordinator_dedups_and_fires_new_persisted_event_id() -> None:
     )
     assert len([e for e in events if e[0] == f"{DOMAIN}_account_switched"]) == 1
     assert coord._last_switch_event_id == "ev-3"
+
+
+def test_health_coordinator_resolves_entry_id_and_fires_first_switch_event() -> None:
+    import time
+
+    coord, events = _make_coord()
+    coord._last_emitted_account = "old@example.com"
+    coord._last_switch_event_id = None
+    hc = AgyHealthCoordinator.__new__(AgyHealthCoordinator)
+    hc.hass = coord.hass
+    hc._entry_id = None
+    hc._last_diagnosis_id = None
+    hc._last_task_summary = None
+    hc._last_routine_triggered_at = None
+    hc._last_switch_event_id = None
+    hc._last_reauth_event_id = None
+    hc._last_recovery_incident_id = None
+    hc._pending_cache_save_qc = None
+    coord.hass.data[DOMAIN]["test_entry"] = SimpleNamespace(
+        quota_coordinator=coord,
+        health_coordinator=hc,
+    )
+
+    # First switch event fires when qc._last_emitted_account is known even if event_id was None
+    hc._emit_proactive_events(
+        {
+            "remote_name": "Dell Worker",
+            "last_account_switch": {
+                "event_id": "ev-first",
+                "from_email": "old@example.com",
+                "to_email": "new@example.com",
+                "reason": "node_auto_switch",
+            },
+        }
+    )
+    sw = [e for e in events if e[0] == f"{DOMAIN}_account_switched"]
+    assert len(sw) == 1
+    assert hc._entry_id == "test_entry"
+    assert sw[0][1]["entry_id"] == "test_entry"
+    assert sw[0][1]["node_name"] == "Dell Worker"
+    assert sw[0][1]["to_email"] == "new@example.com"
+    assert coord._last_switch_event_id == "ev-first"
+
+    # Cold boot with stale event (no prev_ev_id, no last_emitted, old ts) does NOT spam
+    coord2, events2 = _make_coord()
+    hc2 = AgyHealthCoordinator.__new__(AgyHealthCoordinator)
+    hc2.hass = coord2.hass
+    hc2._entry_id = "test_entry"
+    hc2._last_diagnosis_id = None
+    hc2._last_task_summary = None
+    hc2._last_routine_triggered_at = None
+    hc2._last_switch_event_id = None
+    hc2._last_reauth_event_id = None
+    hc2._last_recovery_incident_id = None
+    hc2._pending_cache_save_qc = None
+    coord2.hass.data[DOMAIN]["test_entry"] = SimpleNamespace(
+        quota_coordinator=coord2,
+        health_coordinator=hc2,
+    )
+    hc2._emit_proactive_events(
+        {
+            "last_account_switch": {
+                "event_id": "ev-stale",
+                "from_email": "a@example.com",
+                "to_email": "b@example.com",
+                "ts": time.time() - 3600.0,
+            }
+        }
+    )
+    assert [e for e in events2 if e[0] == f"{DOMAIN}_account_switched"] == []
+    assert coord2._last_switch_event_id == "ev-stale"
+
+    # Cold boot with recent switch event (<=300s) fires
+    hc3 = AgyHealthCoordinator.__new__(AgyHealthCoordinator)
+    coord3, events3 = _make_coord()
+    hc3.hass = coord3.hass
+    hc3._entry_id = "test_entry"
+    hc3._last_diagnosis_id = None
+    hc3._last_task_summary = None
+    hc3._last_routine_triggered_at = None
+    hc3._last_switch_event_id = None
+    hc3._last_reauth_event_id = None
+    hc3._last_recovery_incident_id = None
+    hc3._pending_cache_save_qc = None
+    coord3.hass.data[DOMAIN]["test_entry"] = SimpleNamespace(
+        quota_coordinator=coord3,
+        health_coordinator=hc3,
+    )
+    hc3._emit_proactive_events(
+        {
+            "remote_name": "Dell Worker",
+            "last_account_switch": {
+                "event_id": "ev-recent",
+                "from_email": "a@example.com",
+                "to_email": "b@example.com",
+                "ts": time.time() - 30.0,
+            },
+        }
+    )
+    sw3 = [e for e in events3 if e[0] == f"{DOMAIN}_account_switched"]
+    assert len(sw3) == 1
+    assert sw3[0][1]["to_email"] == "b@example.com"

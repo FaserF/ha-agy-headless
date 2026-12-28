@@ -168,6 +168,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         client,
         scan_interval=cfg.get(CONF_HEALTH_SCAN_INTERVAL, DEFAULT_HEALTH_SCAN_INTERVAL),
+        entry_id=entry.entry_id,
     )
     quota_coord = AgyQuotaCoordinator(
         hass,

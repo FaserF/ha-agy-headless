@@ -205,7 +205,11 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 target, auto_resume=qc.auto_resume_enabled
             )
             actual = str((res or {}).get("active_account") or target).strip() or target
+            if isinstance(res, dict) and "resumed_chats_count" in res:
+                qdata["resumed_chats_count"] = res.get("resumed_chats_count")
             qc.emit_account_switched(cur, actual, "cluster_rebalance", qdata)
+            if hasattr(qc, "_async_save_cache"):
+                await qc._async_save_cache()
             await qc.async_force_refresh()
             switched.append(
                 {

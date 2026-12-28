@@ -210,8 +210,7 @@ async def test_conversation_and_ai_task() -> None:
     await conversation.async_setup_entry(
         _hass({"e1": rt}, [entry]), entry, added.extend
     )
-    assert len(added) == 1 and len(entry._tasks) == 1
-    [c.close() for c in entry._tasks]
+    assert len(added) == 1 and len(entry._tasks) == 0
     ent = added[0]
     ent.async_write_ha_state = MagicMock()
     assert (

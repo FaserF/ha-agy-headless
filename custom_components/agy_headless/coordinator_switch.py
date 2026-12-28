@@ -304,3 +304,5 @@ class AutoSwitchMixin:
         self._last_health_exhausted_key = None
         self.emit_account_switched(cur, actual_to, reason, data)
         self._cache = QuotaCache()
+        if hasattr(self, "_async_save_cache"):
+            await self._async_save_cache()

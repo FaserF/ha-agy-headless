@@ -41,6 +41,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hass: HomeAssistant,
         client: AgyHeadlessClient,
         scan_interval: int = DEFAULT_HEALTH_SCAN_INTERVAL,
+        entry_id: str | None = None,
     ) -> None:
         interval = max(MIN_HEALTH_SCAN_INTERVAL, int(scan_interval))
         super().__init__(
@@ -50,7 +51,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=interval),
         )
         self.client = client
-        self._entry_id: str | None = None
+        self._entry_id: str | None = entry_id
         self.last_activity_ts: float = time.time()
         self.last_started_ts: float | None = None
         self._last_diagnosis_id: str | None = None
@@ -71,24 +72,33 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_started_ts = now
         self.last_activity_ts = now
 
+    def _resolve_entry_id(self) -> str | None:
+        if self._entry_id:
+            return self._entry_id
+        data_map = getattr(self.hass, "data", None)
+        domain_map = data_map.get(DOMAIN, {}) if isinstance(data_map, dict) else {}
+        if isinstance(domain_map, dict):
+            for eid, rt in domain_map.items():
+                if (
+                    not str(eid).startswith("_")
+                    and getattr(rt, "health_coordinator", None) is self
+                ):
+                    self._entry_id = str(eid)
+                    return self._entry_id
+        return None
+
     def _on_demand_enabled(self) -> bool:
         if getattr(self.client, "_instance_type", None) != INSTANCE_TYPE_ADDON:
             return False
         ce = getattr(self.hass, "config_entries", None)
         if ce is None:
             return DEFAULT_ON_DEMAND_ENABLED
-        if self._entry_id:
-            entry = ce.async_get_entry(self._entry_id)
+        eid = self._resolve_entry_id()
+        if eid:
+            entry = ce.async_get_entry(eid)
             if entry is not None:
                 merged = {**(entry.data or {}), **(entry.options or {})}
                 return bool(merged.get(CONF_ON_DEMAND_ENABLED, DEFAULT_ON_DEMAND_ENABLED))
-        for eid, rt in (self.hass.data.get(DOMAIN, {}) or {}).items():
-            if not str(eid).startswith("_") and getattr(rt, "health_coordinator", None) is self:
-                self._entry_id = str(eid)
-                entry = ce.async_get_entry(self._entry_id)
-                if entry is not None:
-                    merged = {**(entry.data or {}), **(entry.options or {})}
-                    return bool(merged.get(CONF_ON_DEMAND_ENABLED, DEFAULT_ON_DEMAND_ENABLED))
         return DEFAULT_ON_DEMAND_ENABLED
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -154,7 +164,12 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         sw = data.get("last_account_switch")
         if isinstance(sw, dict) and sw.get("event_id"):
             ev_id = str(sw["event_id"]).strip()
-            rt = self.hass.data.get(DOMAIN, {}).get(self._entry_id) if isinstance(getattr(self.hass, "data", None), dict) else None
+            eid = self._resolve_entry_id()
+            rt = (
+                self.hass.data.get(DOMAIN, {}).get(eid)
+                if eid and isinstance(getattr(self.hass, "data", None), dict)
+                else None
+            )
             qc = getattr(rt, "quota_coordinator", None)
             prev_ev_id = self._last_switch_event_id or (
                 getattr(qc, "_last_switch_event_id", None) if qc is not None else None
@@ -163,13 +178,26 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 to_em = str(sw.get("to_email") or sw.get("email") or "").strip()
                 to_l = normalize_account_email(to_em)
                 last_emitted = getattr(qc, "_last_emitted_account", None) if qc is not None else None
-                if prev_ev_id is not None and to_l and to_l != last_emitted:
+                raw_ts = sw.get("ts")
+                is_recent = False
+                if isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool):
+                    is_recent = (time.time() - float(raw_ts)) <= 300.0
+                if (
+                    to_l
+                    and to_l != last_emitted
+                    and (prev_ev_id is not None or last_emitted is not None or is_recent)
+                ):
                     qdata = (getattr(qc, "data", None) or {}) if qc is not None else {}
                     merged_data = {**qdata, **sw} if isinstance(qdata, dict) else dict(sw)
                     payload = build_account_switched_payload(
                         self.hass,
-                        entry_id=str(self._entry_id or ""),
-                        node_name=str(getattr(qc, "_node_name", None) or self._entry_id or ""),
+                        entry_id=str(eid or ""),
+                        node_name=str(
+                            getattr(qc, "_node_name", None)
+                            or data.get("remote_name")
+                            or eid
+                            or ""
+                        ),
                         from_email=str(sw.get("from_email") or ""),
                         to_email=to_em,
                         reason=str(sw.get("reason") or "node_auto_switch"),
