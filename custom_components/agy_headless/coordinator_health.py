@@ -176,58 +176,86 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 getattr(qc, "_last_switch_event_id", None) if qc is not None else None
             )
             if ev_id and ev_id != prev_ev_id:
-                to_em = str(sw.get("to_email") or sw.get("email") or "").strip()
-                to_l = normalize_account_email(to_em)
-                last_emitted = getattr(qc, "_last_emitted_account", None) if qc is not None else None
-                raw_ts = sw.get("ts")
-                is_recent = False
-                if isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool):
-                    is_recent = (time.time() - float(raw_ts)) <= 300.0
-                if (
-                    to_l
-                    and to_l != last_emitted
-                    and (prev_ev_id is not None or last_emitted is not None or is_recent)
-                ):
-                    qdata = (getattr(qc, "data", None) or {}) if qc is not None else {}
-                    merged_data = {**qdata, **sw} if isinstance(qdata, dict) else dict(sw)
-                    payload = build_account_switched_payload(
-                        self.hass,
-                        entry_id=str(eid or ""),
-                        node_name=str(
-                            getattr(qc, "_node_name", None)
-                            or data.get("remote_name")
-                            or eid
-                            or ""
-                        ),
-                        from_email=str(sw.get("from_email") or ""),
-                        to_email=to_em,
-                        reason=str(sw.get("reason") or "node_auto_switch"),
-                        data=merged_data,
-                        account_pool=getattr(qc, "_account_pool", None) if qc is not None else None,
-                        event_id=ev_id,
+                sw_node = str(sw.get("node_id") or "").strip().lower()
+                local_nodes = {
+                    str(data.get("node") or "").strip().lower(),
+                    str(data.get("remote_name") or "").strip().lower(),
+                    str(getattr(qc, "_node_name", None) or "").strip().lower(),
+                } - {""}
+                if sw_node and local_nodes and sw_node not in local_nodes:
+                    _LOGGER.debug(
+                        "Skipping foreign switch event %s (event node=%s, local=%s)",
+                        ev_id,
+                        sw_node,
+                        sorted(local_nodes),
                     )
-                    self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
+                    self._last_switch_event_id = ev_id
                     if qc is not None:
-                        qc._last_emitted_account = to_l
-                self._last_switch_event_id = ev_id
-                if qc is not None:
-                    qc._last_switch_event_id = ev_id
-                    self._pending_cache_save_qc = qc
-                failed_ids = list(sw.get("failed_session_ids") or [])
-                if failed_ids and ev_id != getattr(self, "_last_resume_failed_event_id", None):
-                    self.hass.bus.async_fire(
-                        f"{DOMAIN}_resume_failed",
-                        {
-                            "entry_id": str(eid or ""),
-                            "node_name": str(getattr(qc, "_node_name", None) or data.get("remote_name") or eid or ""),
-                            "from_email": str(sw.get("from_email") or ""),
-                            "to_email": to_em,
-                            "reason": str(sw.get("reason") or "node_auto_switch"),
-                            "failed_session_ids": failed_ids[:10],
-                            "event_id": ev_id,
-                        },
+                        qc._last_switch_event_id = ev_id
+                        self._pending_cache_save_qc = qc
+                else:
+                    to_em = str(sw.get("to_email") or sw.get("email") or "").strip()
+                    to_l = normalize_account_email(to_em)
+                    last_emitted = getattr(qc, "_last_emitted_account", None) if qc is not None else None
+                    raw_ts = sw.get("ts")
+                    ui_td = getattr(self, "update_interval", None)
+                    ui_sec = float(ui_td.total_seconds()) if ui_td is not None else 600.0
+                    recent_window = max(900.0, ui_sec * 2.0)
+                    is_recent = (
+                        isinstance(raw_ts, (int, float))
+                        and not isinstance(raw_ts, bool)
+                        and (time.time() - float(raw_ts)) <= recent_window
                     )
-                    self._last_resume_failed_event_id = ev_id
+                    if (
+                        to_l
+                        and to_l != last_emitted
+                        and (prev_ev_id is not None or last_emitted is not None or is_recent)
+                    ):
+                        qdata = (getattr(qc, "data", None) or {}) if qc is not None else {}
+                        merged_data = {**qdata, **sw} if isinstance(qdata, dict) else dict(sw)
+                        node_label = str(getattr(qc, "_node_name", None) or data.get("remote_name") or eid or "")
+                        payload = build_account_switched_payload(
+                            self.hass,
+                            entry_id=str(eid or ""),
+                            node_name=node_label,
+                            from_email=str(sw.get("from_email") or ""),
+                            to_email=to_em,
+                            reason=str(sw.get("reason") or "node_auto_switch"),
+                            data=merged_data,
+                            account_pool=getattr(qc, "_account_pool", None) if qc is not None else None,
+                            event_id=ev_id,
+                        )
+                        _LOGGER.info(
+                            "Emitting %s_account_switched from health (%s, ev=%s): %s -> %s",
+                            DOMAIN, node_label, ev_id, payload.get("from_email"), to_em,
+                        )
+                        self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
+                        if qc is not None:
+                            qc._last_emitted_account = to_l
+                    else:
+                        _LOGGER.debug(
+                            "Skipping health switch event %s (to=%s, last_emitted=%s, prev_ev=%s, recent=%s)",
+                            ev_id, to_l, last_emitted, prev_ev_id, is_recent,
+                        )
+                    self._last_switch_event_id = ev_id
+                    if qc is not None:
+                        qc._last_switch_event_id = ev_id
+                        self._pending_cache_save_qc = qc
+                    failed_ids = list(sw.get("failed_session_ids") or [])
+                    if failed_ids and ev_id != getattr(self, "_last_resume_failed_event_id", None):
+                        self.hass.bus.async_fire(
+                            f"{DOMAIN}_resume_failed",
+                            {
+                                "entry_id": str(eid or ""),
+                                "node_name": str(getattr(qc, "_node_name", None) or data.get("remote_name") or eid or ""),
+                                "from_email": str(sw.get("from_email") or ""),
+                                "to_email": to_em,
+                                "reason": str(sw.get("reason") or "node_auto_switch"),
+                                "failed_session_ids": failed_ids[:10],
+                                "event_id": ev_id,
+                            },
+                        )
+                        self._last_resume_failed_event_id = ev_id
         auth = data.get("last_auth_issue")
         if (
             isinstance(auth, dict)

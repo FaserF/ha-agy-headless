@@ -297,14 +297,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload entry when options change."""
+    """Reload entry and reschedule quota-reset watcher when options change."""
+    from .quota_reset_watcher import async_setup_quota_reset_watcher
+    from .services import _iter_runtimes
+
     await hass.config_entries.async_reload(entry.entry_id)
+    async_setup_quota_reset_watcher(hass, _iter_runtimes, reschedule=True)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+        domain_data = hass.data.get(DOMAIN, {})
+        domain_data.pop(entry.entry_id, None)
+        remaining = [k for k in domain_data if not str(k).startswith("_")]
+        if not remaining:
+            from .quota_reset_watcher import async_unload_quota_reset_watcher
+
+            async_unload_quota_reset_watcher(hass)
         await async_unload_supervisor(hass)
     return unload_ok

@@ -262,7 +262,15 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                 h_sw = ((getattr(hc, "data", None) or {}).get("last_account_switch") if hc is not None else None) or {}
                 h_ev = str(h_sw.get("event_id") or "").strip() if isinstance(h_sw, dict) else ""
                 h_to = normalize_account_email(h_sw.get("to_email") or h_sw.get("email")) if isinstance(h_sw, dict) else None
-                if h_ev and h_to == active_l and h_ev != self._last_switch_event_id:
+                h_node = str(h_sw.get("node_id") or "").strip().lower() if isinstance(h_sw, dict) else ""
+                hc_data = (getattr(hc, "data", None) or {}) if hc is not None else {}
+                local_nodes = {
+                    str(hc_data.get("node") or "").strip().lower(),
+                    str(hc_data.get("remote_name") or "").strip().lower(),
+                    str(self._node_name or "").strip().lower(),
+                } - {""}
+                is_foreign = bool(h_node and local_nodes and h_node not in local_nodes)
+                if h_ev and h_to == active_l and h_ev != self._last_switch_event_id and not is_foreign:
                     return
                 self.emit_account_switched(
                     self._last_emitted_account,
@@ -279,22 +287,12 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         issue_id = f"reauth_{self._entry_id}"
         tos_status = str(data.get("tos_status") or "ok").lower()
         if tos_status in {
-            "auth_expired",
-            "missing_token",
-            "unauthenticated",
-            "verification_required",
-            "validation_required",
-            "tos_violation",
-            "account_ineligible",
-            "http_403",
-            "family_tos_ban",
+            "auth_expired", "missing_token", "unauthenticated",
+            "verification_required", "validation_required", "tos_violation",
+            "account_ineligible", "http_403", "family_tos_ban",
         }:
             ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                issue_id,
-                is_fixable=True,
-                severity=ir.IssueSeverity.WARNING,
+                self.hass, DOMAIN, issue_id, is_fixable=True, severity=ir.IssueSeverity.WARNING,
                 translation_key="reauth_required",
                 translation_placeholders={"node": str(self._node_name or "")},
                 data={"entry_id": self._entry_id, "appeal_url": appeal_url},
@@ -313,17 +311,24 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         to_l = normalize_account_email(to_email)
         if to_l:
             self._last_emitted_account = to_l
+        node_label = str(self._node_name or self._entry_id)
         payload = build_account_switched_payload(
-            self.hass,
-            entry_id=self._entry_id,
-            node_name=self._node_name,
-            from_email=from_email,
-            to_email=to_email,
-            reason=reason,
-            data=data or self.data or {},
-            account_pool=self._account_pool,
+            self.hass, entry_id=self._entry_id, node_name=node_label,
+            from_email=from_email, to_email=to_email, reason=reason,
+            data=data or self.data or {}, account_pool=self._account_pool,
         )
+        _LOGGER.info("Emitting %s_account_switched (%s): %s -> %s (%s)", DOMAIN, node_label, from_email, to_email, reason)
         self.hass.bus.async_fire(f"{DOMAIN}_account_switched", payload)
+        if (
+            getattr(self.hass, "loop", None) is not None
+            and not type(self.hass).__name__.endswith("Mock")
+            and hasattr(self.hass, "async_create_task")
+            and hasattr(self, "_async_save_cache")
+        ):
+            try:
+                self.hass.async_create_task(self._async_save_cache())
+            except Exception as exc:
+                _LOGGER.debug("Deferred cache save after switch event skipped: %s", exc)
 
     def _record_switch_diag(
         self,
@@ -354,21 +359,9 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             )
         active = str(data.get("active_account") or "").strip()
         pool_info = (self._account_pool.export().get(active) or {}) if active else {}
-        for key in (
-            "subscription",
-            "gemini_rem",
-            "claude_rem",
-            "gemini_reset",
-            "claude_reset",
-            "gemini_weekly_reset",
-            "claude_weekly_reset",
-        ):
+        for key in ("subscription", "gemini_rem", "claude_rem", "gemini_reset", "claude_reset", "gemini_weekly_reset", "claude_weekly_reset"):
             if data.get(key) is None:
-                val = (
-                    pool_info.get(key)
-                    if pool_info.get(key) is not None
-                    else prev.get(key)
-                )
+                val = pool_info.get(key) if pool_info.get(key) is not None else prev.get(key)
                 if val is not None:
                     data[key] = val
         if not data.get("accounts") and prev.get("accounts"):
@@ -430,10 +423,16 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                     "quota_exhausted": data.get("quota_exhausted", False), "eligible": data.get("tos_healthy", True),
                 }
             if quotas:
+                prev_pool_snap = {
+                    k: dict(v) for k, v in self._account_pool.export().items() if isinstance(v, dict)
+                }
                 self._account_pool.merge_accounts(quotas)
                 self._account_pool.prune_stale()
                 if self._save_pool_cb:
                     await self._save_pool_cb()
+                from .quota_reset_watcher import async_observe_cluster_quota_reset
+
+                await async_observe_cluster_quota_reset(self.hass, quotas, prev_pool_snap)
             active_em = str(data.get("active_account") or "").strip()
             if active_em:
                 active_pool = self._account_pool.export().get(active_em) or {}

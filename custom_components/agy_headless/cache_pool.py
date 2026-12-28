@@ -20,8 +20,6 @@ from .cache_pool_scoring import (
     select_best_candidate_with_family,
 )
 
-__all__ = ["AccountPoolCache", "explain_switch_reason", "plan_tier_rank"]
-
 
 class AccountPoolCache:
     """Fleet-wide shared account quota & ToS cache across all HA entries."""
@@ -30,15 +28,17 @@ class AccountPoolCache:
         self._accounts: dict[str, dict[str, Any]] = dict(initial or {})
         self._claims = ClaimLeaseStore()
 
+    @property
+    def accounts(self) -> dict[str, dict[str, Any]]:
+        """Live mutable backing mapping for fleet account state."""
+        return self._accounts
+
     def claim_account(self, email: str, node_id: str, ttl: float = 300.0, now: float | None = None) -> None:
         self._claims.claim(email, node_id, ttl=ttl, now=now)
-
     def release_claim(self, node_id: str) -> None:
         self._claims.release(node_id)
-
     def active_claims(self, now: float | None = None) -> dict[str, str]:
         return self._claims.active(now=now)
-
     def claimed_by_others(self, node_id: str, now: float | None = None) -> set[str]:
         return self._claims.claimed_by_others(node_id, now=now)
 
@@ -497,4 +497,4 @@ else:
     _cr_sys.modules["cache_release"] = _cr_mod
     _cr_spec.loader.exec_module(_cr_mod)
     GitHubReleaseCache = _cr_mod.GitHubReleaseCache  # type: ignore[misc]
-__all__ = ["AccountPoolCache", "GitHubReleaseCache", "plan_tier_rank"]
+__all__ = ["AccountPoolCache", "GitHubReleaseCache", "explain_switch_reason", "plan_tier_rank"]

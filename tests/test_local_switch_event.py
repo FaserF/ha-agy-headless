@@ -255,3 +255,65 @@ def test_health_coordinator_resolves_entry_id_and_fires_first_switch_event() -> 
     sw3 = [e for e in events3 if e[0] == f"{DOMAIN}_account_switched"]
     assert len(sw3) == 1
     assert sw3[0][1]["to_email"] == "b@example.com"
+
+
+def test_health_coordinator_ignores_foreign_node_switch_but_keeps_auth_issue() -> None:
+    import time
+    from datetime import timedelta
+
+    hc = AgyHealthCoordinator.__new__(AgyHealthCoordinator)
+    coord, events = _make_coord()
+    coord._node_name = "Oracle VM"
+    hc.hass = coord.hass
+    hc._entry_id = "test_entry"
+    hc._last_diagnosis_id = None
+    hc._last_task_summary = None
+    hc._last_routine_triggered_at = None
+    hc._last_switch_event_id = None
+    hc._last_reauth_event_id = "auth-prev"
+    hc._last_recovery_incident_id = None
+    hc._pending_cache_save_qc = None
+    hc.update_interval = timedelta(seconds=600)
+    coord.hass.data[DOMAIN]["test_entry"] = SimpleNamespace(
+        quota_coordinator=coord,
+        health_coordinator=hc,
+    )
+    hc._emit_proactive_events(
+        {
+            "node": "oracle",
+            "remote_name": "Oracle VM",
+            "last_account_switch": {
+                "event_id": "ev-ha-leak",
+                "node_id": "ha",
+                "from_email": "x@example.com",
+                "to_email": "agybernd@example.com",
+                "ts": time.time() - 10.0,
+            },
+            "last_auth_issue": {
+                "event_id": "auth-new",
+                "email": "oracle@example.com",
+                "status": "tos_violation",
+            },
+        }
+    )
+    assert [e for e in events if e[0] == f"{DOMAIN}_account_switched"] == []
+    assert [e for e in events if e[0] == f"{DOMAIN}_tos_alert"] != []
+    assert coord._last_switch_event_id == "ev-ha-leak"
+
+    # Local switch 700s ago (>300s old, < 2*600s update_interval) still emits!
+    hc._emit_proactive_events(
+        {
+            "node": "oracle",
+            "remote_name": "Oracle VM",
+            "last_account_switch": {
+                "event_id": "ev-local-700s",
+                "node_id": "oracle",
+                "from_email": "a@example.com",
+                "to_email": "local@example.com",
+                "ts": time.time() - 700.0,
+            },
+        }
+    )
+    sw = [e for e in events if e[0] == f"{DOMAIN}_account_switched"]
+    assert len(sw) == 1
+    assert sw[0][1]["to_email"] == "local@example.com"
