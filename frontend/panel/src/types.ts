@@ -60,6 +60,7 @@ export interface AccountQuota {
   tos_recheck_count?: number | null;
   family_group?: string | null;
   cooldown_until?: string | null;
+  claude_reset?: string | null;
   last_checked?: number | null;
   token_status?: "valid" | "expiring_soon" | "expired_refreshable" | "expired_no_refresh" | "corrupt" | string | null;
   token_expires_at?: string | null;
