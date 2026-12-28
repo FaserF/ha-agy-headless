@@ -15,7 +15,7 @@
     "sizeBudgets": [
       {
         "file": "../custom_components/agy_headless/static/panel/agy-headless-panel.js",
-        "maxKb": 110,
+        "maxKb": 115,
         "label": "agy-headless-panel"
       }
     ]

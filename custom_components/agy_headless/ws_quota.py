@@ -8,6 +8,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
+from .fleet_discovery import async_get_fleet_links
 from .scrum_cache import async_cached_scrum_get
 from .ws_chat import _resolve_rt
 
@@ -47,7 +48,11 @@ async def ws_scrum_state(
         except Exception:  # noqa: BLE001
             scrum = await rt.client.async_scrum_request("GET", "api/scrum/tasks")
         repos = await rt.client.async_scrum_request("GET", "api/repos")
-        connection.send_result(msg["id"], {**scrum, "repos": repos.get("repos", [])})
+        fleet_links = await async_get_fleet_links(hass)
+        connection.send_result(
+            msg["id"],
+            {**scrum, "repos": repos.get("repos", []), "fleet_links": fleet_links},
+        )
     except Exception as err:
         connection.send_result(
             msg["id"],

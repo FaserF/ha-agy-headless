@@ -22,6 +22,11 @@ export interface ScrumComment {
 
 export interface ScrumTask {
   task_id: string;
+  issue_key?: string;
+  internal_only?: boolean;
+  fixed_version?: string;
+  release_channel?: string;
+  labels?: string[];
   title: string;
   repo_path: string;
   repo_full_name?: string;
@@ -68,4 +73,9 @@ export interface GitHubSyncStatus {
   project_url?: string;
   last_error?: string;
   synced_count?: number;
+}
+
+export interface FleetLinks {
+  cevlon_board_url?: string | null;
+  ha_sentinel_url?: string | null;
 }

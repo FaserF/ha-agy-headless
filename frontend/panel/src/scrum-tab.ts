@@ -1,7 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { haUiPrimitiveStyles, haUiTokens, renderStatusPill } from "@faserf/ha-ui";
-import type { GitHubSyncStatus, HassLike, RepoItem, ScrumTask } from "./scrum-types";
+import type { FleetLinks, GitHubSyncStatus, HassLike, RepoItem, ScrumTask } from "./scrum-types";
 
 @customElement("agy-scrum-tab")
 export class AgyScrumTab extends LitElement {
@@ -21,6 +21,7 @@ export class AgyScrumTab extends LitElement {
       .scrum-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px; }
       .scrum-col { background: var(--surface-2, rgba(255,255,255,0.03)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; }
       .scrum-card { background: var(--card-background-color, rgba(0,0,0,0.2)); border: 1px solid var(--divider-color, rgba(255,255,255,0.1)); border-radius: 8px; padding: 8px; display: grid; gap: 6px; font-size: 0.82rem; }
+      .scrum-card-highlight { border-color: var(--primary-color, #60a5fa); box-shadow: 0 0 0 2px rgba(96,165,250,0.35); }
       .scrum-meta { font-size: 0.72rem; opacity: 0.8; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
       .scrum-badge { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(255,255,255,0.16)); font-size: 0.68rem; }
       .scrum-badge-ext { border-color: var(--success-color, #22c55e); }
@@ -53,6 +54,8 @@ export class AgyScrumTab extends LitElement {
   @state() private _quotanapLight = "green";
   @state() private _paseoAvailable = false;
   @state() private _ghSync: GitHubSyncStatus = {};
+  @state() private _fleetLinks: FleetLinks = {};
+  @state() private _highlightTask = "";
   @state() private _offline = false;
   @state() private _busy = false;
   @state() private _err = "";
@@ -73,6 +76,8 @@ export class AgyScrumTab extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    const params = new URLSearchParams(window.location.search);
+    this._highlightTask = (params.get("task") || params.get("session") || "").trim().toUpperCase();
     void this._refresh();
   }
 
@@ -92,6 +97,7 @@ export class AgyScrumTab extends LitElement {
         quotanapLight?: string;
         paseoAvailable?: boolean;
         githubSync?: GitHubSyncStatus;
+        fleet_links?: FleetLinks;
       }>({ type: "agy_headless/scrum_state" });
       this._offline = Boolean(res.offline);
       this._tasks = res.tasks || [];
@@ -102,6 +108,7 @@ export class AgyScrumTab extends LitElement {
       this._quotanapLight = res.quotanapLight || "green";
       this._paseoAvailable = Boolean(res.paseoAvailable);
       this._ghSync = res.githubSync || {};
+      this._fleetLinks = res.fleet_links || {};
     } catch (err) {
       this._offline = true;
       this._err = String(err);
@@ -197,19 +204,26 @@ export class AgyScrumTab extends LitElement {
     const comments = t.comments || [];
     const showCmts = Boolean(this._openComments[t.task_id]);
     const vis = this._cmtVis[t.task_id] || "internal";
+    const key = t.issue_key || t.task_id;
+    const isHl = Boolean(this._highlightTask && (this._highlightTask === (t.issue_key || "").toUpperCase() || this._highlightTask === t.task_id.toUpperCase()));
+    const cevlonBase = this._fleetLinks.cevlon_board_url || "";
+    const cevlonJump = cevlonBase ? `${cevlonBase.replace(/\/$/, "")}/#/scrum/${encodeURIComponent(key)}` : "";
     return html`
-      <div class="scrum-card">
+      <div class="scrum-card ${isHl ? "scrum-card-highlight" : ""}">
         <div class="ha-row-between">
           <strong>${t.priority} · ${t.title}</strong>
           <span class="scrum-badge">${t.status}</span>
         </div>
         <div class="scrum-meta">
-          <span class="scrum-badge">${t.task_id}</span>
+          <span class="scrum-badge">${key}</span>
+          ${t.internal_only ? html`<span class="scrum-badge scrum-badge-int">Internal</span>` : ""}
+          ${t.fixed_version || t.release_channel ? html`<span class="scrum-badge scrum-badge-ext">${t.release_channel ? `${t.release_channel}:` : ""}${t.fixed_version || ""}</span>` : ""}
           <span>${t.repo_full_name || (t.repo_path || "default").split("/").pop()}</span>
           <span class="scrum-badge">${t.resolved_executor || t.executor || "auto"}${t.escalated_from_paseo ? " (↑AGY)" : ""}</span>
           ${t.source && t.source !== "manual" ? html`<span class="scrum-badge">${t.source}</span>` : ""}
           ${t.target_node ? html`<span class="scrum-badge">@${t.target_node}</span>` : ""}
           ${t.github_project_item_id ? html`<span class="scrum-badge scrum-badge-ext">GH</span>` : ""}
+          ${cevlonJump ? html`<a class="scrum-link" href=${cevlonJump} target="_blank" rel="noreferrer">Open in Cevlon</a>` : ""}
           ${t.issue_url ? html`<a class="scrum-link" href=${t.issue_url} target="_blank" rel="noreferrer">#${t.issue_number || "issue"}</a>` : ""}
           ${t.pr_url ? html`<a class="scrum-link" href=${t.pr_url} target="_blank" rel="noreferrer">PR #${t.pr_number || ""}</a>` : ""}
         </div>
@@ -258,6 +272,7 @@ export class AgyScrumTab extends LitElement {
       { key: "active", label: "In Progress", statuses: ["queued", "running"] },
       { key: "paused", label: "Paused / Blocked", statuses: ["paused_quota", "failed"] },
       { key: "review", label: "In Review", statuses: ["in_review"] },
+      { key: "awaiting_release", label: "Awaiting Release", statuses: ["awaiting_release"] },
       { key: "done", label: "Done", statuses: ["done"] },
     ];
     const ghEnabled = Boolean(this._settings.github_projects_enabled);
@@ -276,6 +291,8 @@ export class AgyScrumTab extends LitElement {
             ${renderStatusPill(ghLabel, ghTone)}
           </div>
           <div class="ha-btn-row">
+            ${this._fleetLinks.cevlon_board_url ? html`<a class="ha-ui-btn" href=${`${this._fleetLinks.cevlon_board_url.replace(/\/$/, "")}/#/scrum`} target="_blank" rel="noreferrer">Cevlon Board</a>` : ""}
+            ${this._fleetLinks.ha_sentinel_url ? html`<a class="ha-ui-btn" href=${this._fleetLinks.ha_sentinel_url}>HA Sentinel</a>` : ""}
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { github_projects_enabled: !ghEnabled })}>Toggle GH Sync</button>
             <button class="ha-ui-btn" ?disabled=${this._busy || !ghEnabled} @click=${() => void this._action("POST", "api/scrum/github/sync")}>Sync GH</button>
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { paseo_routing_enabled: !this._settings.paseo_routing_enabled })}>Toggle Paseo</button>

@@ -11717,17 +11717,19 @@ var _y = class extends k {
 			github_projects_enabled: !1,
 			quotanap_gate_enabled: !0,
 			paseo_routing_enabled: !0
-		}, this._dbBackend = "sqlite", this._omniAvailable = !1, this._quotanapLight = "green", this._paseoAvailable = !1, this._ghSync = {}, this._offline = !1, this._busy = !1, this._err = "", this._title = "", this._repo = "", this._prio = "P2", this._model = "hydrogen", this._thinking = "medium", this._executor = "auto", this._skillPreset = "", this._targetNode = "auto", this._autonomyMode = "branch_pr", this._prompt = "", this._subInputs = {}, this._cmtInputs = {}, this._cmtVis = {}, this._openComments = {};
+		}, this._dbBackend = "sqlite", this._omniAvailable = !1, this._quotanapLight = "green", this._paseoAvailable = !1, this._ghSync = {}, this._fleetLinks = {}, this._highlightTask = "", this._offline = !1, this._busy = !1, this._err = "", this._title = "", this._repo = "", this._prio = "P2", this._model = "hydrogen", this._thinking = "medium", this._executor = "auto", this._skillPreset = "", this._targetNode = "auto", this._autonomyMode = "branch_pr", this._prompt = "", this._subInputs = {}, this._cmtInputs = {}, this._cmtVis = {}, this._openComments = {};
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._refresh();
+		super.connectedCallback();
+		let e = new URLSearchParams(window.location.search);
+		this._highlightTask = (e.get("task") || e.get("session") || "").trim().toUpperCase(), this._refresh();
 	}
 	async _refresh() {
 		if (this.hass) {
 			this._busy = !0, this._err = "";
 			try {
 				let e = await this.hass.callWS({ type: "agy_headless/scrum_state" });
-				this._offline = !!e.offline, this._tasks = e.tasks || [], this._repos = e.repos || [], e.settings && (this._settings = e.settings), this._dbBackend = e.dbBackend?.backend || "sqlite", this._omniAvailable = !!e.omnirouteAvailable, this._quotanapLight = e.quotanapLight || "green", this._paseoAvailable = !!e.paseoAvailable, this._ghSync = e.githubSync || {};
+				this._offline = !!e.offline, this._tasks = e.tasks || [], this._repos = e.repos || [], e.settings && (this._settings = e.settings), this._dbBackend = e.dbBackend?.backend || "sqlite", this._omniAvailable = !!e.omnirouteAvailable, this._quotanapLight = e.quotanapLight || "green", this._paseoAvailable = !!e.paseoAvailable, this._ghSync = e.githubSync || {}, this._fleetLinks = e.fleet_links || {};
 			} catch (e) {
 				this._offline = !0, this._err = String(e);
 			} finally {
@@ -11815,20 +11817,23 @@ var _y = class extends k {
 		});
 	}
 	_renderCard(e) {
-		let t = e.comments || [], n = !!this._openComments[e.task_id], r = this._cmtVis[e.task_id] || "internal";
+		let t = e.comments || [], n = !!this._openComments[e.task_id], r = this._cmtVis[e.task_id] || "internal", i = e.issue_key || e.task_id, a = !(!this._highlightTask || this._highlightTask !== (e.issue_key || "").toUpperCase() && this._highlightTask !== e.task_id.toUpperCase()), o = this._fleetLinks.cevlon_board_url || "", s = o ? `${o.replace(/\/$/, "")}/#/scrum/${encodeURIComponent(i)}` : "";
 		return w`
-      <div class="scrum-card">
+      <div class="scrum-card ${a ? "scrum-card-highlight" : ""}">
         <div class="ha-row-between">
           <strong>${e.priority} · ${e.title}</strong>
           <span class="scrum-badge">${e.status}</span>
         </div>
         <div class="scrum-meta">
-          <span class="scrum-badge">${e.task_id}</span>
+          <span class="scrum-badge">${i}</span>
+          ${e.internal_only ? w`<span class="scrum-badge scrum-badge-int">Internal</span>` : ""}
+          ${e.fixed_version || e.release_channel ? w`<span class="scrum-badge scrum-badge-ext">${e.release_channel ? `${e.release_channel}:` : ""}${e.fixed_version || ""}</span>` : ""}
           <span>${e.repo_full_name || (e.repo_path || "default").split("/").pop()}</span>
           <span class="scrum-badge">${e.resolved_executor || e.executor || "auto"}${e.escalated_from_paseo ? " (↑AGY)" : ""}</span>
           ${e.source && e.source !== "manual" ? w`<span class="scrum-badge">${e.source}</span>` : ""}
           ${e.target_node ? w`<span class="scrum-badge">@${e.target_node}</span>` : ""}
           ${e.github_project_item_id ? w`<span class="scrum-badge scrum-badge-ext">GH</span>` : ""}
+          ${s ? w`<a class="scrum-link" href=${s} target="_blank" rel="noreferrer">Open in Cevlon</a>` : ""}
           ${e.issue_url ? w`<a class="scrum-link" href=${e.issue_url} target="_blank" rel="noreferrer">#${e.issue_number || "issue"}</a>` : ""}
           ${e.pr_url ? w`<a class="scrum-link" href=${e.pr_url} target="_blank" rel="noreferrer">PR #${e.pr_number || ""}</a>` : ""}
         </div>
@@ -11909,6 +11914,11 @@ var _y = class extends k {
 				statuses: ["in_review"]
 			},
 			{
+				key: "awaiting_release",
+				label: "Awaiting Release",
+				statuses: ["awaiting_release"]
+			},
+			{
 				key: "done",
 				label: "Done",
 				statuses: ["done"]
@@ -11926,6 +11936,8 @@ var _y = class extends k {
             ${L(r, n)}
           </div>
           <div class="ha-btn-row">
+            ${this._fleetLinks.cevlon_board_url ? w`<a class="ha-ui-btn" href=${`${this._fleetLinks.cevlon_board_url.replace(/\/$/, "")}/#/scrum`} target="_blank" rel="noreferrer">Cevlon Board</a>` : ""}
+            ${this._fleetLinks.ha_sentinel_url ? w`<a class="ha-ui-btn" href=${this._fleetLinks.ha_sentinel_url}>HA Sentinel</a>` : ""}
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { github_projects_enabled: !t })}>Toggle GH Sync</button>
             <button class="ha-ui-btn" ?disabled=${this._busy || !t} @click=${() => void this._action("POST", "api/scrum/github/sync")}>Sync GH</button>
             <button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", "api/scrum/settings", { paseo_routing_enabled: !this._settings.paseo_routing_enabled })}>Toggle Paseo</button>
@@ -12001,6 +12013,7 @@ var _y = class extends k {
       .scrum-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px; }
       .scrum-col { background: var(--surface-2, rgba(255,255,255,0.03)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; }
       .scrum-card { background: var(--card-background-color, rgba(0,0,0,0.2)); border: 1px solid var(--divider-color, rgba(255,255,255,0.1)); border-radius: 8px; padding: 8px; display: grid; gap: 6px; font-size: 0.82rem; }
+      .scrum-card-highlight { border-color: var(--primary-color, #60a5fa); box-shadow: 0 0 0 2px rgba(96,165,250,0.35); }
       .scrum-meta { font-size: 0.72rem; opacity: 0.8; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
       .scrum-badge { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--divider-color, rgba(255,255,255,0.16)); font-size: 0.68rem; }
       .scrum-badge-ext { border-color: var(--success-color, #22c55e); }
@@ -12014,7 +12027,7 @@ var _y = class extends k {
       a.scrum-link { color: var(--primary-color, #60a5fa); text-decoration: none; }
     `
 ], _y);
-Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_tasks", void 0), Z([j()], Q.prototype, "_repos", void 0), Z([j()], Q.prototype, "_settings", void 0), Z([j()], Q.prototype, "_dbBackend", void 0), Z([j()], Q.prototype, "_omniAvailable", void 0), Z([j()], Q.prototype, "_quotanapLight", void 0), Z([j()], Q.prototype, "_paseoAvailable", void 0), Z([j()], Q.prototype, "_ghSync", void 0), Z([j()], Q.prototype, "_offline", void 0), Z([j()], Q.prototype, "_busy", void 0), Z([j()], Q.prototype, "_err", void 0), Z([j()], Q.prototype, "_title", void 0), Z([j()], Q.prototype, "_repo", void 0), Z([j()], Q.prototype, "_prio", void 0), Z([j()], Q.prototype, "_model", void 0), Z([j()], Q.prototype, "_thinking", void 0), Z([j()], Q.prototype, "_executor", void 0), Z([j()], Q.prototype, "_skillPreset", void 0), Z([j()], Q.prototype, "_targetNode", void 0), Z([j()], Q.prototype, "_autonomyMode", void 0), Z([j()], Q.prototype, "_prompt", void 0), Z([j()], Q.prototype, "_subInputs", void 0), Z([j()], Q.prototype, "_cmtInputs", void 0), Z([j()], Q.prototype, "_cmtVis", void 0), Z([j()], Q.prototype, "_openComments", void 0), Q = Z([en("agy-scrum-tab")], Q);
+Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_tasks", void 0), Z([j()], Q.prototype, "_repos", void 0), Z([j()], Q.prototype, "_settings", void 0), Z([j()], Q.prototype, "_dbBackend", void 0), Z([j()], Q.prototype, "_omniAvailable", void 0), Z([j()], Q.prototype, "_quotanapLight", void 0), Z([j()], Q.prototype, "_paseoAvailable", void 0), Z([j()], Q.prototype, "_ghSync", void 0), Z([j()], Q.prototype, "_fleetLinks", void 0), Z([j()], Q.prototype, "_highlightTask", void 0), Z([j()], Q.prototype, "_offline", void 0), Z([j()], Q.prototype, "_busy", void 0), Z([j()], Q.prototype, "_err", void 0), Z([j()], Q.prototype, "_title", void 0), Z([j()], Q.prototype, "_repo", void 0), Z([j()], Q.prototype, "_prio", void 0), Z([j()], Q.prototype, "_model", void 0), Z([j()], Q.prototype, "_thinking", void 0), Z([j()], Q.prototype, "_executor", void 0), Z([j()], Q.prototype, "_skillPreset", void 0), Z([j()], Q.prototype, "_targetNode", void 0), Z([j()], Q.prototype, "_autonomyMode", void 0), Z([j()], Q.prototype, "_prompt", void 0), Z([j()], Q.prototype, "_subInputs", void 0), Z([j()], Q.prototype, "_cmtInputs", void 0), Z([j()], Q.prototype, "_cmtVis", void 0), Z([j()], Q.prototype, "_openComments", void 0), Q = Z([en("agy-scrum-tab")], Q);
 // \0virtual:ha-repo-meta
 var e2 = {
 	name: "Antigravity Headless",
