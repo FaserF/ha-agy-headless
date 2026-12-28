@@ -128,6 +128,12 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.mark_activity()
         data.setdefault("on_demand_sleeping", False)
         data.setdefault("last_activity_ts", self.last_activity_ts)
+        if hasattr(self.client, "async_get_fleet_ops_status"):
+            try:
+                fleet_ops = await self.client.async_get_fleet_ops_status()
+            except Exception:
+                fleet_ops = {}
+            data["fleet_ops"] = fleet_ops if isinstance(fleet_ops, dict) else {}
         self._emit_proactive_events(data)
         pending_qc = self._pending_cache_save_qc
         self._pending_cache_save_qc = None

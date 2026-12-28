@@ -30,6 +30,8 @@ async def async_setup_entry(
             AgySwitchAccountButton(runtime, entry.entry_id),
             AgyResumeTaskButton(runtime, entry.entry_id),
             AgySyncProvidersButton(runtime, entry.entry_id),
+            AgyFleetGitHubSyncButton(runtime, entry.entry_id),
+            AgyRunnerReconcileButton(runtime, entry.entry_id),
         ]
     )
 
@@ -149,3 +151,47 @@ class AgySyncProvidersButton(ButtonEntity):
             raise HomeAssistantError(
                 f"Provider sync failed: {res.get('error') or res.get('reason') or 'unknown error'}"
             )
+
+
+class AgyFleetGitHubSyncButton(ButtonEntity):
+    """Button to trigger Infisical -> GitHub fleet config reconciliation."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Sync Fleet GitHub Config"
+    _attr_icon = "mdi:github"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_sync_fleet_github_config"
+        self._attr_device_info = runtime.device_info
+
+    async def async_press(self) -> None:
+        """Run fleet GitHub sync and refresh health coordinator."""
+        res = await self._runtime.client.async_trigger_fleet_github_sync()
+        if not res.get("ok", False):
+            raise HomeAssistantError(
+                f"Fleet GitHub sync failed: {res.get('errors') or 'unknown error'}"
+            )
+        await self._runtime.health_coordinator.async_refresh()
+
+
+class AgyRunnerReconcileButton(ButtonEntity):
+    """Button to reconcile queued self-hosted GitHub Actions runners."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Reconcile GitHub Runners"
+    _attr_icon = "mdi:run-fast"
+
+    def __init__(self, runtime: AgyHeadlessRuntimeData, entry_id: str) -> None:
+        self._runtime = runtime
+        self._attr_unique_id = f"{entry_id}_reconcile_github_runners"
+        self._attr_device_info = runtime.device_info
+
+    async def async_press(self) -> None:
+        """Run runner reconciliation and refresh health coordinator."""
+        res = await self._runtime.client.async_trigger_runner_reconcile()
+        if not res.get("ok", False):
+            raise HomeAssistantError(
+                f"Runner reconcile failed: {res.get('error') or 'unknown error'}"
+            )
+        await self._runtime.health_coordinator.async_refresh()

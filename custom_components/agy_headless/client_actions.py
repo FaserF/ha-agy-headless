@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 
 from .client_actions_auth import AgyHeadlessAuthActionsMixin
+from .client_actions_fleet import AgyHeadlessFleetOpsMixin
 from .client_github import fetch_changelog_markdown, fetch_github_release_notes
 from .const import INSTANCE_TYPE_ADDON
 from .exceptions import CannotConnectError, InvalidAuthError
@@ -17,7 +18,7 @@ from .exceptions import CannotConnectError, InvalidAuthError
 _LOGGER = logging.getLogger(__name__)
 
 
-class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin):
+class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMixin):
     """High-level control, GitHub release, and Scrum API calls."""
 
     _session: aiohttp.ClientSession

@@ -19,6 +19,7 @@ from .sensor_descriptions import (
     _active_quota_field,
     _to_dt,
 )
+from .sensor_fleet_ops import AgyActiveGitHubRunnersSensor, AgyFleetGitHubSyncSensor
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -40,7 +41,7 @@ async def async_setup_entry(
     """Set up sensors from config entry."""
     runtime: AgyHeadlessRuntimeData = hass.data[DOMAIN][entry.entry_id]
     descriptions = list(SENSORS) + list(CONTEXT_SENSORS)
-    entities = [
+    entities: list[SensorEntity] = [
         AgyHeadlessSensor(
             runtime.quota_coordinator
             if desc.source == "quota"
@@ -51,6 +52,16 @@ async def async_setup_entry(
         )
         for desc in descriptions
     ]
+    entities.extend(
+        [
+            AgyActiveGitHubRunnersSensor(
+                runtime.health_coordinator, entry.entry_id, runtime.device_info
+            ),
+            AgyFleetGitHubSyncSensor(
+                runtime.health_coordinator, entry.entry_id, runtime.device_info
+            ),
+        ]
+    )
     async_add_entities(entities)
 
 
