@@ -36,6 +36,11 @@ export interface ScrumTask {
   autonomy_mode?: string;
   executor?: string;
   resolved_executor?: string;
+  paseo_provider?: string;
+  paseo_mode?: string;
+  paseo_session_id?: string;
+  sandbox_status?: string;
+  sandbox_url?: string;
   escalated_from_paseo?: number | boolean;
   branch_name?: string;
   pr_url?: string;
