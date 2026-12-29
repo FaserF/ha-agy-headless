@@ -209,7 +209,11 @@ async def test_remote_context_sensors_and_hw_attrs() -> None:
     added: list = []
     entry = SimpleNamespace(entry_id="r1")
     await sensor_async_setup_entry(hass, entry, added.extend)  # type: ignore[arg-type]
-    keys = {e.entity_description.key for e in added}
+    keys = {
+        e.entity_description.key
+        for e in added
+        if hasattr(e, "entity_description")
+    }
     assert {d.key for d in CONTEXT_SENSORS} <= keys
     agents_desc = next(d for d in SENSORS if d.key == "agents_running")
     attrs = AgyHeadlessSensor(
