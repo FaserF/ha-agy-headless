@@ -22,3 +22,10 @@ def pytest_configure() -> None:
                 return None
 
         http_mod.HomeAssistantHTTP = _HomeAssistantHTTPShim  # type: ignore[attr-defined]
+
+    try:
+        bt_util = importlib.import_module("habluetooth.util")
+    except ImportError:
+        return
+    if not hasattr(bt_util, "recover_adapter"):
+        bt_util.recover_adapter = lambda *_a, **_kw: None  # type: ignore[attr-defined]
