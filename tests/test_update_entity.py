@@ -399,3 +399,96 @@ async def test_update_entity_async_added_to_hass_is_non_blocking() -> None:
     assert ent._release_notes == "Cached notes"
     assert len(scheduled) == 1
     ent._async_refresh_release_metadata.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_post_action_passes_explicit_client_timeout() -> None:
+    """_post_action must pass aiohttp.ClientTimeout(total=timeout) to avoid 300s cap."""
+    import aiohttp
+
+    const_mod = _load_pkg_module("const", "const.py")
+    client_mod = _load_pkg_module("client", "client.py")
+
+    captured: dict[str, object] = {}
+
+    class _FakeResp:
+        status = 200
+        headers: dict[str, str] = {}
+
+        async def json(self) -> dict[str, object]:
+            return {"ok": True}
+
+        async def __aenter__(self) -> _FakeResp:
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+    def _fake_post(url: str, **kwargs: object) -> _FakeResp:
+        captured["url"] = url
+        captured.update(kwargs)
+        return _FakeResp()
+
+    session = MagicMock()
+    session.post = MagicMock(side_effect=_fake_post)
+    client = client_mod.AgyHeadlessClient(
+        session=session,
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        status_url="http://worker.example.com:7681/status",
+    )
+
+    res = await client.async_install_os_updates()
+    assert res == {"ok": True}
+    assert isinstance(captured.get("timeout"), aiohttp.ClientTimeout)
+    assert captured["timeout"].total == 900
+
+
+@pytest.mark.asyncio
+async def test_cli_update_clamps_latest_and_refreshes_stale_cache() -> None:
+    """latest_version must never lag installed_version, and async_update/async_install refresh cache."""
+    const_mod = _load_pkg_module("const", "const.py")
+    cache_mod = _load_pkg_module("cache", "cache.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    shared_cache = cache_mod.GitHubReleaseCache(
+        {"latest_version": "1.6.5", "release_notes": "Notes 1.6.5", "last_checked": 9e12}
+    )
+    client = MagicMock()
+    client.async_get_latest_cli_version = AsyncMock(return_value={"version": "1.6.6"})
+    client.async_get_github_release_notes = AsyncMock(
+        return_value=("Notes 1.6.6", "1.6.6", '"etag-2"', None)
+    )
+    client.async_update_cli = AsyncMock(
+        return_value={"ok": True, "cli_version": "1.6.7"}
+    )
+    coord = MagicMock()
+    coord.data = {"cli_version": "1.6.6", "arch": "amd64"}
+    coord.async_refresh = AsyncMock(return_value=None)
+    coord.async_request_refresh = AsyncMock(return_value=None)
+    save_cb = AsyncMock()
+    runtime = types.SimpleNamespace(
+        client=client,
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "ha")}},
+        instance_type=const_mod.INSTANCE_TYPE_ADDON,
+        github_cache=shared_cache,
+        save_github_cache_cb=save_cb,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyCliUpdateEntity(runtime, "ha")
+    ent.hass = None
+
+    # Clamped even before refresh
+    assert ent.latest_version == "1.6.6"
+    # async_update forces manifest refresh despite fresh 24h GH cache
+    await ent.async_update()
+    client.async_get_latest_cli_version.assert_awaited_once()
+    assert shared_cache.latest_version == "1.6.6"
+    assert save_cb.await_count >= 1
+
+    # async_install succeeding with newer version updates cache & does not raise
+    await ent.async_install("1.6.5", False)
+    assert ent.installed_version == "1.6.7"
+    assert shared_cache.latest_version == "1.6.7"
+    assert ent.latest_version == "1.6.7"

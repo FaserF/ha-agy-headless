@@ -202,3 +202,32 @@ async def test_client_parse_latest_headless_version() -> None:
         await client.async_get_latest_headless_version("https://example/config.yaml")
         == "1.3.4"
     )
+
+
+@pytest.mark.asyncio
+async def test_headless_update_async_update_forces_refresh() -> None:
+    """async_update must force refresh even inside the 24h TTL cache window."""
+    const_mod = _load_pkg_module("const", "const.py")
+    update_mod = _load_pkg_module("update", "update.py")
+
+    coord = MagicMock()
+    coord.data = {"app_version": "1.7.0"}
+    coord.async_request_refresh = AsyncMock(return_value=None)
+    client = MagicMock()
+    client.async_get_latest_headless_version = AsyncMock(side_effect=["1.7.0", "1.8.0"])
+    runtime = types.SimpleNamespace(
+        client=client,
+        health_coordinator=coord,
+        quota_coordinator=MagicMock(),
+        device_info={"identifiers": {("agy_headless", "oracle")}},
+        instance_type=const_mod.INSTANCE_TYPE_REMOTE,
+        github_cache=None,
+        save_github_cache_cb=None,
+        github_lock=asyncio.Lock(),
+    )
+    ent = update_mod.AgyHeadlessUpdateEntity(runtime, "oracle")
+    await ent._async_refresh_latest_version()
+    assert ent.latest_version == "1.7.0"
+    await ent.async_update()
+    assert client.async_get_latest_headless_version.await_count == 2
+    assert ent.latest_version == "1.8.0"

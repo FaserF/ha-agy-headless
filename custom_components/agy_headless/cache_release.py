@@ -42,6 +42,32 @@ class GitHubReleaseCache:
         val = self._data.get("latest_version")
         return str(val) if isinstance(val, str) and val.strip() else None
 
+    def should_fetch_manifest(
+        self, ttl_seconds: int = 3600, now: float | None = None
+    ) -> bool:
+        """Return True when the official CLI manifest TTL has elapsed."""
+        cur = time.time() if now is None else now
+        if not self.latest_version:
+            return True
+        last_manifest = float(
+            self._data.get("manifest_checked_at")
+            or self._data.get("last_checked")
+            or 0
+        )
+        return (cur - last_manifest) >= max(60, ttl_seconds)
+
+    def record_manifest(
+        self,
+        *,
+        latest_version: str | None = None,
+        now: float | None = None,
+    ) -> None:
+        """Record a successful official CLI manifest check."""
+        cur = time.time() if now is None else now
+        self._data["manifest_checked_at"] = cur
+        if latest_version:
+            self._data["latest_version"] = latest_version
+
     def record_success(
         self,
         *,
@@ -53,6 +79,7 @@ class GitHubReleaseCache:
         """Record a successful GitHub/manifest fetch."""
         cur = time.time() if now is None else now
         self._data["last_checked"] = cur
+        self._data["manifest_checked_at"] = cur
         self._data["rate_limit_until"] = 0
         if latest_version:
             self._data["latest_version"] = latest_version

@@ -31,6 +31,7 @@ from .coordinator import AgyHealthCoordinator
 from .self_update_base import async_setup_self_update
 from .update_base import (
     FaserFUpdateEntityMixin,
+    clamp_latest_version,
     extract_release_summary,
     version_is_newer,
 )
@@ -38,6 +39,8 @@ from .update_os import AgyOsUpdateEntity
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
+
+CLI_MANIFEST_CACHE_SECONDS = 3600
 
 
 async def async_setup_entry(
@@ -134,16 +137,17 @@ class AgyCliUpdateEntity(
 
     @property
     def latest_version(self) -> str | None:
-        """Return latest Antigravity CLI version; suppress bogus 0.0.0->latest when offline."""
+        """Return latest Antigravity CLI version; suppress bogus 0.0.0->latest and clamp downgrades."""
         inst = self.installed_version
         if not inst or inst == "0.0.0":
             return inst or "0.0.0"
         cache = self._runtime.github_cache
-        return (
+        raw_latest = (
             (cache.latest_version if cache else None)
             or self._latest_version
             or inst
         )
+        return clamp_latest_version(raw_latest, inst) or inst
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -169,75 +173,90 @@ class AgyCliUpdateEntity(
             return f"Antigravity CLI {latest} available"
         return None
 
-    async def _async_refresh_release_metadata(self) -> None:
-        """Fetch manifest + GitHub release notes once across all nodes per 24h TTL."""
+    async def _async_fetch_cli_manifest(self) -> str | None:
+        """Fetch latest CLI version from official manifest for the node's arch."""
+        arch = str((self.coordinator.data or {}).get("arch") or "amd64").strip().lower()
+        arch = arch if arch in ("amd64", "arm64") else "amd64"
+        url = AGY_CLI_MANIFEST_URL_TEMPLATE.format(arch=arch)
+        manifest = await self._runtime.client.async_get_latest_cli_version(url)
+        if not manifest and url != AGY_CLI_MANIFEST_URL:
+            manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
+        ver = manifest.get("version")
+        return ver.strip() if isinstance(ver, str) and ver.strip() else None
+
+    def _sync_installed_to_cache(self, ver: str) -> bool:
+        """Ensure shared/local latest_version is never behind a newly installed version."""
+        if not ver or ver == "0.0.0":
+            return False
+        dirty = False
+        cache = self._runtime.github_cache
+        if cache is not None and (not cache.latest_version or version_is_newer(ver, cache.latest_version)):
+            if hasattr(cache, "record_manifest"):
+                cache.record_manifest(latest_version=ver)
+                dirty = True
+        if not self._latest_version or version_is_newer(ver, self._latest_version):
+            self._latest_version = ver
+        return dirty
+
+    async def _async_refresh_release_metadata(self, *, force: bool = False) -> None:
+        """Fetch official CLI manifest (1h TTL) and GitHub release notes (24h TTL)."""
         lock = self._runtime.github_lock
         async with lock if lock is not None else nullcontext():
             cache = self._runtime.github_cache
-            if cache is not None and not cache.should_fetch(
-                GITHUB_RELEASE_CACHE_SECONDS
-            ):
-                if cache.latest_version:
-                    self._latest_version = cache.latest_version
-                if cache.release_notes:
-                    self._release_notes = cache.release_notes
+            inst = self.installed_version
+            cached_latest = cache.latest_version if cache is not None else None
+            stale = bool(inst and inst != "0.0.0" and cached_latest and version_is_newer(inst, cached_latest))
+            fetch_manifest = force or stale or cache is None or (
+                cache.should_fetch_manifest(CLI_MANIFEST_CACHE_SECONDS)
+                if hasattr(cache, "should_fetch_manifest")
+                else cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS)
+            )
+            fetch_gh = force or cache is None or cache.should_fetch(GITHUB_RELEASE_CACHE_SECONDS)
+            if not fetch_manifest and not fetch_gh:
+                if cache is not None:
+                    self._latest_version = cache.latest_version or self._latest_version
+                    self._release_notes = cache.release_notes or self._release_notes
                 return
 
-            arch = (
-                str((self.coordinator.data or {}).get("arch") or "amd64")
-                .strip()
-                .lower()
-            )
-            if arch not in ("amd64", "arm64"):
-                arch = "amd64"
-            manifest_url = AGY_CLI_MANIFEST_URL_TEMPLATE.format(arch=arch)
-            manifest = await self._runtime.client.async_get_latest_cli_version(
-                manifest_url
-            )
-            if not manifest and manifest_url != AGY_CLI_MANIFEST_URL:
-                manifest = await self._runtime.client.async_get_latest_cli_version(
-                    AGY_CLI_MANIFEST_URL
-                )
-            ver = manifest.get("version")
-            latest_ver = ver.strip() if isinstance(ver, str) and ver.strip() else None
-            if latest_ver:
+            prev_latest = cached_latest or self._latest_version
+            manifest_changed = False
+            cache_dirty = False
+            if fetch_manifest and (latest_ver := await self._async_fetch_cli_manifest()):
                 self._latest_version = latest_ver
+                manifest_changed = bool(prev_latest and latest_ver != prev_latest)
+                if cache is not None and hasattr(cache, "record_manifest"):
+                    cache.record_manifest(latest_version=latest_ver)
+                    cache_dirty = True
 
-            etag = cache.etag if (cache and cache.release_notes) else None
-            (
-                notes,
-                gh_tag,
-                new_etag,
-                reset_ts,
-            ) = await self._runtime.client.async_get_github_release_notes(
-                AGY_CLI_GITHUB_RELEASES_API, etag=etag
-            )
-            if not self._latest_version and gh_tag:
-                self._latest_version = gh_tag
-            if notes:
-                self._release_notes = notes
+            if fetch_gh or manifest_changed:
+                etag = cache.etag if (cache and cache.release_notes) else None
+                notes, gh_tag, new_etag, reset_ts = await self._runtime.client.async_get_github_release_notes(
+                    AGY_CLI_GITHUB_RELEASES_API, etag=etag
+                )
+                if not self._latest_version and gh_tag:
+                    self._latest_version = gh_tag
+                if notes:
+                    self._release_notes = notes
+                if cache is not None:
+                    if reset_ts is not None:
+                        cache.record_rate_limit(reset_ts)
+                    elif notes is None and etag and new_etag == etag:
+                        cache.record_not_modified()
+                    elif notes or new_etag or self._latest_version:
+                        cache.record_success(
+                            latest_version=self._latest_version, release_notes=self._release_notes, etag=new_etag
+                        )
+                    else:
+                        cache.record_not_modified()
+                    cache_dirty = True
 
-            if cache is not None:
-                if reset_ts is not None:
-                    cache.record_rate_limit(reset_ts)
-                elif notes is None and etag and new_etag == etag and not reset_ts:
-                    cache.record_not_modified()
-                elif notes or new_etag or self._latest_version:
-                    cache.record_success(
-                        latest_version=self._latest_version,
-                        release_notes=self._release_notes,
-                        etag=new_etag,
-                    )
-                else:
-                    # Failed to fetch release notes; record timestamp only so short retry window applies
-                    cache.record_not_modified()
-                if self._runtime.save_github_cache_cb:
-                    await self._runtime.save_github_cache_cb()
+            if cache_dirty and self._runtime.save_github_cache_cb:
+                await self._runtime.save_github_cache_cb()
 
     async def async_update(self) -> None:
-        """Refresh installed version and (when 24h TTL elapsed) latest manifest & GitHub notes."""
+        """Refresh installed version, official CLI manifest, and GitHub release notes."""
         await super().async_update()
-        await self._async_refresh_release_metadata()
+        await self._async_refresh_release_metadata(force=True)
 
     async def async_release_notes(self) -> str | None:
         """Return pure Markdown release notes from 24h-cached GitHub Releases API."""
@@ -282,7 +301,11 @@ class AgyCliUpdateEntity(
                     self.coordinator.data["cli_version"] = reported_ver
                     self.coordinator.data["version"] = reported_ver
                 new_ver = reported_ver
-            if target_ver and new_ver == old_ver and new_ver != target_ver:
+            effective_ver = new_ver if (new_ver and new_ver != "0.0.0") else reported_ver
+            if self._sync_installed_to_cache(effective_ver) and self._runtime.save_github_cache_cb:
+                await self._runtime.save_github_cache_cb()
+            version_ok = not target_ver or new_ver == target_ver or bool(new_ver and version_is_newer(new_ver, target_ver))
+            if target_ver and new_ver == old_ver and not version_ok:
                 raise HomeAssistantError(
                     f"Antigravity CLI update finished, but installed version is still {new_ver or 'unknown'} "
                     f"(expected {target_ver})."
@@ -399,9 +422,9 @@ class AgyHeadlessUpdateEntity(
             self._latest_version = ver
 
     async def async_update(self) -> None:
-        """Refresh installed version and (when TTL elapsed) upstream latest version."""
+        """Refresh installed version and upstream latest Headless container version."""
         await super().async_update()
-        await self._async_refresh_latest_version()
+        await self._async_refresh_latest_version(force=True)
 
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any

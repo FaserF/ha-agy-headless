@@ -327,6 +327,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                     headers=self._headers(),
                     json=payload,
                     allow_redirects=False,
+                    timeout=aiohttp.ClientTimeout(total=timeout),
                 ) as resp:
                     if resp.status in (301, 302, 303, 307, 308):
                         loc = resp.headers.get("Location", "")
@@ -373,7 +374,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
         """Trigger silent in-place OS & system package upgrades on the target node."""
         await self.async_resolve_base_url()
         return await self._post_action(
-            "api/os-updates/install", payload={}, timeout=600
+            "api/os-updates/install", payload={}, timeout=900
         )
 
     async def async_list_permissions(self) -> list[dict[str, Any]]:
