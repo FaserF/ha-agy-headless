@@ -191,12 +191,34 @@ async def test_ws_quota_all() -> None:
     for fn, m in (*cmds, (ws_quota.ws_usage, {})):
         assert not (await _call(fn, empty, m))[0]["ok"]
     sc = ws_quota.ws_scrum_action
-    assert (await _call(sc, empty, {"method": "GET", "path": "x"}))[1] == "not_found"
+    assert (
+        await _call(sc, empty, {"method": "GET", "path": "api/scrum/tasks"})
+    )[1] == "not_found"
+    for bad_path in (
+        "api/settings",
+        "api/scrum/../settings",
+        "https://evil.test/api/scrum/tasks",
+        "api/scrum\\..\\settings",
+    ):
+        assert (await _call(sc, hass, {"method": "GET", "path": bad_path}))[
+            1
+        ] == "invalid_path"
+
+    from homeassistant.exceptions import Unauthorized
+
+    non_admin_conn = _Conn()
+    non_admin_conn.user = SimpleNamespace(is_admin=False)
+    with pytest.raises(Unauthorized):
+        ws_quota.ws_scrum_action(
+            hass, non_admin_conn, {"id": 1, "method": "GET", "path": "api/scrum/tasks"}
+        )
 
     rt.client.async_scrum_request = AsyncMock(side_effect=[OK, {"repos": ["r1"]}])
     assert (await _call(ws_quota.ws_scrum_state, hass, {}))[0]["repos"] == ["r1"]
     rt.client.async_scrum_request = AsyncMock(return_value=OK)
-    assert (await _call(sc, hass, {"method": "POST", "path": "x"}))[0]["ok"]
+    assert (await _call(sc, hass, {"method": "POST", "path": "api/scrum/ideas"}))[0][
+        "ok"
+    ]
     assert (await _call(ws_quota.ws_quotanap_action, hass, {"action": "status"}))[0][
         "ok"
     ]
@@ -229,7 +251,9 @@ async def test_ws_quota_all() -> None:
     rt.client.async_scrum_request = AsyncMock(side_effect=RuntimeError("boom"))
     for fn, m in cmds:
         assert (await _call(fn, hass, m))[0]["error"] == "boom"
-    _, se = await _call(ws_quota.ws_scrum_action, hass, {"method": "GET", "path": "x"})
+    _, se = await _call(
+        ws_quota.ws_scrum_action, hass, {"method": "GET", "path": "api/scrum/tasks"}
+    )
     assert se == "scrum_error"
 
     mod = "custom_components.agy_headless.cluster_ops"

@@ -60,6 +60,17 @@ async def ws_scrum_state(
         )
 
 
+def _is_safe_scrum_path(raw_path: str) -> bool:
+    """Allow only relative api/scrum/* paths without traversal or schemes."""
+    path = raw_path.strip().lstrip("/")
+    if not path or "://" in path or "\\" in path or any(ord(ch) < 32 for ch in path):
+        return False
+    parts = path.split("?", 1)[0].split("/")
+    if ".." in parts:
+        return False
+    return path == "api/scrum" or path.startswith("api/scrum/")
+
+
 @websocket_api.websocket_command(
     cast(
         Any,
@@ -72,6 +83,7 @@ async def ws_scrum_state(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_scrum_action(
     hass: HomeAssistant,
@@ -79,13 +91,17 @@ async def ws_scrum_action(
     msg: dict[str, Any],
 ) -> None:
     """Proxy a Scrum/Subtask/PreFilter/Settings action to the add-on."""
+    raw_path = str(msg["path"] or "")
+    if not _is_safe_scrum_path(raw_path):
+        connection.send_error(msg["id"], "invalid_path", "Only api/scrum/* paths are allowed")
+        return
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
         connection.send_error(msg["id"], "not_found", "No active Antigravity instance")
         return
     try:
         res = await rt.client.async_scrum_request(
-            msg["method"], msg["path"], payload=msg.get("payload")
+            msg["method"], raw_path.strip().lstrip("/"), payload=msg.get("payload")
         )
         connection.send_result(msg["id"], res)
     except Exception as err:
@@ -105,6 +121,7 @@ async def ws_scrum_action(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_quotanap_action(
     hass: HomeAssistant,
@@ -142,6 +159,7 @@ async def ws_quotanap_action(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_oauth_login(
     hass: HomeAssistant,
@@ -224,6 +242,7 @@ async def ws_usage(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_update_settings(
     hass: HomeAssistant,
@@ -260,6 +279,7 @@ async def ws_update_settings(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_switch_account(
     hass: HomeAssistant,
@@ -308,6 +328,7 @@ async def ws_switch_account(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_recheck_tos(
     hass: HomeAssistant,
@@ -347,6 +368,7 @@ async def ws_recheck_tos(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_logout_account(
     hass: HomeAssistant,
@@ -374,6 +396,7 @@ async def ws_logout_account(
 @websocket_api.websocket_command(
     cast(Any, {vol.Required("type"): "agy_headless/cluster_sync_tokens"})
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_cluster_sync_tokens(
     hass: HomeAssistant,
@@ -390,6 +413,7 @@ async def ws_cluster_sync_tokens(
 @websocket_api.websocket_command(
     cast(Any, {vol.Required("type"): "agy_headless/cluster_rebalance"})
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_cluster_rebalance(
     hass: HomeAssistant,
