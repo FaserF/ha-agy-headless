@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
+from .client_image import async_generate_and_store_image
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,9 +105,11 @@ async def async_register_ai_services(
 
     async def _handle_generate_image(call: ServiceCall) -> dict[str, Any]:
         prompt = str(call.data["prompt"])
-        for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
-            return await _run_sdk_prompt(
-                rt, f"Generate image description or asset for: {prompt}"
+        model = str(call.data.get("model") or "").strip() or None
+        size = str(call.data.get("size") or "").strip() or None
+        for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            return await async_generate_and_store_image(
+                hass, eid, rt, prompt, model=model, size=size
             )
         return {"ok": False, "error": "no_instance"}
 
@@ -269,7 +272,12 @@ async def async_register_ai_services(
         schema=cast(
             Any,
             vol.Schema(
-                {vol.Optional("entry_id"): cv.string, vol.Required("prompt"): cv.string}
+                {
+                    vol.Optional("entry_id"): cv.string,
+                    vol.Required("prompt"): cv.string,
+                    vol.Optional("model"): cv.string,
+                    vol.Optional("size"): cv.string,
+                }
             ),
         ),
     )

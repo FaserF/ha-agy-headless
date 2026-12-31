@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import time
@@ -12,7 +13,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import DOMAIN, NODE_STATE_STORAGE_KEY, NODE_STATE_STORAGE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +33,99 @@ def _get_backup_store(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
 def _get_task_queue(hass: HomeAssistant) -> dict[str, list[dict[str, Any]]]:
     domain_data = hass.data.setdefault(DOMAIN, {})
     return domain_data.setdefault("_node_task_queue", {})
+
+
+def _get_node_store_lock(hass: HomeAssistant) -> asyncio.Lock:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    lock = domain_data.get("_node_state_lock")
+    if lock is None:
+        lock = asyncio.Lock()
+        domain_data["_node_state_lock"] = lock
+    return lock
+
+
+def _get_node_store(hass: HomeAssistant) -> Any | None:
+    """Return or lazily construct the HA Store for ws_node backups and task queue."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if "_node_state_store" in domain_data:
+        return domain_data["_node_state_store"]
+    if getattr(hass, "config", None) is None:
+        return None
+    try:
+        from homeassistant.helpers.storage import Store
+    except ImportError:
+        return None
+    try:
+        store: Any = Store(hass, NODE_STATE_STORAGE_VERSION, NODE_STATE_STORAGE_KEY)
+    except (AttributeError, RuntimeError, TypeError) as err:
+        _LOGGER.debug("Skipping ws_node Store initialization: %s", err)
+        return None
+    domain_data["_node_state_store"] = store
+    return store
+
+
+async def async_load_node_store(hass: HomeAssistant) -> None:
+    """Load persisted node backups and queued tasks from HA Store once."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if domain_data.get("_node_state_loaded"):
+        return
+    async with _get_node_store_lock(hass):
+        if domain_data.get("_node_state_loaded"):
+            return
+        store = _get_node_store(hass)
+        if store is None:
+            return
+        try:
+            loaded = await store.async_load()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Failed to load ws_node Store: %s", err)
+            return
+        if isinstance(loaded, dict):
+            backups = _get_backup_store(hass)
+            raw_backups = loaded.get("backups")
+            if isinstance(raw_backups, dict):
+                for node_id, payload in raw_backups.items():
+                    nid = str(node_id).strip()
+                    if nid and isinstance(payload, dict) and nid not in backups:
+                        backups[nid] = payload
+            queue = _get_task_queue(hass)
+            raw_queue = loaded.get("task_queue")
+            if isinstance(raw_queue, dict):
+                for node_id, items in raw_queue.items():
+                    nid = str(node_id).strip()
+                    if nid and isinstance(items, list):
+                        valid = [item for item in items if isinstance(item, dict)]
+                        if valid:
+                            queue[nid] = valid + queue.get(nid, [])
+        domain_data["_node_state_loaded"] = True
+
+
+async def async_save_node_store(hass: HomeAssistant) -> None:
+    """Persist node backups and queued tasks to HA Store."""
+    store = _get_node_store(hass)
+    if store is None:
+        return
+    async with _get_node_store_lock(hass):
+        payload: dict[str, Any] = {
+            "backups": dict(_get_backup_store(hass)),
+            "task_queue": {
+                nid: list(items) for nid, items in _get_task_queue(hass).items() if items
+            },
+        }
+        try:
+            await store.async_save(payload)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Failed to persist ws_node Store: %s", err)
+
+
+def _schedule_node_store_save(hass: HomeAssistant) -> None:
+    """Best-effort async save trigger for synchronous queue callers."""
+    domain_data = hass.data.get(DOMAIN, {})
+    if "_node_state_store" not in domain_data:
+        return
+    create_task = getattr(hass, "async_create_task", None)
+    if callable(create_task):
+        create_task(async_save_node_store(hass))
 
 
 def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
@@ -62,6 +156,18 @@ def queue_task_for_node(hass: HomeAssistant, node_id: str, task: dict[str, Any])
     """Queue an incoming task for a node currently in ``sleeping_idle``."""
     queue = _get_task_queue(hass).setdefault(node_id, [])
     queue.append({**task, "queued_at": int(time.time())})
+    _schedule_node_store_save(hass)
+    return len(queue)
+
+
+async def async_queue_task_for_node(
+    hass: HomeAssistant, node_id: str, task: dict[str, Any]
+) -> int:
+    """Queue a task for a sleeping node and persist immediately to HA Store."""
+    await async_load_node_store(hass)
+    queue = _get_task_queue(hass).setdefault(node_id, [])
+    queue.append({**task, "queued_at": int(time.time())})
+    await async_save_node_store(hass)
     return len(queue)
 
 
@@ -159,12 +265,15 @@ class AgyNodeBackupView(HomeAssistantView):
         node_id = str(data.get("node_id") or "").strip()
         if not node_id:
             return web.json_response({"error": "missing node_id"}, status=400)
+        await async_load_node_store(self.hass)
         _get_backup_store(self.hass)[node_id] = data
+        await async_save_node_store(self.hass)
         return web.json_response({"ok": True, "node_id": node_id})
 
     async def get(self, request: web.Request) -> web.Response:
         if not _authorize_request(self.hass, request):
             return web.json_response({"error": "unauthorized"}, status=401)
+        await async_load_node_store(self.hass)
         node_id = request.query.get("node_id", "").strip()
         backup = _get_backup_store(self.hass).get(node_id)
         if backup is None:
@@ -188,9 +297,11 @@ class AgyNodeWebSocketView(HomeAssistantView):
         ws = web.WebSocketResponse(heartbeat=30.0)
         await ws.prepare(request)
         node_id = request.query.get("node_id", "android-unknown").strip()
+        await async_load_node_store(self.hass)
         record_node_state(self.hass, node_id, {"state": "online"})
         queued = _get_task_queue(self.hass).pop(node_id, [])
         if queued:
+            await async_save_node_store(self.hass)
             await ws.send_json({"type": "queued_tasks", "tasks": queued})
         try:
             async for msg in ws:

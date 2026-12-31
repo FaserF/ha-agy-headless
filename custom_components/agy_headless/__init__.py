@@ -67,7 +67,7 @@ from .pii_migration import async_sanitize_entry_and_registry
 from .services import async_register_services
 from .supervisor import async_ensure_supervisor, async_unload_supervisor
 from .ws_api import async_register_ws_api
-from .ws_node import async_register_node_views
+from .ws_node import async_load_node_store, async_register_node_views
 
 
 @dataclass
@@ -297,6 +297,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await async_register_services(hass)
     async_register_ws_api(hass)
+    await async_load_node_store(hass)
     async_register_node_views(hass)
     async_register_a2a_views(hass)
     async_setup_mcp_server(hass)

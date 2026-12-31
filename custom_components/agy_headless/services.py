@@ -15,6 +15,10 @@ from .router_service import async_register_router_service
 from .services_ai import async_register_ai_services
 from .services_auth import async_register_auth_services
 from .services_fleet import async_register_fleet_services
+from .services_handoff import (
+    async_execute_handoff_to_paseo,
+    select_paseo_candidate,
+)
 
 if TYPE_CHECKING:
     from . import AgyHeadlessRuntimeData
@@ -36,7 +40,6 @@ EVENT_TOS_ALERT = f"{DOMAIN}_tos_alert"
 EVENT_QUOTA_EXHAUSTED = f"{DOMAIN}_quota_exhausted"
 EVENT_ACCOUNT_SWITCHED = f"{DOMAIN}_account_switched"
 EVENT_ACCOUNT_REACTIVATED = f"{DOMAIN}_account_reactivated"
-EVENT_HANDOFF_TRIGGERED = f"{DOMAIN}_handoff_triggered"
 EVENT_UNFINISHED_TASK = f"{DOMAIN}_unfinished_task"
 EVENT_TASK_RESUMED = f"{DOMAIN}_task_resumed"
 
@@ -85,18 +88,19 @@ async def async_register_services(hass: HomeAssistant) -> None:
         entry_id = call.data.get("entry_id")
         reason = str(call.data.get("reason", "manual_handoff"))
         target_node = str(call.data.get("target_node", "dell"))
+        prompt_override = str(call.data.get("prompt") or "").strip()
+        session_id = str(call.data.get("session_id") or "").strip() or None
+        candidate = select_paseo_candidate(hass, target_node)
         for eid, rt in _iter_runtimes(hass, entry_id):
-            payload: dict[str, Any] = {
-                "entry_id": eid,
-                "reason": reason,
-                "target_node": target_node,
-                "active_account": (rt.quota_coordinator.data or {}).get(
-                    "active_account"
-                ),
-            }
-            hass.bus.async_fire(EVENT_HANDOFF_TRIGGERED, payload)
-            _LOGGER.info(
-                "Fired %s for entry %s -> %s", EVENT_HANDOFF_TRIGGERED, eid, target_node
+            await async_execute_handoff_to_paseo(
+                hass,
+                eid,
+                rt,
+                reason=reason,
+                target_node=target_node,
+                prompt_override=prompt_override,
+                session_id=session_id,
+                candidate=candidate,
             )
 
     async def _handle_resume(call: ServiceCall) -> None:
@@ -141,6 +145,8 @@ async def async_register_services(hass: HomeAssistant) -> None:
                     vol.Optional("entry_id"): cv.string,
                     vol.Optional("reason", default="quota_exhausted"): cv.string,
                     vol.Optional("target_node", default="dell"): cv.string,
+                    vol.Optional("prompt"): cv.string,
+                    vol.Optional("session_id"): cv.string,
                 }
             ),
         ),

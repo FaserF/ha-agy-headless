@@ -321,6 +321,8 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
                 "node": {"type": "string"},
                 "reason": {"type": "string", "default": "quota_exhausted"},
                 "target_node": {"type": "string", "default": "dell"},
+                "prompt": {"type": "string"},
+                "session_id": {"type": "string"},
             },
         },
         read_only=False,
@@ -332,6 +334,10 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
             "reason": str(args.get("reason") or "quota_exhausted"),
             "target_node": str(args.get("target_node") or "dell"),
         }
+        if args.get("prompt"):
+            payload["prompt"] = str(args["prompt"])
+        if args.get("session_id"):
+            payload["session_id"] = str(args["session_id"])
         if rts:
             payload["entry_id"] = rts[0][0]
         await hass.services.async_call(

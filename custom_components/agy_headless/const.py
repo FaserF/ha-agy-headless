@@ -184,6 +184,8 @@ POOL_STORAGE_VERSION = 1
 GITHUB_RELEASE_CACHE_SECONDS = 86400  # 24 hours max GitHub API query frequency
 GITHUB_STORAGE_KEY = "agy_headless_github_cache"
 GITHUB_STORAGE_VERSION = 1
+NODE_STATE_STORAGE_KEY = "agy_headless_node_state"
+NODE_STATE_STORAGE_VERSION = 1
 
 TOS_SIGNAL_REASONS = frozenset(
     {
