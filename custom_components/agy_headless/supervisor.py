@@ -432,6 +432,8 @@ async def async_ensure_supervisor(hass: HomeAssistant) -> AgyFleetSupervisorCoor
         return existing
     sup = AgyFleetSupervisorCoordinator(hass)
     domain_data["_supervisor"] = sup
+    if hasattr(sup, "async_add_listener") and getattr(hass, "loop", None) is not None:
+        domain_data["_supervisor_unsub"] = sup.async_add_listener(lambda: None)
     if not hass.services.has_service(DOMAIN, SERVICE_RUN_SUPERVISOR_TICK):
 
         async def _handle_tick(call: ServiceCall) -> dict[str, Any]:
@@ -454,8 +456,14 @@ async def async_ensure_supervisor(hass: HomeAssistant) -> AgyFleetSupervisorCoor
 async def async_unload_supervisor(hass: HomeAssistant) -> None:
     """Tear down singleton supervisor when the last agy_headless entry unloads."""
     domain_data = hass.data.get(DOMAIN, {})
-    if any(not str(k).startswith("_") for k in domain_data):
+    if any(
+        not str(k).startswith("_") and hasattr(v, "client")
+        for k, v in domain_data.items()
+    ):
         return
+    unsub = domain_data.pop("_supervisor_unsub", None)
+    if callable(unsub):
+        unsub()
     sup = domain_data.pop("_supervisor", None)
     if sup is not None and hasattr(sup, "async_shutdown"):
         await sup.async_shutdown()

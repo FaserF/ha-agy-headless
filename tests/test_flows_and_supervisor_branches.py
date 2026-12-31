@@ -261,11 +261,16 @@ async def test_supervisor_failover_reply_gate_and_retry_cap(monkeypatch) -> None
     k2 = [a["kind"] for a in (await sup.async_run_tick())["actions"]]
     assert "approval_required" in k2 and "auto_heal_transient" not in k2
     assert any(ev == f"{c.DOMAIN}_approval_required" for ev, _ in hass.bus._ev)
+    hass.loop = MagicMock(time=lambda: 0.0)
     s_ref = await sm.async_ensure_supervisor(hass)  # type: ignore[arg-type]
     assert await sm.async_ensure_supervisor(hass) is s_ref  # type: ignore[arg-type]
+    assert "_supervisor_unsub" in hass.data[c.DOMAIN]
+    hass.loop.call_at.assert_called()
     hass.data[c.DOMAIN].pop("e1")
+    hass.data[c.DOMAIN]["e1_non_runtime"] = object()
     await sm.async_unload_supervisor(hass)  # type: ignore[arg-type]
     assert "_supervisor" not in hass.data[c.DOMAIN]
+    assert "_supervisor_unsub" not in hass.data[c.DOMAIN]
 
 
 @pytest.mark.asyncio

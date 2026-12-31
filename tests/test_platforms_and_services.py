@@ -365,7 +365,16 @@ async def test_services_and_ai_services_matrix() -> None:
             patch(aio, return_value=sess),
             patch(cfg, return_value={}),
         ):
-            assert len((await _inv(hass, "list_servers"))["servers"]) == 2
+            servers_resp = (await _inv(hass, "list_servers"))["servers"]
+            assert len(servers_resp) == 2
+            assert all("api_token" not in s for s in servers_resp)
+            assert servers_resp[0]["has_api_token"] is True
+            assert servers_resp[1]["has_api_token"] is False
+            hass.data[DOMAIN]["stale_non_runtime"] = object()
+            rt1.client.async_sync_providers = AsyncMock(return_value={"ok": True})
+            rt2.client.async_sync_providers = AsyncMock(return_value={"ok": True})
+            await _inv(hass, "sync_providers")
+            hass.data[DOMAIN].pop("stale_non_runtime", None)
             await _inv(hass, "sync_cluster")
             sess.post.side_effect = RuntimeError("post err")
             await _inv(hass, "sync_integrations")
@@ -443,10 +452,12 @@ async def test_init_helpers_setup_and_unload() -> None:
     ):
         assert await init_mod.async_setup_entry(hass, entry) is True
         assert "e1" in hass.data[DOMAIN]
+        hass.data[DOMAIN]["_image_entity_e1"] = object()
         for c in entry._tasks:
             c.close()
         await init_mod._async_update_listener(hass, entry)
         hass.config_entries.async_reload.assert_awaited_once_with("e1")
         assert await init_mod.async_unload_entry(hass, entry) is True
         assert "e1" not in hass.data[DOMAIN]
+        assert "_image_entity_e1" not in hass.data[DOMAIN]
         p["async_unload_supervisor"].assert_awaited_once()

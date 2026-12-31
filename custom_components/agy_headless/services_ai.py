@@ -475,7 +475,7 @@ async def async_register_ai_services(
         restart_acp = bool(call.data.get("restart_acp", True))
         results: dict[str, Any] = {}
         for eid, rt in hass.data.get(DOMAIN, {}).items():
-            if str(eid).startswith("_"):
+            if str(eid).startswith("_") or not hasattr(rt, "client"):
                 continue
             if entry_id and eid != entry_id:
                 continue

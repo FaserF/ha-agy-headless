@@ -21,7 +21,7 @@ async def async_setup_entry(
     """Set up Antigravity Latest Generated Image entity."""
     rt = hass.data[DOMAIN][entry.entry_id]
     entity = AgyLatestGeneratedImage(hass, entry, rt)
-    hass.data[DOMAIN][f"{entry.entry_id}_image_entity"] = entity
+    hass.data[DOMAIN][f"_image_entity_{entry.entry_id}"] = entity
     async_add_entities([entity])
 
 

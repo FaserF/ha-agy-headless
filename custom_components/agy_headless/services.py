@@ -146,7 +146,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         ),
     )
 
-    async def _handle_list_servers(call: ServiceCall) -> dict[str, Any]:
+    async def _collect_servers(*, include_tokens: bool = False) -> list[dict[str, Any]]:
         from urllib.parse import quote
 
         from homeassistant.helpers import device_registry as dr
@@ -202,27 +202,31 @@ async def async_register_services(hass: HomeAssistant) -> None:
             is_online = (
                 bool(getattr(q_coord, "last_update_success", True)) if q_coord else True
             )
-            servers.append(
-                {
-                    "id": entry.entry_id,
-                    "name": entry.title or base_url or entry.entry_id,
-                    "instance_type": instance_type,
-                    "base_url": base_url,
-                    "status_url": status_url,
-                    "web_url": web_url,
-                    "visit_url": visit_url,
-                    "active_account": active_acc,
-                    "api_token": str(cfg.get("api_token") or ""),
-                    "is_online": is_online,
-                }
-            )
-        return {"servers": servers}
+            raw_token = str(cfg.get("api_token") or "")
+            item: dict[str, Any] = {
+                "id": entry.entry_id,
+                "name": entry.title or base_url or entry.entry_id,
+                "instance_type": instance_type,
+                "base_url": base_url,
+                "status_url": status_url,
+                "web_url": web_url,
+                "visit_url": visit_url,
+                "active_account": active_acc,
+                "has_api_token": bool(raw_token),
+                "is_online": is_online,
+            }
+            if include_tokens:
+                item["api_token"] = raw_token
+            servers.append(item)
+        return servers
+
+    async def _handle_list_servers(call: ServiceCall) -> dict[str, Any]:
+        return {"servers": await _collect_servers(include_tokens=False)}
 
     async def _handle_sync_cluster(call: ServiceCall) -> None:
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-        srv_resp = await _handle_list_servers(call)
-        servers = srv_resp.get("servers") or []
+        servers = await _collect_servers(include_tokens=True)
         if len(servers) < 2:
             return
         session = async_get_clientsession(hass)
@@ -281,8 +285,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         )
 
         discovered = _discover_companion_integrations(hass)
-        srv_resp = await _handle_list_servers(call)
-        servers = srv_resp.get("servers") or []
+        servers = await _collect_servers(include_tokens=True)
         session = async_get_clientsession(hass)
         for entry in hass.config_entries.async_entries(DOMAIN):
             cfg = {**discovered, **entry.data, **entry.options}

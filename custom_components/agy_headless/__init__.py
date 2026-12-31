@@ -311,7 +311,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         domain_data = hass.data.get(DOMAIN, {})
         domain_data.pop(entry.entry_id, None)
-        remaining = [k for k in domain_data if not str(k).startswith("_")]
+        domain_data.pop(f"_image_entity_{entry.entry_id}", None)
+        remaining = [
+            k
+            for k, v in domain_data.items()
+            if not str(k).startswith("_") and hasattr(v, "client")
+        ]
         if not remaining:
             from .quota_reset_watcher import async_unload_quota_reset_watcher
 
