@@ -113,26 +113,22 @@ async def async_register_ai_services(
     async def _handle_rotate_account(call: ServiceCall) -> dict[str, Any]:
         target = str(call.data.get("account") or "").strip()
         for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
+            pool = getattr(rt.quota_coordinator, "_account_pool", None)
+            if not target and pool is not None:
+                active = str((rt.quota_coordinator.data or {}).get("active_account") or "")
+                accts = getattr(pool, "accounts", None) or {}
+                target = next((em for em, info in accts.items() if em != active and isinstance(info, dict) and info.get("tos_healthy", True) and not info.get("quota_exhausted")), "")
             if target and hasattr(rt.client, "async_switch_account"):
-                pool = getattr(rt.quota_coordinator, "_account_pool", None)
                 if pool is not None and hasattr(pool, "claim_account"):
                     pool.claim_account(target, eid, ttl=300.0)
                 try:
-                    res = await rt.client.async_switch_account(
-                        target, reason="service_rotate"
-                    )
+                    res = await rt.client.async_switch_account(target, reason="service_rotate")
                 except TypeError:
                     res = await rt.client.async_switch_account(target)
                 await rt.quota_coordinator.async_force_refresh()
-                return {"ok": True, "entry_id": eid, "result": res}
+                return {"ok": True, "entry_id": eid, "target": target, "result": res}
             await rt.quota_coordinator.async_force_refresh()
-            return {
-                "ok": True,
-                "entry_id": eid,
-                "active_account": (rt.quota_coordinator.data or {}).get(
-                    "active_account"
-                ),
-            }
+            return {"ok": True, "rotated": False, "entry_id": eid, "active_account": (rt.quota_coordinator.data or {}).get("active_account")}
         return {"ok": False, "error": "no_instance"}
 
     async def _handle_new_ha_chat(call: ServiceCall) -> dict[str, Any]:

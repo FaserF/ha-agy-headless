@@ -23,7 +23,9 @@ class AgyReauthRepairFlow(RepairsFlow):
         """Prompt for OAuth JSON or API token to restore authentication."""
         errors: dict[str, str] = {}
         runtime = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
-        if user_input is not None and runtime is not None:
+        if runtime is None:
+            return self.async_abort(reason="node_unavailable")
+        if user_input is not None:
             oauth_json = str(user_input.get("oauth_json") or "").strip()
             try:
                 if oauth_json:

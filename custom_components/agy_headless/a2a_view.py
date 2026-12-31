@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
@@ -39,6 +41,21 @@ if TYPE_CHECKING:
     pass
 
 _LOGGER = logging.getLogger(__name__)
+_MAX_A2A_TASKS = 200
+_CACHED_VERSION: str | None = None
+
+
+def _get_integration_version() -> str:
+    global _CACHED_VERSION
+    if _CACHED_VERSION is not None:
+        return _CACHED_VERSION
+    manifest = Path(__file__).resolve().parent / "manifest.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        _CACHED_VERSION = str(data.get("version") or "0.0.0")
+    except (OSError, ValueError):
+        _CACHED_VERSION = "0.0.0"
+    return _CACHED_VERSION
 
 
 def _collect_allowed_tokens(hass: HomeAssistant) -> set[str]:
@@ -110,7 +127,7 @@ class AgyAgentCardView(HomeAssistantView):
             name="Antigravity Headless Fleet",
             description="Hardware- and quota-aware multi-node agent router and fleet supervisor.",
             url="/api/agy_headless/a2a",
-            version="1.2.2",
+            version=_get_integration_version(),
             skills=[
                 {"id": "agents/discover", "name": "Discover fleet agents"},
                 {"id": "agents/status", "name": "Get fleet health and quota status"},
@@ -191,6 +208,8 @@ class AgyA2AView(HomeAssistantView):
                 "result": res,
             }
             tasks_store[task_id] = record
+            while len(tasks_store) > _MAX_A2A_TASKS:
+                tasks_store.pop(next(iter(tasks_store)))
             return web.json_response(jsonrpc_result(req_id, record))
 
         if method == "tasks/get":
