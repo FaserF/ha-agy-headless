@@ -25,10 +25,12 @@ export async function subscribeState(host: { hass?: SubHass; [key: string]: any 
         } else if (ev?.type === "resume_failed") {
           const n = Array.isArray(ev?.data?.failed_session_ids) ? ev.data.failed_session_ids.length : 1;
           host._showToast?.(`Auto-resume failed for ${n} chat(s).`, "warn");
-        } else if (ev?.type === "tos_alert" && ev?.data?.email) {
-          host._showToast?.(`ToS issue detected on ${ev.data.email}.`, "err");
-        } else if (ev?.type === "account_reactivated" && ev?.data?.email) {
-          host._showToast?.(`Account recovered: ${ev.data.email}.`, "ok");
+        } else if (ev?.type === "tos_alert") {
+          const email = ev?.data?.email || ev?.data?.active_account;
+          if (email) host._showToast?.(`ToS issue detected on ${email}.`, "err");
+        } else if (ev?.type === "account_reactivated") {
+          const email = ev?.data?.email || ev?.data?.active_account;
+          if (email) host._showToast?.(`Account recovered: ${email}.`, "ok");
         }
       },
       { type: "agy_headless/subscribe_state" },

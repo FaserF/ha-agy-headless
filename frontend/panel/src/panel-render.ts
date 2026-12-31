@@ -189,7 +189,7 @@ export function renderPanel(host: any) {
                 draft: host._chatDraft, sending: host._chatSending, loading: host._fleetLoading, loadingHistory: host._historyLoading, dictating: host._dictating,
                 onTriageFilter: (f) => (host._fleetTriageFilter = f), onSourceFilter: (s) => (host._fleetSourceFilter = s),
                 onNodeFilter: (n) => (host._fleetNodeFilter = n), onSearch: (q) => (host._sessionSearch = q),
-                onSelectSession: (s) => { if (s.node_entry_id) host._selectedEntryId = s.node_entry_id; void host._selectSession(s.session_id); },
+                onSelectSession: (s) => { if (s.node_entry_id) host._selectedEntryId = s.node_entry_id; void host._selectSession(s.session_id, s.source); },
                 onToggleSwarm: (id) => host._toggleSwarm(id),
                 onAnswerOption: (s, idx, label) => void host._answerFleet(s, { option_indices: [idx], text: label }),
                 onApprove: (s, ok) => void host._answerFleet(s, { approve: ok }),
@@ -326,7 +326,7 @@ export function renderPanel(host: any) {
                       },
                       onAddMcp: () => {
                         const target = host._adminMcpTarget.trim();
-                        void host._runAdminAction("mcp_add", { name: host._adminMcpName.trim(), target }, inst?.entry_id);
+                        void host._runAdminAction("mcp_add", { name: host._adminMcpName.trim(), type: host._adminMcpType, target }, inst?.entry_id);
                         host._adminMcpName = "";
                         host._adminMcpTarget = "";
                       },

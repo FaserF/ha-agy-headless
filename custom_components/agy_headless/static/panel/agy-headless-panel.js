@@ -11870,7 +11870,7 @@ Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_
 var e2 = {
 	name: "Antigravity Headless",
 	domain: "agy_headless",
-	version: "1.7.1-dev0",
+	version: "1.8.2-dev0",
 	githubRepo: "",
 	documentation: "https://faserf.github.io/ha-agy-headless/",
 	issueTracker: "https://github.com/FaserF/ha-agy-headless/issues",
@@ -12778,7 +12778,13 @@ async function a4(e) {
 			} else if (t?.type === "resume_failed") {
 				let n = Array.isArray(t?.data?.failed_session_ids) ? t.data.failed_session_ids.length : 1;
 				e._showToast?.(`Auto-resume failed for ${n} chat(s).`, "warn");
-			} else t?.type === "tos_alert" && t?.data?.email ? e._showToast?.(`ToS issue detected on ${t.data.email}.`, "err") : t?.type === "account_reactivated" && t?.data?.email && e._showToast?.(`Account recovered: ${t.data.email}.`, "ok");
+			} else if (t?.type === "tos_alert") {
+				let n = t?.data?.email || t?.data?.active_account;
+				n && e._showToast?.(`ToS issue detected on ${n}.`, "err");
+			} else if (t?.type === "account_reactivated") {
+				let n = t?.data?.email || t?.data?.active_account;
+				n && e._showToast?.(`Account recovered: ${n}.`, "ok");
+			}
 		}, { type: "agy_headless/subscribe_state" });
 	} catch {
 		e._stateUnsub = void 0;
@@ -12951,7 +12957,7 @@ async function m4(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
-			await e.hass.callService("agy_headless", "switch_account", { entry_id: t }), e._msg = "Account switch requested.", await e._load(!0);
+			await e.hass.callService("agy_headless", "rotate_account", { entry_id: t }), e._msg = "Account rotation requested.", await e._load(!0);
 		} catch (t) {
 			e._err = `Switch failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -15008,7 +15014,7 @@ function rb(e) {
 			onNodeFilter: (t) => e._fleetNodeFilter = t,
 			onSearch: (t) => e._sessionSearch = t,
 			onSelectSession: (t) => {
-				t.node_entry_id && (e._selectedEntryId = t.node_entry_id), e._selectSession(t.session_id);
+				t.node_entry_id && (e._selectedEntryId = t.node_entry_id), e._selectSession(t.session_id, t.source);
 			},
 			onToggleSwarm: (t) => e._toggleSwarm(t),
 			onAnswerOption: (t, n, r) => void e._answerFleet(t, {
@@ -15139,6 +15145,7 @@ function rb(e) {
 			let n = e._adminMcpTarget.trim();
 			e._runAdminAction("mcp_add", {
 				name: e._adminMcpName.trim(),
+				type: e._adminMcpType,
 				target: n
 			}, t?.entry_id), e._adminMcpName = "", e._adminMcpTarget = "";
 		},
@@ -15364,8 +15371,71 @@ function rb(e) {
 	})}
   `;
 }
+// panel/src/panel-chat-actions.ts
+async function ib(e) {
+	let t = e._activeInst, n = e._chatDraft.trim();
+	if (!e.hass || !t || !n || e._chatSending) return;
+	let r = (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
+		hour: "2-digit",
+		minute: "2-digit"
+	}), i = `u-${Date.now()}`, a = String(e._activeSessionId || "").trim(), o = a ? (e._fleetSessions ?? []).find((e) => e.session_id === a) : void 0;
+	e._messages = [...e._messages, {
+		id: i,
+		role: "user",
+		author: "You",
+		text: n,
+		timestamp: r,
+		status: "sending"
+	}], e._chatDraft = "", e._chatSending = !0;
+	try {
+		let s = "";
+		if (o?.pending_question) {
+			let r = await e.hass.callWS({
+				type: "agy_headless/answer_session",
+				session_id: o.session_id,
+				entry_id: o.node_entry_id || t.entry_id,
+				source: o.source,
+				text: n
+			});
+			if (r?.ok === !1) throw Error(r.error || "Answer failed");
+			s = String(r?.output || r?.response || "");
+		} else if (a && (!o || o.source === "agy")) {
+			let r = await e.hass.callWS({
+				type: "agy_headless/send_prompt",
+				entry_id: o?.node_entry_id || t.entry_id,
+				session_id: a,
+				prompt: n
+			});
+			if (r?.ok === !1) throw Error(r.error || "Send failed");
+			s = String(r?.output || r?.response || r?.text || "");
+		} else await e.hass.callService("agy_headless", "dispatch_thread", {
+			entry_id: t.entry_id,
+			title: "Panel Dispatch",
+			prompt: n
+		});
+		e._messages = e._messages.map((e) => e.id === i ? {
+			...e,
+			status: "sent"
+		} : e), await e._load(!0);
+		let c = s || (a ? "" : e._activeInst?.last_task_summary);
+		c && (e._messages = [...e._messages, {
+			id: `a-${Date.now()}`,
+			role: "assistant",
+			author: "Antigravity",
+			text: c,
+			timestamp: r
+		}]);
+	} catch (t) {
+		e._messages = e._messages.map((e) => e.id === i ? {
+			...e,
+			status: "error"
+		} : e), e._err = `Dispatch failed: ${t instanceof Error ? t.message : String(t)}`;
+	} finally {
+		e._chatSending = !1;
+	}
+}
 // panel/src/panel-session-actions.ts
-async function ib(e, t) {
+async function ab(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) {
 		e._sessionsLoading = !0;
@@ -15395,7 +15465,7 @@ async function ib(e, t) {
 		}
 	}
 }
-function ab() {
+function ob() {
 	return {
 		needs_input: 0,
 		waiting_approval: 0,
@@ -15408,12 +15478,12 @@ function ab() {
 		total: 0
 	};
 }
-function ob(e) {
-	let t = ab();
+function sb(e) {
+	let t = ob();
 	for (let n of e) n.archived || n.triage_state === "archived" ? t.archived += 1 : t.total += 1, n.triage_state in t && n.triage_state !== "archived" && (t[n.triage_state] += 1);
 	return t;
 }
-async function sb(e) {
+async function cb(e) {
 	if (e.hass) {
 		e._fleetLoading = !0;
 		try {
@@ -15422,9 +15492,9 @@ async function sb(e) {
 				include_archived: !0,
 				limit: 200
 			}), n = Array.isArray(t?.sessions) ? t.sessions : [];
-			e._fleetSessions = n, e._fleetCounts = t?.counts ?? ob(n);
+			e._fleetSessions = n, e._fleetCounts = t?.counts ?? sb(n);
 		} catch {
-			await ib(e);
+			await ab(e);
 			let t = (e._sessions || []).map((t) => ({
 				session_id: t.id,
 				id: t.id,
@@ -15439,13 +15509,13 @@ async function sb(e) {
 				pinned: t.pinned,
 				child_session_ids: []
 			}));
-			e._fleetSessions = t, e._fleetCounts = ob(t);
+			e._fleetSessions = t, e._fleetCounts = sb(t);
 		} finally {
 			e._fleetLoading = !1;
 		}
 	}
 }
-async function cb(e) {
+async function lb(e) {
 	let t = e.hass?.connection?.subscribeMessage;
 	if (t && !e._fleetUnsub) try {
 		e._fleetUnsub = await t((t) => {
@@ -15455,14 +15525,14 @@ async function cb(e) {
 					n,
 					...r.slice(i + 1)
 				] : [n, ...r];
-				e._fleetSessions = a, e._fleetCounts = t.counts ?? ob(a);
+				e._fleetSessions = a, e._fleetCounts = t.counts ?? sb(a);
 			}
 		}, { type: "agy_headless/subscribe_fleet" });
 	} catch {
 		e._fleetUnsub = void 0;
 	}
 }
-async function lb(e, t, n) {
+async function ub(e, t, n) {
 	if (e.hass) try {
 		let r = await e.hass.callWS({
 			type: "agy_headless/answer_session",
@@ -15471,12 +15541,12 @@ async function lb(e, t, n) {
 			source: t.source,
 			...n
 		});
-		r?.ok === !1 ? e._err = r.error || "Answer failed." : await sb(e);
+		r?.ok === !1 ? e._err = r.error || "Answer failed." : await cb(e);
 	} catch (t) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function ub(e, t, n, r) {
+async function db(e, t, n, r) {
 	if (e.hass) try {
 		let i = await e.hass.callWS({
 			type: "agy_headless/session_lifecycle",
@@ -15486,35 +15556,45 @@ async function ub(e, t, n, r) {
 			source: t.source,
 			...r
 		});
-		i?.ok === !1 ? e._err = i.error || `Action ${n} failed.` : await sb(e);
+		i?.ok === !1 ? e._err = i.error || `Action ${n} failed.` : await cb(e);
 	} catch (t) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function db(e, t) {
-	e._activeSessionId = t;
-	let n = e._activeInst;
-	if (!e.hass || !n || !t) {
+async function fb(e, t, n) {
+	if (e._activeSessionId = t, n && n !== "agy") {
+		let r = (e._fleetSessions ?? []).find((e) => e.session_id === t);
+		e._readOnlyActive = !0, e._historyLoading = !1, e._messages = r?.summary ? [{
+			id: `f-${t}`,
+			role: "assistant",
+			author: n,
+			text: r.summary,
+			timestamp: ""
+		}] : [];
+		return;
+	}
+	let r = e._activeInst;
+	if (!e.hass || !r || !t) {
 		e._messages = [], e._readOnlyActive = !1;
 		return;
 	}
-	let r = e._sessions.find((e) => e.id === t);
-	e._readOnlyActive = !!r?.readOnly, e._historyLoading = !0, e._messages = [];
+	let i = e._sessions.find((e) => e.id === t);
+	e._readOnlyActive = !!i?.readOnly, e._historyLoading = !0, e._messages = [];
 	try {
-		let i = await e.hass.callWS({
+		let n = await e.hass.callWS({
 			type: "agy_headless/session_history",
-			entry_id: n.entry_id,
+			entry_id: r.entry_id,
 			session_id: t,
 			limit: 200
 		});
-		e._readOnlyActive = !!(i?.read_only ?? r?.readOnly), e._messages = Array.isArray(i?.messages) ? i.messages : [];
+		e._readOnlyActive = !!(n?.read_only ?? i?.readOnly), e._messages = Array.isArray(n?.messages) ? n.messages : [];
 	} catch (t) {
 		e._err = `Failed to load chat history: ${t instanceof Error ? t.message : String(t)}`;
 	} finally {
 		e._historyLoading = !1;
 	}
 }
-async function fb(e, t, n, r) {
+async function pb(e, t, n, r) {
 	let i = e._activeInst;
 	if (e.hass && i && (t !== "delete" || globalThis.confirm?.("Delete this conversation?"))) try {
 		let a = await e.hass.callWS({
@@ -15529,7 +15609,7 @@ async function fb(e, t, n, r) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function pb(e, t) {
+async function mb(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t && !e._switchingEmail) {
 		e._switchingEmail = t, e._err = "", e._setBusyAction?.({
@@ -15560,7 +15640,7 @@ async function pb(e, t) {
 		}
 	}
 }
-async function mb(e, t) {
+async function hb(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t && globalThis.confirm?.(`Remove Google account ${t} from ${n.name}?`)) {
 		e._switchingEmail = t, e._err = "";
@@ -15578,7 +15658,7 @@ async function mb(e, t) {
 		}
 	}
 }
-async function hb(e) {
+async function gb(e) {
 	let t = e._activeInst;
 	if (e.hass && t) {
 		e._busy = !0;
@@ -15596,7 +15676,7 @@ async function hb(e) {
 		}
 	}
 }
-async function gb(e, t) {
+async function _b(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) try {
 		let r = await e.hass.callWS({
@@ -15609,7 +15689,7 @@ async function gb(e, t) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function _b(e) {
+async function e8(e) {
 	let t = e._activeInst;
 	if (e.hass && t) try {
 		let n = await e.hass.callWS({
@@ -15619,11 +15699,11 @@ async function _b(e) {
 		n?.summary && (e._usage = n.summary);
 	} catch {}
 }
-function e8(e) {
+function t8(e) {
 	let t = new Blob([JSON.stringify(e._usage ?? {}, null, 2)], { type: "application/json" }), n = URL.createObjectURL(t), r = document.createElement("a");
 	r.href = n, r.download = `antigravity-usage-${e._activeInst?.name || "node"}.json`, r.click(), URL.revokeObjectURL(n);
 }
-async function t8(e) {
+async function n8(e) {
 	let t = e._activeInst;
 	if (e.hass && t) {
 		e._oauthOpen = !0, e._oauthError = "", e._oauthUrl = "", e._oauthCode = "", e._oauthStatus = "Generating Google OAuth sign-in link…", e._oauthBusy = !0;
@@ -15641,7 +15721,7 @@ async function t8(e) {
 		}
 	}
 }
-async function n8(e) {
+async function r8(e) {
 	let t = e._activeInst, n = e._oauthCode.trim();
 	if (e.hass && t && n) {
 		e._oauthBusy = !0, e._oauthError = "";
@@ -15660,7 +15740,7 @@ async function n8(e) {
 		}
 	}
 }
-async function r8(e, t) {
+async function i8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) {
 		e._quotanapLoading = !0;
@@ -15682,7 +15762,7 @@ async function r8(e, t) {
 		}
 	}
 }
-async function i8(e, t) {
+async function a8(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -15697,7 +15777,7 @@ async function i8(e, t) {
 		}
 	}
 }
-async function a8(e, t) {
+async function o8(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -15709,7 +15789,7 @@ async function a8(e, t) {
 		}
 	}
 }
-async function o8(e, t) {
+async function s8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t) {
 		e._busy = !0, e._err = "";
@@ -15725,47 +15805,6 @@ async function o8(e, t) {
 		} finally {
 			e._busy = !1;
 		}
-	}
-}
-async function s8(e) {
-	let t = e._activeInst, n = e._chatDraft.trim();
-	if (!e.hass || !t || !n || e._chatSending) return;
-	let r = (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
-		hour: "2-digit",
-		minute: "2-digit"
-	}), i = `u-${Date.now()}`;
-	e._messages = [...e._messages, {
-		id: i,
-		role: "user",
-		author: "You",
-		text: n,
-		timestamp: r,
-		status: "sending"
-	}], e._chatDraft = "", e._chatSending = !0;
-	try {
-		await e.hass.callService("agy_headless", "dispatch_thread", {
-			entry_id: t.entry_id,
-			title: "Panel Dispatch",
-			prompt: n
-		}), e._messages = e._messages.map((e) => e.id === i ? {
-			...e,
-			status: "sent"
-		} : e), await e._load();
-		let a = e._activeInst?.last_task_summary;
-		a && (e._messages = [...e._messages, {
-			id: `a-${Date.now()}`,
-			role: "assistant",
-			author: "Antigravity",
-			text: a,
-			timestamp: r
-		}]);
-	} catch (t) {
-		e._messages = e._messages.map((e) => e.id === i ? {
-			...e,
-			status: "error"
-		} : e), e._err = `Dispatch failed: ${t instanceof Error ? t.message : String(t)}`;
-	} finally {
-		e._chatSending = !1;
 	}
 }
 // panel/src/panel-styles.ts
@@ -16049,7 +16088,7 @@ var c8 = [
   `
 ], l8 = class extends k {
 	constructor(...e) {
-		super(...e), this._tab = "overview", this._chatSubTab = "fleet", this._fleetSessions = [], this._fleetCounts = ab(), this._fleetLoading = !1, this._fleetTriageFilter = "all", this._fleetSourceFilter = "all", this._fleetNodeFilter = "", this._expandedSwarms = /* @__PURE__ */ new Set(), this._dictating = !1, this._toastTimer = new i4(), this._busyAction = null, this._quotaSubTab = "pool", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
+		super(...e), this._tab = "overview", this._chatSubTab = "fleet", this._fleetSessions = [], this._fleetCounts = ob(), this._fleetLoading = !1, this._fleetTriageFilter = "all", this._fleetSourceFilter = "all", this._fleetNodeFilter = "", this._expandedSwarms = /* @__PURE__ */ new Set(), this._dictating = !1, this._toastTimer = new i4(), this._busyAction = null, this._quotaSubTab = "pool", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
 			(e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && (e.preventDefault(), this._cmdOpen = !this._cmdOpen, this._cmdQuery = "");
 		}, this._about = {
 			subTab: "overview",
@@ -16093,7 +16132,7 @@ var c8 = [
 		super.disconnectedCallback(), globalThis.window?.removeEventListener("keydown", this._onKeyDown), this._searchTimer &&= (globalThis.clearTimeout(this._searchTimer), void 0), this._scrollChrome?.detach(), this._silentRefresh?.stop(), this._fleetUnsub?.(), this._fleetUnsub = void 0, this._stateUnsub?.(), this._stateUnsub = void 0, this._toastTimer.clear(), o2(this, null);
 	}
 	willUpdate(e) {
-		e.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading && this._loadConfig(this._preferredEntryId), e.has("hass") && this.hass && !this._snap && !this._busy && (this._load(!1), this._loadFleetSessions(), cb(this), a4(this));
+		e.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading && this._loadConfig(this._preferredEntryId), e.has("hass") && this.hass && !this._snap && !this._busy && (this._load(!1), this._loadFleetSessions(), lb(this), a4(this));
 	}
 	_showToast(e, t = "ok") {
 		t === "err" ? (this._err = e, this._msg = "") : (this._msg = e, this._err = ""), this._toastTimer.show(() => {
@@ -16107,13 +16146,13 @@ var c8 = [
 		return d4(this, e);
 	}
 	_loadFleetSessions() {
-		return sb(this);
+		return cb(this);
 	}
 	_answerFleet(e, t) {
-		return lb(this, e, t);
+		return ub(this, e, t);
 	}
 	_fleetLifecycle(e, t) {
-		return ub(this, e, t);
+		return db(this, e, t);
 	}
 	_toggleSwarm(e) {
 		let t = new Set(this._expandedSwarms);
@@ -16129,10 +16168,10 @@ var c8 = [
 		}, t.onend = () => this._dictating = !1, t.onerror = () => this._dictating = !1, t.start();
 	}
 	_loadSessions(e) {
-		return ib(this, e);
+		return ab(this, e);
 	}
-	_selectSession(e) {
-		return db(this, e);
+	_selectSession(e, t) {
+		return fb(this, e, t);
 	}
 	_onSessionSearchChange(e) {
 		this._sessionSearch = e, this._searchTimer && globalThis.clearTimeout(this._searchTimer), this._searchTimer = globalThis.setTimeout(() => void this._loadSessions(e), 250);
@@ -16142,46 +16181,46 @@ var c8 = [
 		t.has(e) ? t.delete(e) : t.add(e), this._collapsedGroups = t;
 	}
 	_sessionAction(e, t, n) {
-		return fb(this, e, t, n);
+		return pb(this, e, t, n);
 	}
 	_switchAccount(e) {
-		return pb(this, e);
-	}
-	_logoutAccount(e) {
 		return mb(this, e);
 	}
+	_logoutAccount(e) {
+		return hb(this, e);
+	}
 	_forceUpdateAgy() {
-		return hb(this);
+		return gb(this);
 	}
 	_updateRuntimeSetting(e) {
-		return gb(this, e);
+		return _b(this, e);
 	}
 	_loadUsage() {
-		return _b(this);
+		return e8(this);
 	}
 	_exportUsage() {
-		e8(this);
+		t8(this);
 	}
 	_openOAuthModal() {
-		return t8(this);
-	}
-	_submitOAuthCode() {
 		return n8(this);
 	}
-	_loadQuotaNap(e) {
-		return r8(this, e);
+	_submitOAuthCode() {
+		return r8(this);
 	}
-	_refreshQuota(e) {
+	_loadQuotaNap(e) {
 		return i8(this, e);
 	}
-	_restartInstance(e) {
+	_refreshQuota(e) {
 		return a8(this, e);
 	}
-	_compactSession(e) {
+	_restartInstance(e) {
 		return o8(this, e);
 	}
+	_compactSession(e) {
+		return s8(this, e);
+	}
 	_sendPrompt() {
-		return s8(this);
+		return ib(this);
 	}
 	_cycleTheme() {
 		let e = cv(), t = av[(av.findIndex((t) => t.id === e) + 1) % av.length];

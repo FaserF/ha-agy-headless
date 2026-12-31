@@ -54,14 +54,14 @@ describe("agy-headless-panel", () => {
             instance_type: "remote",
             healthy: true,
             version: "1.5.32",
-            active_account: "juzzorneding@gmail.com",
+            active_account: "alpha@example.com",
             quota_exhausted: true,
             tos_status: "rate_limited",
             healthy_accounts: 1,
             total_accounts: 2,
             accounts: [
               {
-                email: "juzzorneding@gmail.com",
+                email: "alpha@example.com",
                 active: true,
                 status: "quota_exhausted",
                 rate_limited: true,
@@ -94,7 +94,7 @@ describe("agy-headless-panel", () => {
     expect(root.querySelector(".ha-hero-value")?.textContent).toContain("Online");
     expect(root.querySelector(".mobile-theme-btn")).not.toBeNull();
     expect(root.textContent).toContain("Active Account Quota");
-    expect(root.textContent).toContain("juzzorneding@gmail.com");
+    expect(root.textContent).toContain("alpha@example.com");
     expect(root.textContent).not.toContain("Available in now");
 
     el.remove();
@@ -113,7 +113,7 @@ describe("agy-headless-panel", () => {
             healthy: true,
             busy: true,
             version: "1.4.0",
-            active_account: "fmseitz98@gmail.com",
+            active_account: "primary@example.com",
             quota_exhausted: false,
             healthy_accounts: 1,
             total_accounts: 2,
@@ -121,7 +121,7 @@ describe("agy-headless-panel", () => {
             cluster_summary: { peer_count: 1, last_sync_ts: Math.floor(Date.now() / 1000) - 60 },
             accounts: [
               {
-                email: "fmseitz98@gmail.com",
+                email: "primary@example.com",
                 active: true,
                 status: "ok",
                 quota_pct: 96,
@@ -147,7 +147,7 @@ describe("agy-headless-panel", () => {
             healthy: true,
             busy: false,
             version: "1.4.0",
-            active_account: "fmseitz98@gmail.com",
+            active_account: "primary@example.com",
             healthy_accounts: 1,
             total_accounts: 2,
             accounts: [],
@@ -161,9 +161,9 @@ describe("agy-headless-panel", () => {
           exhausted_accounts: 1,
           tos_banned_accounts: 0,
           expired_tokens: 1,
-          shared_accounts: { "fmseitz98@gmail.com": ["Home Assistant", "Oracle VM"] },
+          shared_accounts: { "primary@example.com": ["Home Assistant", "Oracle VM"] },
           auth_error_nodes: ["Home Assistant"],
-          usage_by_email: { "fmseitz98@gmail.com": ["Home Assistant", "Oracle VM"] },
+          usage_by_email: { "primary@example.com": ["Home Assistant", "Oracle VM"] },
           next_reset_at: "2099-01-01T00:00:00Z",
           next_reset_email: "old@example.com",
         },
