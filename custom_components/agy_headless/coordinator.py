@@ -470,7 +470,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             return data
         except RateLimitedError as err:
             payload: dict[str, Any] = {
-                "tos_status": "rate_limited", "tos_healthy": False,
+                "tos_status": "rate_limited", "tos_healthy": True,
                 "quota_exhausted": True, "gemini_rem": 0.0,
                 "backoff_state": "paused", "reason": str(err),
                 "last_probe": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

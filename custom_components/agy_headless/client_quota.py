@@ -119,6 +119,7 @@ def _normalize_account_entry(
         "tos_reason_detail": info.get("tos_reason_detail"),
         "tos_next_recheck_ts": info.get("tos_next_recheck_ts"),
         "tos_recheck_count": info.get("tos_recheck_count"),
+        "tos_confirmed_ban": info.get("tos_confirmed_ban"),
         "quota_exhausted": bool(info.get("quota_exhausted", False)),
         "eligible": bool(info.get("eligible", True)),
         "subscription": info.get("subscription"),

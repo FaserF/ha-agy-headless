@@ -126,23 +126,20 @@ class AccountPoolCache:
                     continue
                 merged[k] = v
 
-            # A confirmed ToS ban must NEVER be downgraded by a quota-only 100% snapshot.
-            incoming_unbanned = (
-                info_ts > prev_ts
-                and str(info.get("tos_status") or "").lower() == "unbanned"
+            # Confirmed ToS ban must not be masked by quota-only 100%,
+            # but explicit "unbanned" or fresh local tos_confirmed_ban=False clears stale latches.
+            inc_st = str(info.get("tos_status") or "").strip().lower()
+            inc_local_ok = (
+                not incoming_stale and info.get("tos_healthy") is True
+                and info.get("tos_confirmed_ban") is False
+                and str(info.get("quota_source") or "").strip().lower() == "local"
+                and inc_st in {"ok", "unbanned"}
             )
+            incoming_unbanned = info_ts > prev_ts and (inc_st == "unbanned" or inc_local_ok)
             if prev_tos_ban and not incoming_tos_ban and not incoming_unbanned:
-                merged["tos_healthy"] = False
-                merged["tos_status"] = prev.get("tos_status") or "tos_violation"
-                merged["eligible"] = False
-                merged["quota_exhausted"] = True
-                merged["gemini_rem"] = 0.0
+                merged.update({"tos_healthy": False, "tos_status": prev.get("tos_status") or "tos_violation", "eligible": False, "quota_exhausted": True, "gemini_rem": 0.0})
             elif incoming_unbanned:
-                merged["tos_healthy"] = True
-                merged["tos_status"] = "unbanned"
-                merged["tos_source_account"] = None
-                merged["tos_appeal_url"] = None
-                merged["quota_exhausted"] = False
+                merged.update({"tos_healthy": True, "tos_status": "ok" if inc_st == "ok" else "unbanned", "tos_source_account": None, "tos_appeal_url": None, "tos_reason_detail": None, "tos_next_recheck_ts": None, "tos_recheck_count": 0, "tos_confirmed_ban": False, "quota_exhausted": bool(info.get("quota_exhausted", False))})
                 unban_sources: set[str] = getattr(self, "_recent_unbans", set())
                 unban_sources.add(email.lower())
                 self._recent_unbans = unban_sources

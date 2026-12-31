@@ -28,6 +28,11 @@ _CLEARABLE_FIELDS = frozenset(
         "claude_weekly_rem",
         "family_group",
         "tos_source_account",
+        "tos_appeal_url",
+        "tos_reason_detail",
+        "tos_next_recheck_ts",
+        "tos_recheck_count",
+        "tos_confirmed_ban",
     }
 )
 
