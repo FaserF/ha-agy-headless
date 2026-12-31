@@ -1,12 +1,12 @@
-"""Fleet services for Antigravity Headless."""
+"""Fleet session services for Antigravity Headless."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
@@ -14,142 +14,177 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_register_fleet_services(hass: HomeAssistant) -> None:
-    """Register fleet management services."""
+def _resolve_runtime(hass: HomeAssistant, entry_id: str | None) -> Any | None:
+    """Resolve explicit entry_id runtime or fall back to the first loaded instance."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    if entry_id:
+        rt = domain_data.get(entry_id)
+        return rt if rt is not None and hasattr(rt, "client") else None
+    for key, rt in domain_data.items():
+        if not str(key).startswith("_") and hasattr(rt, "client"):
+            return rt
+    return None
 
-    async def async_answer_session(call: ServiceCall) -> Any:
+
+async def async_register_fleet_services(hass: HomeAssistant) -> None:
+    """Register fleet session management services."""
+
+    async def async_answer_session(call: ServiceCall) -> None:
         """Handle answer_session service call."""
-        session_id = call.data.get("session_id")
-        entry_id = call.data.get("entry_id")
+        session_id = str(call.data.get("session_id") or "").strip()
+        if not session_id:
+            return
+        entry_id = str(call.data.get("entry_id") or "").strip() or None
         text = call.data.get("text")
         option_indices = call.data.get("option_indices")
-        approve = call.data.get("approve", False)
-        mode = call.data.get("mode", "")
-        model = call.data.get("model", "")
+        approve = bool(call.data.get("approve", False))
+        mode = str(call.data.get("mode") or "")
+        model = str(call.data.get("model") or "")
 
-        if not session_id:
-            return
-
-        # Route to daemon POST api/sessions/{sid}/answer
-        rt = hass.data.get(DOMAIN, {}).get(entry_id) if entry_id else None
-        if rt and hasattr(rt, "client"):
+        rt = _resolve_runtime(hass, entry_id)
+        if rt is not None:
+            data: dict[str, Any] = {}
+            if text:
+                data["text"] = text
+            if option_indices:
+                data["option_indices"] = option_indices
+            if "approve" in call.data:
+                data["approve"] = approve
+            if mode:
+                data["mode"] = mode
+            if model:
+                data["model"] = model
             try:
-                data = {}
-                if text:
-                    data["text"] = text
-                if option_indices:
-                    data["option_indices"] = option_indices
-                if approve:
-                    data["approve"] = approve
-                if mode:
-                    data["mode"] = mode
-                if model:
-                    data["model"] = model
-
                 await rt.client.async_scrum_request(
-                    "POST", f"api/sessions/{session_id}/answer", json=data
+                    "POST", f"api/sessions/{session_id}/answer", payload=data
                 )
-            except Exception as e:  # 404/older daemon fallback
-                _LOGGER.debug("Daemon answer failed, trying async_run_prompt fallback: %s", e)
-                # Fallback: async_run_prompt
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Daemon answer failed, trying async_run_prompt fallback: %s", err
+                )
+                fallback_prompt = str(
+                    text or ("Approved." if approve else "Rejected.")
+                )
                 try:
-                    await rt.async_run_prompt(
+                    await rt.client.async_run_prompt(
+                        prompt=fallback_prompt,
                         session_id=session_id,
-                        prompt_text=text or "",
-                        option_indices=option_indices,
-                        approve=approve,
-                        mode=mode,
-                        model=model,
+                        model=model or None,
                     )
-                except Exception:
-                    _LOGGER.warning("Fallback async_run_prompt also failed")
+                except Exception as fb_err:  # noqa: BLE001
+                    _LOGGER.warning("Fallback async_run_prompt also failed: %s", fb_err)
 
-        # Notify tracker resolution if applicable
-        from .const import DOMAIN as DOMAIN2
+        hass.bus.async_fire(
+            f"{DOMAIN}_session_resolved",
+            {"session_id": session_id, "entry_id": entry_id or ""},
+        )
 
-        tracker = hass.data.get(DOMAIN2, {}).get("_fleet_tracker")
-        if tracker and session_id:
-            tracker.resolve_session(session_id)
-
-    async def async_stop_session(call: ServiceCall) -> Any:
-        """Handle stop_session service call."""
-        session_id = call.data.get("session_id")
-        entry_id = call.data.get("entry_id")
-
+    async def async_stop_session(call: ServiceCall) -> None:
+        """Handle stop_session service call (cancels active session run)."""
+        session_id = str(call.data.get("session_id") or "").strip()
         if not session_id:
             return
-
-        rt = hass.data.get(DOMAIN, {}).get(entry_id) if entry_id else None
-        if rt and hasattr(rt, "client"):
+        entry_id = str(call.data.get("entry_id") or "").strip() or None
+        rt = _resolve_runtime(hass, entry_id)
+        if rt is not None:
             try:
                 await rt.client.async_scrum_request(
-                    "POST", f"api/sessions/{session_id}/stop"
+                    "POST", f"api/sessions/{session_id}/cancel"
                 )
-            except Exception as e:
-                _LOGGER.debug("Error stopping session: %s", e)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Error stopping session %s: %s", session_id, err)
 
-        # Notify tracker
-        tracker = hass.data.get(DOMAIN).get("_fleet_tracker")
-        if tracker and session_id:
-            tracker.resolve_session(session_id)
-
-    async def async_archive_session(call: ServiceCall) -> Any:
+    async def async_archive_session(call: ServiceCall) -> None:
         """Handle archive_session service call."""
-        session_id = call.data.get("session_id")
-        entry_id = call.data.get("entry_id")
-        action = call.data.get("action", "archive")  # "archive" or "unarchive"
-
+        session_id = str(call.data.get("session_id") or "").strip()
         if not session_id:
             return
-
-        rt = hass.data.get(DOMAIN, {}).get(entry_id) if entry_id else None
-        if rt and hasattr(rt, "client"):
+        entry_id = str(call.data.get("entry_id") or "").strip() or None
+        action = str(call.data.get("action") or "archive")
+        archived = action == "archive"
+        rt = _resolve_runtime(hass, entry_id)
+        if rt is not None:
             try:
                 await rt.client.async_scrum_request(
-                    "POST", f"api/sessions/{session_id}/{action}"
+                    "PATCH",
+                    f"api/sessions/{session_id}",
+                    payload={"archived": archived},
                 )
-            except Exception as e:
-                _LOGGER.debug("Error %s session: %s", action, e)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Error %s session %s: %s", action, session_id, err)
 
-        # Notify tracker
-        tracker = hass.data.get(DOMAIN).get("_fleet_tracker")
-        if tracker and session_id:
-            if action == "archive":
+        tracker = (hass.data.get(DOMAIN) or {}).get("_fleet_tracker")
+        if tracker is not None:
+            if archived and hasattr(tracker, "mark_archived"):
                 tracker.mark_archived(session_id)
-            else:
+            elif not archived and hasattr(tracker, "unmark_archived"):
                 tracker.unmark_archived(session_id)
 
-    async def async_handoff_session(call: ServiceCall) -> Any:
-        """Handle handoff_session service call."""
-        session_id = call.data.get("session_id")
-        entry_id = call.data.get("entry_id")
-        action = call.data.get("action", "handoff")  # "pin", "unpin", "archive", "unarchive", "mute", "unmute", "cancel", "compact", "handoff", "delete", "rename"
-        target = call.data.get("target")
-        title = call.data.get("title")
-
+    async def async_handoff_session(call: ServiceCall) -> None:
+        """Handle handoff_session lifecycle/handoff service call."""
+        session_id = str(call.data.get("session_id") or "").strip()
         if not session_id:
             return
-
-        rt = hass.data.get(DOMAIN, {}).get(entry_id) if entry_id else None
-        if rt and hasattr(rt, "client"):
+        entry_id = str(call.data.get("entry_id") or "").strip() or None
+        action = str(call.data.get("action") or "handoff")
+        target = str(call.data.get("target") or "paseo")
+        title = str(call.data.get("title") or "")
+        rt = _resolve_runtime(hass, entry_id)
+        if rt is not None:
             try:
-                data: dict[str, Any] = {}
-                if target:
-                    data["target"] = target
-                if title:
-                    data["title"] = title
-                await rt.client.async_scrum_request(
-                    "POST", f"api/sessions/{session_id}/{action}", json=data
+                if action in ("pin", "unpin"):
+                    await rt.client.async_scrum_request(
+                        "PATCH",
+                        f"api/sessions/{session_id}",
+                        payload={"pinned": action == "pin"},
+                    )
+                elif action in ("archive", "unarchive"):
+                    await rt.client.async_scrum_request(
+                        "PATCH",
+                        f"api/sessions/{session_id}",
+                        payload={"archived": action == "archive"},
+                    )
+                elif action in ("mute", "unmute"):
+                    await rt.client.async_scrum_request(
+                        "PATCH",
+                        f"api/sessions/{session_id}",
+                        payload={"muted": action == "mute"},
+                    )
+                elif action == "rename":
+                    await rt.client.async_scrum_request(
+                        "PATCH",
+                        f"api/sessions/{session_id}",
+                        payload={"title": title},
+                    )
+                elif action == "cancel":
+                    await rt.client.async_scrum_request(
+                        "POST", f"api/sessions/{session_id}/cancel"
+                    )
+                elif action == "compact":
+                    await rt.client.async_compact_session(session_id)
+                elif action == "handoff":
+                    await rt.client.async_scrum_request(
+                        "POST",
+                        f"api/sessions/{session_id}/handoff",
+                        payload={"target": target},
+                    )
+                elif action == "delete":
+                    await rt.client.async_scrum_request(
+                        "DELETE", f"api/sessions/{session_id}"
+                    )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Error executing %s on session %s: %s", action, session_id, err
                 )
-            except Exception as e:
-                _LOGGER.debug("Error handing off session: %s", e)
 
-        # Notify tracker
-        tracker = hass.data.get(DOMAIN).get("_fleet_tracker")
-        if tracker and session_id:
-            tracker.handle_lifecycle_action(session_id, action, target, title)
+        tracker = (hass.data.get(DOMAIN) or {}).get("_fleet_tracker")
+        if tracker is not None and action in ("archive", "unarchive"):
+            if action == "archive" and hasattr(tracker, "mark_archived"):
+                tracker.mark_archived(session_id)
+            elif action == "unarchive" and hasattr(tracker, "unmark_archived"):
+                tracker.unmark_archived(session_id)
 
-    SCHEMA_ANSWER = vol.Schema(
+    schema_answer = vol.Schema(
         {
             vol.Optional("entry_id"): cv.string,
             vol.Optional("source"): str,
@@ -161,103 +196,58 @@ async def async_register_fleet_services(hass: HomeAssistant) -> None:
             vol.Optional("model"): str,
         }
     )
-
-    SCHEMA_STOP = vol.Schema(
-        {
-            vol.Optional("entry_id"): cv.string,
-            vol.Required("session_id"): str,
-        }
+    schema_stop = vol.Schema(
+        {vol.Optional("entry_id"): cv.string, vol.Required("session_id"): str}
     )
-
-    SCHEMA_ARCHIVE = vol.Schema(
+    schema_archive = vol.Schema(
         {
             vol.Optional("entry_id"): cv.string,
             vol.Required("session_id"): str,
             vol.Optional("action"): vol.In(["archive", "unarchive"]),
         }
     )
-
-    SCHEMA_HANDOFF = vol.Schema(
+    schema_handoff = vol.Schema(
         {
             vol.Optional("entry_id"): cv.string,
             vol.Required("session_id"): str,
             vol.Required("action"): vol.In(
-                ["pin", "unpin", "archive", "unarchive", "mute", "unmute", "cancel", "compact", "handoff", "delete", "rename"]
+                [
+                    "pin",
+                    "unpin",
+                    "archive",
+                    "unarchive",
+                    "mute",
+                    "unmute",
+                    "cancel",
+                    "compact",
+                    "handoff",
+                    "delete",
+                    "rename",
+                ]
             ),
             vol.Optional("target"): str,
             vol.Optional("title"): str,
         }
     )
 
-    async def async_list_permissions(call: ServiceCall) -> dict[str, Any]:
-        """List pending permission requests across targeted AGY Headless nodes."""
-        entry_id = call.data.get("entry_id")
-        entries = hass.data.get(DOMAIN, {})
-        targets = (
-            [(entry_id, entries[entry_id])]
-            if entry_id and entry_id in entries
-            else [(k, v) for k, v in entries.items() if not str(k).startswith("_")]
-        )
-        items: list[dict[str, Any]] = []
-        for eid, rt in targets:
-            if hasattr(rt, "client") and hasattr(rt.client, "async_list_permissions"):
-                try:
-                    perms = await rt.client.async_list_permissions()
-                    for p in perms:
-                        items.append({"entry_id": eid, **p} if isinstance(p, dict) else {"entry_id": eid, "raw": p})
-                except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("Failed listing permissions for %s: %s", eid, err)
-        return {"permissions": items}
-
-    async def async_respond_permission(call: ServiceCall) -> dict[str, Any]:
-        """Respond to a pending permission request on the target AGY Headless node."""
-        entry_id = call.data.get("entry_id")
-        request_id = str(call.data["request_id"]).strip()
-        decision = str(call.data["decision"]).strip().lower()
-        answer = call.data.get("answer")
-        entries = hass.data.get(DOMAIN, {})
-        rt = entries.get(entry_id) if entry_id else next(
-            (v for k, v in entries.items() if not str(k).startswith("_") and hasattr(v, "client")),
-            None,
-        )
-        if rt is None or not hasattr(rt, "client"):
-            return {"ok": False, "error": "no_instance"}
-        return await rt.client.async_respond_permission(
-            request_id=request_id, decision=decision, answer=str(answer) if answer is not None else None
-        )
-
     hass.services.async_register(
-        DOMAIN, "answer_session", async_answer_session, schema=SCHEMA_ANSWER
+        DOMAIN, "answer_session", async_answer_session, schema=cast(Any, schema_answer)
     )
     hass.services.async_register(
-        DOMAIN, "stop_session", async_stop_session, schema=SCHEMA_STOP
-    )
-    hass.services.async_register(
-        DOMAIN, "archive_session", async_archive_session, schema=SCHEMA_ARCHIVE
-    )
-    hass.services.async_register(
-        DOMAIN, "handoff_session", async_handoff_session, schema=SCHEMA_HANDOFF
+        DOMAIN, "stop_session", async_stop_session, schema=cast(Any, schema_stop)
     )
     hass.services.async_register(
         DOMAIN,
-        "list_permissions",
-        async_list_permissions,
-        schema=vol.Schema({vol.Optional("entry_id"): cv.string}),
-        supports_response=SupportsResponse.ONLY,
+        "archive_session",
+        async_archive_session,
+        schema=cast(Any, schema_archive),
     )
     hass.services.async_register(
         DOMAIN,
-        "respond_permission",
-        async_respond_permission,
-        schema=vol.Schema(
-            {
-                vol.Optional("entry_id"): cv.string,
-                vol.Required("request_id"): cv.string,
-                vol.Required("decision"): vol.In(["allow", "deny", "reply"]),
-                vol.Optional("answer"): cv.string,
-            }
-        ),
-        supports_response=SupportsResponse.OPTIONAL,
+        "handoff_session",
+        async_handoff_session,
+        schema=cast(Any, schema_handoff),
     )
-
-    _LOGGER.info("Fleet services registered: answer_session, stop_session, archive_session, handoff_session, list_permissions, respond_permission")
+    _LOGGER.info(
+        "Fleet services registered: answer_session, stop_session, archive_session, handoff_session"
+    )
