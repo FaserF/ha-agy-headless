@@ -58,6 +58,14 @@ handoff_to_paseo:
       default: dell
       selector:
         text:
+    prompt:
+      name: Handoff Prompt
+      selector:
+        text:
+    session_id:
+      name: Session ID
+      selector:
+        text:
 
 resume_task:
   name: Resume Interrupted Task
