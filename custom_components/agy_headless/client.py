@@ -128,7 +128,8 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                     info = await sup.addons.addon_info(slug)
                     self._addon_slug = slug
                     break
-                except Exception:
+                except Exception as err:
+                    _LOGGER.debug("Supervisor addon_info lookup failed for %s: %s", slug, err)
                     continue
             if info is None:
                 addons = await sup.addons.list()
@@ -230,6 +231,11 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
                 "last_auth_issue": local.get("last_auth_issue"),
                 "os_updates": local.get("os_updates"),
                 "vector_memory": local.get("vector_memory"),
+                "waiting_for_user": bool(local.get("waiting_for_user", False)),
+                "pending_question": local.get("pending_question"),
+                "pending_permissions_count": int(local.get("pending_permissions_count") or 0),
+                "waiting_session_ids": list(local.get("waiting_session_ids") or []),
+                "last_error": local.get("last_error"),
             }
         if not self._status_url:
             raise CannotConnectError("Missing status_url for remote instance")
@@ -245,7 +251,7 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "app_version": data.get("version"),
             "arch": data.get("arch", "amd64"),
             "mac_address": data.get("mac_address"),
-            "terminal_port": data.get("terminal_port", 7681),
+            "terminal_port": data.get("terminal_port", data.get("port", 7681)),
             "state": data.get("state", "running" if data.get("running") else "idle"),
             "runtime": data.get("runtime", "standalone-docker"),
             "quota_exhausted": bool(data.get("quota_exhausted", False)),
@@ -274,6 +280,11 @@ class AgyHeadlessClient(AgyHeadlessActionsMixin):
             "last_auth_issue": data.get("last_auth_issue"),
             "os_updates": data.get("os_updates"),
             "vector_memory": data.get("vector_memory"),
+            "waiting_for_user": bool(data.get("waiting_for_user", False)),
+            "pending_question": data.get("pending_question"),
+            "pending_permissions_count": int(data.get("pending_permissions_count") or 0),
+            "waiting_session_ids": list(data.get("waiting_session_ids") or []),
+            "last_error": data.get("last_error"),
         }
 
     async def async_get_quota(self) -> dict[str, Any]:

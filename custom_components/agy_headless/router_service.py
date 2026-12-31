@@ -215,11 +215,15 @@ async def async_route_task(
         if hasattr(rt.health_coordinator, "mark_activity"):
             rt.health_coordinator.mark_activity()
         ctx_pct = best.get("context_usage_pct")
+        threshold_pct = float(
+            (best.get("extra") or {}).get("compact_threshold_pct")
+            or DEFAULT_COMPACT_THRESHOLD_PCT
+        )
         if (
             auto_compact
             and session_id
             and isinstance(ctx_pct, (int, float))
-            and ctx_pct >= DEFAULT_COMPACT_THRESHOLD_PCT
+            and ctx_pct >= threshold_pct
         ):
             try:
                 await rt.client.async_compact_session(str(session_id))

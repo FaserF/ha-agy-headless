@@ -222,12 +222,17 @@ async def ws_set_account_tier(
     plan_tier = str(msg["plan_tier"]).strip().lower()
     synced: list[str] = []
     errors: dict[str, str] = {}
+    saved_pool = False
     for eid, rt in hass.data.get(DOMAIN, {}).items():
         if str(eid).startswith("_") or not hasattr(rt, "quota_coordinator"):
             continue
         pool = getattr(rt.quota_coordinator, "_account_pool", None)
         if pool is not None and hasattr(pool, "set_account_tier"):
             pool.set_account_tier(email, plan_tier, source="manual")
+            save_cb = getattr(rt.quota_coordinator, "_save_pool_cb", None)
+            if not saved_pool and callable(save_cb):
+                await save_cb()
+                saved_pool = True
         if hasattr(rt.client, "async_set_account_tier"):
             try:
                 await rt.client.async_set_account_tier(email, plan_tier or "auto")
