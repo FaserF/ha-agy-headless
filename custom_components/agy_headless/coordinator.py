@@ -62,8 +62,13 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         account_pool: AccountPoolCache | None = None,
         save_pool_cb: Callable[[], Awaitable[None]] | None = None,
         auto_switch: bool | None = None,
+        auto_resume: bool | None = None,
         node_name: str = "",
         allow_free_accounts: bool = False,
+        auto_resume_compact: bool = True,
+        auto_resume_compact_kb: int = 150,
+        tos_recheck_enabled: bool = True,
+        free_tier_scan_interval: int = 604800,
     ) -> None:
         self.quota_interval = max(MIN_QUOTA_SCAN_INTERVAL, int(scan_interval))
         self.refresh_cooldown = max(MIN_REFRESH_COOLDOWN, int(refresh_cooldown))
@@ -74,6 +79,10 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self._entry_id = entry_id
         self._node_name = node_name or entry_id
         self._allow_free_accounts = allow_free_accounts
+        self._auto_resume_compact = bool(auto_resume_compact)
+        self._auto_resume_compact_kb = max(50, min(1000, int(auto_resume_compact_kb)))
+        self._tos_recheck_enabled = bool(tos_recheck_enabled)
+        self._free_tier_scan_interval = max(3600, int(free_tier_scan_interval))
         self._last_manual_refresh: float = 0.0
         self._store: Store[dict[str, Any]] = Store(
             hass, CACHE_STORAGE_VERSION, f"{CACHE_STORAGE_KEY}_{entry_id}"
@@ -82,7 +91,7 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self._account_pool = account_pool or AccountPoolCache()
         self._save_pool_cb = save_pool_cb
         self.auto_switch_override = auto_switch
-        self.auto_resume_override: bool | None = None
+        self.auto_resume_override: bool | None = auto_resume
         self._last_active_account: str | None = None
         self._active_model_family: str = "gemini"
         self._active_model_override: str | None = None

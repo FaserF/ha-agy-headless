@@ -24,9 +24,13 @@ from .const import (
     CONF_ADDON_SLUG,
     CONF_ALLOW_FREE_ACCOUNTS,
     CONF_API_TOKEN,
+    CONF_AUTO_RESUME,
+    CONF_AUTO_RESUME_COMPACT,
+    CONF_AUTO_RESUME_COMPACT_KB,
     CONF_AUTO_SWITCH,
     CONF_ENABLE_QUOTA_PROBE,
     CONF_FALLBACK_PROVIDER,
+    CONF_FREE_TIER_SCAN_INTERVAL,
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_INSTANCE_TYPE,
     CONF_JITTER_SECONDS,
@@ -34,14 +38,19 @@ from .const import (
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
     CONF_STATUS_URL,
+    CONF_TOS_RECHECK_ENABLED,
     DEFAULT_ADDON_NAME,
     DEFAULT_ADDON_SLUG,
+    DEFAULT_AUTO_RESUME_COMPACT,
+    DEFAULT_AUTO_RESUME_COMPACT_KB,
     DEFAULT_FALLBACK_PROVIDER,
+    DEFAULT_FREE_TIER_SCAN_INTERVAL,
     DEFAULT_HEALTH_SCAN_INTERVAL,
     DEFAULT_JITTER_SECONDS,
     DEFAULT_NEGATIVE_CACHE_SECONDS,
     DEFAULT_QUOTA_SCAN_INTERVAL,
     DEFAULT_REFRESH_COOLDOWN,
+    DEFAULT_TOS_RECHECK_ENABLED,
     DOMAIN,
     GITHUB_STORAGE_KEY,
     GITHUB_STORAGE_VERSION,
@@ -185,7 +194,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         account_pool=pool,
         save_pool_cb=_save_pool,
         auto_switch=cfg.get(CONF_AUTO_SWITCH),
+        auto_resume=cfg.get(CONF_AUTO_RESUME),
         allow_free_accounts=bool(cfg.get(CONF_ALLOW_FREE_ACCOUNTS, False)),
+        auto_resume_compact=bool(
+            cfg.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT)
+        ),
+        auto_resume_compact_kb=int(
+            cfg.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB)
+        ),
+        tos_recheck_enabled=bool(
+            cfg.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED)
+        ),
+        free_tier_scan_interval=int(
+            cfg.get(CONF_FREE_TIER_SCAN_INTERVAL, DEFAULT_FREE_TIER_SCAN_INTERVAL)
+        ),
     )
     await quota_coord.async_load_cache()
 

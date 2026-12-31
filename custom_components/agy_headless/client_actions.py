@@ -85,16 +85,18 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
         model_override: str | None = None,
         reason: str | None = None,
         force: bool = False,
+        auto_resume_compact: bool | None = None,
+        auto_resume_compact_kb: int | None = None,
     ) -> dict[str, Any]:
         """Switch active account by email, alias, row number, account ID, or '-'."""
         payload: dict[str, Any] = {"account": account} if account else {}
-        if auto_resume is not None:
-            payload["auto_resume"] = auto_resume
-        if model_family:
-            payload["model_family"] = model_family
-        if model_override is not None:
-            payload["model_override"] = model_override
-        payload.update({k: v for k, v in (("reason", reason), ("force", True if force else None)) if v is not None})
+        for k, v in (
+            ("auto_resume", auto_resume), ("auto_resume_compact", auto_resume_compact),
+            ("auto_resume_compact_kb", auto_resume_compact_kb), ("model_family", model_family or None),
+            ("model_override", model_override), ("reason", reason), ("force", True if force else None),
+        ):
+            if v is not None:
+                payload[k] = v
         try:
             return await self._post_action(
                 "api/accounts/switch", payload=payload, timeout=45

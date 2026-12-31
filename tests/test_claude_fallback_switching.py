@@ -181,6 +181,8 @@ async def test_coordinator_stays_on_claude_until_exhausted_then_returns_to_gemin
         model_family="gemini",
         model_override=None,
         reason="quota_exhausted",
+        auto_resume_compact=True,
+        auto_resume_compact_kb=150,
     )
     assert coord._active_model_family == "gemini"
 
@@ -229,6 +231,8 @@ async def test_coordinator_enters_claude_fallback_and_passes_override() -> None:
         model_family="claude",
         model_override="claude-sonnet-4-6",
         reason="claude_fallback",
+        auto_resume_compact=True,
+        auto_resume_compact_kb=150,
     )
     assert coord._active_model_family == "claude"
     assert coord._active_model_override == "claude-sonnet-4-6"

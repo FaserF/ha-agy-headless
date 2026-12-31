@@ -302,6 +302,8 @@ class AutoSwitchMixin:
                     model_family=chosen_family,
                     model_override=model_override,
                     reason=reason_tag,
+                    auto_resume_compact=getattr(self, "_auto_resume_compact", True),
+                    auto_resume_compact_kb=getattr(self, "_auto_resume_compact_kb", 150),
                 )
             except TypeError:
                 res = await self.client.async_switch_account(
