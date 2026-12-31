@@ -229,6 +229,7 @@ def ws_snapshot(
                     "claude_weekly_pct": cw_pct,
                     "tier": tier_label,
                     "plan_tier": plan_tier,
+                    "tier_source": info.get("tier_source"),
                     "status": eff_status,
                     "rank_tier": rank_tier,
                     "weekly_started": bool(wk_reset),

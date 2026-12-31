@@ -145,7 +145,7 @@ def _clamp_settings(data: dict[str, Any]) -> dict[str, Any]:
     )
     out[CONF_ALLOW_FREE_ACCOUNTS] = bool(out.get(CONF_ALLOW_FREE_ACCOUNTS, False))
     prio = str(out.get(CONF_NODE_PRIORITY) or DEFAULT_NODE_PRIORITY).strip().lower()
-    out[CONF_NODE_PRIORITY] = prio if prio in {"normal", "high"} else DEFAULT_NODE_PRIORITY
+    out[CONF_NODE_PRIORITY] = prio if prio in {"low", "normal", "high"} else DEFAULT_NODE_PRIORITY
     out[CONF_AUTO_RESUME_COMPACT] = bool(out.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))
     out[CONF_AUTO_RESUME_COMPACT_KB] = min(1000, max(50, int(out.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))))
     out[CONF_TOS_RECHECK_ENABLED] = bool(out.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))
@@ -264,7 +264,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
                 ),
             ): bool,
             vol.Optional(CONF_QUOTA_RESET_PROVIDER, default=str(defaults.get(CONF_QUOTA_RESET_PROVIDER) or DEFAULT_QUOTA_RESET_PROVIDER)): vol.In(["auto", "agyresets", "geminireset"]),
-            vol.Optional(CONF_NODE_PRIORITY, default=str(defaults.get(CONF_NODE_PRIORITY) or DEFAULT_NODE_PRIORITY)): vol.In(["normal", "high"]),
+            vol.Optional(CONF_NODE_PRIORITY, default=str(defaults.get(CONF_NODE_PRIORITY) or DEFAULT_NODE_PRIORITY)): vol.In(["low", "normal", "high"]),
             vol.Optional(CONF_AUTO_RESUME_COMPACT, default=bool(defaults.get(CONF_AUTO_RESUME_COMPACT, DEFAULT_AUTO_RESUME_COMPACT))): bool,
             vol.Optional(CONF_AUTO_RESUME_COMPACT_KB, default=int(defaults.get(CONF_AUTO_RESUME_COMPACT_KB, DEFAULT_AUTO_RESUME_COMPACT_KB))): vol.All(vol.Coerce(int), vol.Range(min=50, max=1000)),
             vol.Optional(CONF_TOS_RECHECK_ENABLED, default=bool(defaults.get(CONF_TOS_RECHECK_ENABLED, DEFAULT_TOS_RECHECK_ENABLED))): bool,

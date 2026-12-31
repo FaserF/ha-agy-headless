@@ -37,6 +37,7 @@ export interface AccountQuota {
   active?: boolean;
   tier?: string;
   plan_tier?: string;
+  tier_source?: string | null;
   status?: string;
   rank_tier?: number;
   weekly_started?: boolean;
@@ -117,13 +118,14 @@ export interface AgyInstance {
   version?: string;
   cluster_enabled?: boolean;
   is_primary_node?: boolean;
-  node_priority?: "normal" | "high" | string;
+  node_priority?: "low" | "normal" | "high" | string;
   active_account?: string;
   active_model_family?: "gemini" | "claude" | string;
   active_model_override?: string | null;
   active_account_quota?: AccountQuota | null;
   quota_exhausted?: boolean;
   plan_tier?: string;
+  tier_source?: string | null;
   subscription?: string;
   weekly_budget_usd?: number | null;
   five_hour_budget_usd?: number | null;

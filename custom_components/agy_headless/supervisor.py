@@ -181,11 +181,37 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         }
                     )
                 else:
-                    target = pick_healthy_account(
-                        q,
-                        parse_csv_set(cfg.get(CONF_EXCLUDED_ACCOUNTS)),
-                        str(q.get("active_account") or "").strip(),
-                    )
+                    from .cluster_ops import collect_peer_usage
+
+                    pool = getattr(qc, "_account_pool", None)
+                    cur_acc = str(q.get("active_account") or "").strip()
+                    manual_excl = parse_csv_set(cfg.get(CONF_EXCLUDED_ACCOUNTS))
+                    if pool is not None and hasattr(pool, "best_switch_candidate"):
+                        usage = collect_peer_usage(self.hass, eid, pool)
+                        excl_all = (
+                            ({cur_acc} if cur_acc else set())
+                            | manual_excl
+                            | usage["manual_excluded"]
+                            | usage["claimed_others"]
+                            | usage["peer_busy"]
+                            | usage["peer_active"]
+                            | usage["busy_family"]
+                            | usage["active_family"]
+                        )
+                        allowed_set = {str(a).strip() for a in (q.get("accounts") or []) if a} or None
+                        target = pool.best_switch_candidate(
+                            exclude_emails=excl_all,
+                            paid_only=not getattr(qc, "_allow_free_accounts", True),
+                            allowed_emails=allowed_set,
+                            node_priority=usage["node_priority"],
+                        ) or pool.best_switch_candidate(
+                            exclude_emails=({cur_acc} if cur_acc else set()) | manual_excl | usage["peer_busy"],
+                            paid_only=False,
+                            allowed_emails=allowed_set,
+                            node_priority=usage["node_priority"],
+                        )
+                    else:
+                        target = pick_healthy_account(q, manual_excl, cur_acc)
                     act: dict[str, Any] = {
                         "entry_id": eid,
                         "runtime": "agy",
@@ -195,11 +221,18 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "dry_run": dry_run,
                     }
                     if not dry_run and target:
+                        if pool is not None and hasattr(pool, "claim_account"):
+                            pool.claim_account(target, eid, ttl=300.0)
                         try:
                             can_resume = not is_busy and not sid_is_active
-                            await rt.client.async_switch_account(
-                                target, auto_resume=can_resume
-                            )
+                            try:
+                                await rt.client.async_switch_account(
+                                    target, auto_resume=can_resume, reason="supervisor_failover"
+                                )
+                            except TypeError:
+                                await rt.client.async_switch_account(
+                                    target, auto_resume=can_resume
+                                )
                             qc._last_auto_switch_ts = time.time()
                             if (
                                 auto_compact

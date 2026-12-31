@@ -65,7 +65,21 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
             return
         cur_data = dict(self.coordinator.data or {})
         prev_acc = str(cur_data.get("active_account") or "").strip()
-        res = await self._runtime.client.async_switch_account(option)
+        pool = getattr(self.coordinator, "_account_pool", None)
+        eid = getattr(self.coordinator, "_entry_id", "") or ""
+        if pool is not None and hasattr(pool, "claim_account") and eid:
+            pool.claim_account(option, eid, ttl=300.0)
+        try:
+            try:
+                res = await self._runtime.client.async_switch_account(
+                    option, reason="manual_select"
+                )
+            except TypeError:
+                res = await self._runtime.client.async_switch_account(option)
+        except Exception:
+            if pool is not None and hasattr(pool, "release_claim") and eid:
+                pool.release_claim(eid)
+            raise
         switched_to = str((res or {}).get("active_account") or option).strip() or option
         cur_data["active_account"] = switched_to
         cur_data["quota_exhausted"] = False

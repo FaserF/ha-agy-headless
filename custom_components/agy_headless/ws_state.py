@@ -170,7 +170,7 @@ async def ws_refresh_all(
         {
             vol.Required("type"): "agy_headless/set_node_priority",
             vol.Required("entry_id"): str,
-            vol.Required("priority"): vol.In(["normal", "high"]),
+            vol.Required("priority"): vol.In(["low", "normal", "high"]),
         },
     )
 )
@@ -195,12 +195,60 @@ async def ws_set_node_priority(
     )
 
 
+@websocket_api.websocket_command(
+    cast(
+        Any,
+        {
+            vol.Required("type"): "agy_headless/set_account_tier",
+            vol.Required("email"): str,
+            vol.Required("plan_tier"): vol.In(
+                ["", "auto", "ultra", "pro", "pro_trial", "plus", "free"]
+            ),
+        },
+    )
+)
+@websocket_api.async_response
+async def ws_set_account_tier(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Persist a manual subscription tier override across HA pool and online nodes."""
+    email = str(msg["email"]).strip()
+    plan_tier = str(msg["plan_tier"]).strip().lower()
+    synced: list[str] = []
+    errors: dict[str, str] = {}
+    for eid, rt in hass.data.get(DOMAIN, {}).items():
+        if str(eid).startswith("_") or not hasattr(rt, "quota_coordinator"):
+            continue
+        pool = getattr(rt.quota_coordinator, "_account_pool", None)
+        if pool is not None and hasattr(pool, "set_account_tier"):
+            pool.set_account_tier(email, plan_tier, source="manual")
+        if hasattr(rt.client, "async_set_account_tier"):
+            try:
+                await rt.client.async_set_account_tier(email, plan_tier or "auto")
+                synced.append(str(eid))
+            except Exception as err:  # noqa: BLE001
+                errors[str(eid)] = str(err)
+    connection.send_result(
+        msg["id"],
+        {
+            "ok": True,
+            "email": email,
+            "plan_tier": plan_tier or "auto",
+            "synced_nodes": synced,
+            "errors": errors,
+        },
+    )
+
+
 def async_register_state_ws(hass: HomeAssistant) -> None:
-    """Register live state push, refresh, and priority WS commands."""
+    """Register live state push, refresh, priority, and tier WS commands."""
     for cmd in (
         ws_subscribe_state,
         ws_refresh_node,
         ws_refresh_all,
         ws_set_node_priority,
+        ws_set_account_tier,
     ):
         websocket_api.async_register_command(hass, cmd)

@@ -144,10 +144,17 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         results: list[dict[str, Any]] = []
         for eid, rt in _iter_runtimes(hass, args.get("node") or "all"):
             try:
-                res = await rt.client.async_switch_account(
-                    account=email,
-                    auto_resume=bool(auto_resume) if auto_resume is not None else None,
-                )
+                try:
+                    res = await rt.client.async_switch_account(
+                        account=email,
+                        auto_resume=bool(auto_resume) if auto_resume is not None else None,
+                        reason="mcp_switch",
+                    )
+                except TypeError:
+                    res = await rt.client.async_switch_account(
+                        account=email,
+                        auto_resume=bool(auto_resume) if auto_resume is not None else None,
+                    )
                 await rt.quota_coordinator.async_force_refresh()
                 results.append(
                     {

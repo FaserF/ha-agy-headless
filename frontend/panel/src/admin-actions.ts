@@ -187,7 +187,7 @@ export async function refreshAllNodes(host: AdminHost, force = false): Promise<v
   }
 }
 
-export async function setNodePriority(host: AdminHost, entryId: string, priority: "normal" | "high"): Promise<void> {
+export async function setNodePriority(host: AdminHost, entryId: string, priority: "low" | "normal" | "high"): Promise<void> {
   if (!host.hass || !entryId) return;
   host._busy = true;
   try {
@@ -196,6 +196,20 @@ export async function setNodePriority(host: AdminHost, entryId: string, priority
     host._showToast?.(`Priority set to ${priority}.`);
   } catch (err) {
     host._showToast?.(`Priority update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+  } finally {
+    host._busy = false;
+  }
+}
+
+export async function setAccountTier(host: AdminHost, email: string, planTier: string): Promise<void> {
+  if (!host.hass || !email) return;
+  host._busy = true;
+  try {
+    await host.hass.callWS({ type: "agy_headless/set_account_tier", email, plan_tier: planTier || "auto" });
+    await host._load(true);
+    host._showToast?.(`Tier updated for ${email}.`);
+  } catch (err) {
+    host._showToast?.(`Tier update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }

@@ -83,6 +83,8 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
         auto_resume: bool | None = None,
         model_family: str | None = None,
         model_override: str | None = None,
+        reason: str | None = None,
+        force: bool = False,
     ) -> dict[str, Any]:
         """Switch active account by email, alias, row number, account ID, or '-'."""
         payload: dict[str, Any] = {"account": account} if account else {}
@@ -92,6 +94,7 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
             payload["model_family"] = model_family
         if model_override is not None:
             payload["model_override"] = model_override
+        payload.update({k: v for k, v in (("reason", reason), ("force", True if force else None)) if v is not None})
         try:
             return await self._post_action(
                 "api/accounts/switch", payload=payload, timeout=45
@@ -101,9 +104,28 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
                 raise
             return await self._post_action("switch", payload=payload, timeout=45)
 
-    async def async_cluster_sync(self) -> dict[str, Any]:
-        """Trigger cluster quota & peer state sync on the target node."""
-        return await self._post_action("cluster/sync", payload={}, timeout=30)
+    async def async_cluster_sync(
+        self,
+        ha_claims: dict[str, str] | None = None,
+        account_tiers: dict[str, dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Trigger cluster quota, claims, tiers & peer state sync on the target node."""
+        payload: dict[str, Any] = {}
+        if ha_claims is not None:
+            payload["ha_claims"] = ha_claims
+        if account_tiers:
+            payload["account_tiers"] = account_tiers
+        return await self._post_action("cluster/sync", payload=payload, timeout=30)
+
+    async def async_set_account_tier(
+        self, email: str, plan_tier: str | None
+    ) -> dict[str, Any]:
+        """Persist a manual subscription tier override on the target node."""
+        return await self._post_action(
+            "api/accounts/tiers",
+            payload={"email": email, "plan_tier": plan_tier or "auto"},
+            timeout=20,
+        )
 
     async def async_cluster_accounts_sync(self) -> dict[str, Any]:
         """Trigger bidirectional OAuth token sync on the target node."""
@@ -448,16 +470,14 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
             return {"ok": False, "error": str(err)}
 
     async def async_get_provider_status(self, refresh: bool = False) -> dict[str, Any]:
-        """Fetch live or cached provider health (AGX, OmniRoute, Local Qwen) from runtime API."""
-        suffix = "api/providers/status?refresh=true" if refresh else "api/providers/status"
-        url = self._ingress_api_url(suffix)
+        """Fetch live or cached provider health (AGX, OmniRoute, Local Qwen)."""
+        url = self._ingress_api_url("api/providers/status?refresh=true" if refresh else "api/providers/status")
         try:
-            async with asyncio.timeout(15):
-                async with self._session.get(url, headers=self._headers(), allow_redirects=False) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"api/providers/status unauthorized ({resp.status})")
-                    data = await resp.json() if resp.status < 500 else {}
-                    return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
+            async with asyncio.timeout(15), self._session.get(url, headers=self._headers(), allow_redirects=False) as resp:
+                if resp.status in (401, 403):
+                    raise InvalidAuthError(f"api/providers/status unauthorized ({resp.status})")
+                data = await resp.json() if resp.status < 500 else {}
+                return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
         except InvalidAuthError:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
@@ -467,14 +487,11 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
         """Trigger provider model sync & health probe on the target instance."""
         url = self._ingress_api_url("api/omniroute/sync-models")
         try:
-            async with asyncio.timeout(30):
-                async with self._session.post(
-                    url, headers=self._headers(), json={"force": force, "restart_acp": restart_acp}, allow_redirects=False
-                ) as resp:
-                    if resp.status in (401, 403):
-                        raise InvalidAuthError(f"api/omniroute/sync-models unauthorized ({resp.status})")
-                    data = await resp.json() if resp.status < 500 else {}
-                    return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
+            async with asyncio.timeout(30), self._session.post(url, headers=self._headers(), json={"force": force, "restart_acp": restart_acp}, allow_redirects=False) as resp:
+                if resp.status in (401, 403):
+                    raise InvalidAuthError(f"api/omniroute/sync-models unauthorized ({resp.status})")
+                data = await resp.json() if resp.status < 500 else {}
+                return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
         except InvalidAuthError:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:

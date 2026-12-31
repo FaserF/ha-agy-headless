@@ -38,6 +38,7 @@ export interface AccountsTabOptions {
   onSwitchAccount?: (email: string) => void;
   onLogoutAccount?: (email: string) => void;
   onRecheckTos?: (email: string, manualUnban?: boolean) => void;
+  onSetTier?: (email: string, planTier: string) => void;
 }
 
 function accountRank(a: AccountQuota): number {
@@ -248,9 +249,27 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
               ${tosBanned && (acc.tos_source_account || acc.tos_appeal_url || acc.tos_reason_detail)
                 ? html`<div class="ha-hero-sub agy-fs-xs2">${acc.tos_source_account ? html`Via: ${acc.tos_source_account} · ` : nothing}${acc.tos_reason_detail || ""}${acc.tos_appeal_url ? html` <a href=${acc.tos_appeal_url} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : nothing}</div>`
                 : nothing}
-              ${opts.onSwitchAccount || opts.onLogoutAccount || (tosBanned && opts.onRecheckTos)
+              ${opts.onSetTier || opts.onSwitchAccount || opts.onLogoutAccount || (tosBanned && opts.onRecheckTos)
                 ? html`
                     <div class="pool-card-actions">
+                      ${opts.onSetTier
+                        ? html`
+                            <select
+                              class="ha-ui-select sm"
+                              aria-label="Account subscription tier"
+                              ?disabled=${opts.busy}
+                              .value=${acc.plan_tier && acc.plan_tier !== "unknown" ? acc.plan_tier : "auto"}
+                              @change=${(e: Event) => opts.onSetTier?.(acc.email, (e.target as HTMLSelectElement).value)}
+                            >
+                              <option value="auto">Tier: Auto</option>
+                              <option value="ultra">Ultra</option>
+                              <option value="pro">Pro</option>
+                              <option value="pro_trial">Pro Trial</option>
+                              <option value="plus">Plus</option>
+                              <option value="free">Free</option>
+                            </select>
+                          `
+                        : nothing}
                       ${tosBanned && opts.onRecheckTos
                         ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRecheckTos?.(acc.email, false)}>${renderBusyButtonLabel(opts.busy, "Check ToS", "Checking…")}</button>`
                         : nothing}

@@ -20,7 +20,7 @@ export interface ClusterTabOptions {
   onRefreshAll?: (force?: boolean) => void;
   onRefreshNode: (entryId: string) => void;
   onForceQuota?: (entryId: string) => void;
-  onSetPriority?: (entryId: string, prio: "normal" | "high") => void;
+  onSetPriority?: (entryId: string, prio: "low" | "normal" | "high") => void;
   onRenameNode?: (entryId: string) => void;
   onSwitchNode: (entryId: string) => void;
   onSelectNode: (entryId: string) => void;
@@ -132,7 +132,7 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                 <div class="ha-row-between">
                   <strong class="pool-email">${inst.name}</strong>
                   <div class="pool-pills">
-                    ${inst.node_priority === "high" || inst.is_primary_node ? renderStatusPill("★ High Prio", "accent") : renderStatusPill("Normal", "neutral")}
+                    ${inst.node_priority === "high" || inst.is_primary_node ? renderStatusPill("★ High Prio", "accent") : inst.node_priority === "low" ? renderStatusPill("Low Prio", "neutral") : renderStatusPill("Normal", "neutral")}
                     ${inst.active_model_family === "claude" ? renderStatusPill("Claude Fallback", "warn") : nothing}
                     ${renderStatusPill(inst.healthy ? "Online" : "Offline", inst.healthy ? "pos" : "neg")}
                     ${renderStatusPill(inst.busy ? "Busy" : "Idle", inst.busy ? "warn" : "neutral")}
@@ -174,7 +174,17 @@ export function renderClusterTab(opts: ClusterTabOptions): TemplateResult {
                 ${renderStatusPill(diag.text, diag.tone)}
                 <div class="ha-btn-row end">
                   ${opts.onSetPriority
-                    ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onSetPriority!(inst.entry_id, inst.node_priority === "high" ? "normal" : "high")}>${inst.node_priority === "high" ? "Set Normal" : "Set High"}</button>`
+                    ? html`<select
+                        class="ha-ui-select sm"
+                        aria-label="Node priority"
+                        ?disabled=${opts.busy}
+                        .value=${inst.node_priority === "high" || inst.is_primary_node ? "high" : inst.node_priority === "low" ? "low" : "normal"}
+                        @change=${(e: Event) => opts.onSetPriority!(inst.entry_id, (e.target as HTMLSelectElement).value as "low" | "normal" | "high")}
+                      >
+                        <option value="high">High</option>
+                        <option value="normal">Normal</option>
+                        <option value="low">Low</option>
+                      </select>`
                     : nothing}
                   ${opts.onRenameNode
                     ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRenameNode!(inst.entry_id)}>Rename</button>`

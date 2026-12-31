@@ -147,7 +147,7 @@ def select_best_candidate_with_family(
     assigned = {e.lower() for e in (assigned_emails or set()) if e}
     allowed = {e.lower() for e in allowed_emails if e} if allowed_emails else None
     mode = str(node_priority or "").strip().lower()
-    if mode not in {"high", "normal"}:
+    if mode not in {"low", "normal", "high"}:
         mode = "high" if prefer_highest_tier else "normal"
     is_high = mode == "high" or prefer_highest_tier
     thr = max(float(min_pct), float(claude_fallback_threshold))
@@ -302,3 +302,48 @@ class ClaimLeaseStore:
         self._prune(cur)
         nid = str(node_id or "").strip()
         return {em for owner, (em, _) in self._leases.items() if owner != nid}
+
+
+_TIER_LABELS = {"ultra": "Ultra", "pro": "Pro", "pro_trial": "Pro Trial", "plus": "Plus", "free": "Free"}
+
+
+def apply_account_tier_override(
+    accounts: dict[str, dict[str, Any]],
+    email: str,
+    plan_tier: str | None,
+    *,
+    source: str = "manual",
+    updated_at: float | None = None,
+) -> None:
+    """Persist or clear a manual/OmniRoute subscription tier override in accounts map."""
+    em = str(email or "").strip()
+    if not em:
+        return
+    cur = dict(accounts.get(em) or {"email": em})
+    t_key = str(plan_tier or "").strip().lower()
+    if t_key in ("", "auto", "unknown"):
+        cur["tier_source"] = None
+    else:
+        cur.update(
+            {
+                "plan_tier": t_key,
+                "subscription": _TIER_LABELS.get(t_key, t_key.title()),
+                "tier_source": source,
+                "tier_updated_at": float(updated_at or time.time()),
+            }
+        )
+    accounts[em] = cur
+
+
+def export_tier_overrides_map(accounts: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Export manual/OmniRoute tier overrides keyed by lowercase email."""
+    return {
+        em.lower(): {
+            "plan_tier": str(inf["plan_tier"]),
+            "subscription": str(inf.get("subscription") or ""),
+            "source": str(inf.get("tier_source") or "manual"),
+            "updated_at": float(inf.get("tier_updated_at") or 0.0),
+        }
+        for em, inf in accounts.items()
+        if inf.get("plan_tier") and inf.get("tier_source") in ("manual", "omniroute")
+    }

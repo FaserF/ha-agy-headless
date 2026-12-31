@@ -24,9 +24,65 @@ def _node_priority(hass: HomeAssistant, entry_id: str) -> str:
         return "normal"
     merged = {**(entry.data or {}), **(entry.options or {})}
     raw = str(merged.get(CONF_NODE_PRIORITY) or "").strip().lower()
-    if raw in {"high", "normal"}:
+    if raw in {"low", "normal", "high"}:
         return raw
     return "high" if bool(merged.get(CONF_IS_PRIMARY_NODE, False)) else "normal"
+
+
+def collect_peer_usage(
+    hass: HomeAssistant,
+    own_entry_id: str,
+    pool: Any,
+    *,
+    now: float | None = None,
+) -> dict[str, Any]:
+    """Collect peer active/busy accounts, family siblings, claims, exclusions, and own priority."""
+    from .const import CONF_EXCLUDED_ACCOUNTS
+    try:
+        from faserf_ha_templates.agent_supervisor_base import (  # type: ignore[import-not-found]
+            parse_csv_set,
+        )
+    except ImportError:
+        from .agent_supervisor_base import parse_csv_set
+
+    cur_ts = time.time() if now is None else now
+    manual_excluded: set[str] = set()
+    ce = getattr(hass, "config_entries", None)
+    if ce is not None:
+        for entry in ce.async_entries(DOMAIN):
+            opts = {**(entry.data or {}), **(entry.options or {})}
+            manual_excluded |= parse_csv_set(opts.get(CONF_EXCLUDED_ACCOUNTS))
+    peer_busy: set[str] = set()
+    peer_active: set[str] = set()
+    for eid, rt in hass.data.get(DOMAIN, {}).items():
+        if eid == own_entry_id or str(eid).startswith("_"):
+            continue
+        qc = getattr(rt, "quota_coordinator", None)
+        qdata = (qc.data if qc else None) or {}
+        p_acc = str(qdata.get("active_account") or "").strip()
+        if not p_acc:
+            continue
+        peer_active.add(p_acc)
+        hc = getattr(rt, "health_coordinator", None)
+        hdata = (hc.data if hc else None) or {}
+        if qdata.get("running") or hdata.get("running") or int(qdata.get("agents_running") or hdata.get("agents_running") or 0) > 0:
+            peer_busy.add(p_acc)
+    busy_family: set[str] = set()
+    active_family: set[str] = set()
+    for b_em in peer_busy:
+        busy_family |= pool.family_siblings(b_em) if hasattr(pool, "family_siblings") else set()
+    for a_em in peer_active:
+        active_family |= pool.family_siblings(a_em) if hasattr(pool, "family_siblings") else set()
+    claimed_others = pool.claimed_by_others(own_entry_id, now=cur_ts) if hasattr(pool, "claimed_by_others") else set()
+    return {
+        "peer_busy": peer_busy,
+        "peer_active": peer_active,
+        "busy_family": busy_family,
+        "active_family": active_family,
+        "claimed_others": claimed_others,
+        "manual_excluded": manual_excluded,
+        "node_priority": _node_priority(hass, own_entry_id),
+    }
 
 
 def _entry_flag(hass: HomeAssistant, entry_id: str, key: str, default: bool) -> bool:
@@ -102,7 +158,15 @@ async def async_sync_cluster_tokens(hass: HomeAssistant) -> dict[str, Any]:
             }
             continue
         try:
-            sync_res = await rt.client.async_cluster_sync()
+            pool = getattr(rt.quota_coordinator, "_account_pool", None)
+            ha_claims = pool.active_claims() if pool and hasattr(pool, "active_claims") else None
+            acc_tiers = pool.export_tier_overrides() if pool and hasattr(pool, "export_tier_overrides") else None
+            try:
+                sync_res = await rt.client.async_cluster_sync(
+                    ha_claims=ha_claims, account_tiers=acc_tiers
+                )
+            except TypeError:
+                sync_res = await rt.client.async_cluster_sync()
             acc_res = await rt.client.async_cluster_accounts_sync()
             imported = (
                 list((acc_res or {}).get("imported") or [])
@@ -140,7 +204,7 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
     switched: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
 
-    # Sort High Priority nodes first (0), then busy normal (1), then idle normal (2).
+    # Order: high (0), busy normal (1), idle normal (2), busy low (3), idle low (4).
     active_runtimes = [
         (eid, rt)
         for eid, rt in runtimes
@@ -148,15 +212,17 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
     ]
     priorities = {eid: _node_priority(hass, eid) for eid, _rt in active_runtimes}
     primary_ids = {eid for eid, p in priorities.items() if p == "high"}
+    normal_ids = {eid for eid, p in priorities.items() if p == "normal"}
     has_primary = bool(primary_ids)
+    has_higher = bool(primary_ids or normal_ids)
     ordered = sorted(
         active_runtimes,
         key=lambda item: (
             0
             if item[0] in primary_ids
-            else 1
-            if bool((item[1].health_coordinator.data or {}).get("running"))
-            else 2
+            else (1 if bool((item[1].health_coordinator.data or {}).get("running")) else 2)
+            if item[0] in normal_ids
+            else (3 if bool((item[1].health_coordinator.data or {}).get("running")) else 4)
         ),
     )
     claimed_accounts: set[str] = set()
@@ -220,13 +286,14 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 allowed_emails=allowed,
                 node_priority="normal",
             )
-            if not target and has_primary:
+            if not target and (has_primary or (priorities.get(entry_id) == "low" and has_higher)):
+                rsn = "reserved_for_primary" if has_primary else "reserved_for_higher_priority"
                 results[entry_id] = {
                     "ok": True,
                     "node": node_name,
                     "switched": False,
-                    "reason": "reserved_for_primary",
-                    "reserved_for_primary": True,
+                    "reason": rsn,
+                    "reserved_for_primary": has_primary,
                 }
                 continue
             if not target:
@@ -260,9 +327,16 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
             continue
 
         try:
-            res = await rt.client.async_switch_account(
-                target, auto_resume=qc.auto_resume_enabled
-            )
+            try:
+                res = await rt.client.async_switch_account(
+                    target,
+                    auto_resume=qc.auto_resume_enabled,
+                    reason="cluster_rebalance",
+                )
+            except TypeError:
+                res = await rt.client.async_switch_account(
+                    target, auto_resume=qc.auto_resume_enabled
+                )
             actual = str((res or {}).get("active_account") or target).strip() or target
             if isinstance(res, dict):
                 for key in (

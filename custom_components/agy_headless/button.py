@@ -85,7 +85,9 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
         self._attr_device_info = runtime.device_info
 
     async def async_press(self) -> None:
-        """Switch active account and refresh quota status."""
+        """Switch active account using full peer/claim/priority anti-collision and refresh quota."""
+        from .cluster_ops import collect_peer_usage
+
         data = self.coordinator.data or {}
         accounts = [str(a) for a in (data.get("accounts") or []) if a]
         if len(accounts) <= 1:
@@ -94,21 +96,61 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
                 "At least two Google accounts are required to switch accounts."
             )
         cur = str(data.get("active_account") or "").strip()
-        candidate = self._runtime.quota_coordinator._account_pool.best_switch_candidate(
-            exclude_emails={cur} if cur else set(),
-            allowed_emails=set(accounts),
+        qc = self._runtime.quota_coordinator
+        pool = qc._account_pool
+        entry_id = getattr(qc, "_entry_id", "") or ""
+        paid_only = not getattr(qc, "_allow_free_accounts", True)
+        usage = collect_peer_usage(self.hass, entry_id, pool) if hasattr(self, "hass") and self.hass else {}
+        peer_busy = usage.get("peer_busy", set())
+        peer_active = usage.get("peer_active", set())
+        busy_fam = usage.get("busy_family", set())
+        active_fam = usage.get("active_family", set())
+        claimed = usage.get("claimed_others", set())
+        manual_excl = usage.get("manual_excluded", set())
+        node_prio = usage.get("node_priority", "normal")
+        cur_fam = pool.family_siblings(cur) if cur and hasattr(pool, "family_siblings") else set()
+        base_excl = ({cur} if cur else set()) | manual_excl | claimed
+        allowed = set(accounts)
+        candidate = (
+            pool.best_switch_candidate(
+                exclude_emails=base_excl | peer_busy | peer_active | cur_fam | busy_fam | active_fam,
+                paid_only=paid_only,
+                allowed_emails=allowed,
+                node_priority=node_prio,
+            )
+            or pool.best_switch_candidate(
+                exclude_emails=base_excl | peer_busy | cur_fam | busy_fam,
+                paid_only=paid_only,
+                allowed_emails=allowed,
+                node_priority=node_prio,
+            )
+            or pool.best_switch_candidate(
+                exclude_emails=({cur} if cur else set()) | manual_excl,
+                paid_only=False,
+                allowed_emails=allowed,
+                node_priority=node_prio,
+            )
         )
         if not candidate:
-            candidate = (
+            fallback_pool = [a for a in accounts if a.lower() != cur.lower() and a.lower() not in peer_active]
+            candidate = fallback_pool[0] if fallback_pool else (
                 accounts[(accounts.index(cur) + 1) % len(accounts)]
                 if cur in accounts
                 else accounts[0]
             )
-        await self._runtime.client.async_switch_account(candidate)
-        self._runtime.quota_coordinator.emit_account_switched(
-            cur, candidate, "manual_button", data
-        )
-        await self._runtime.quota_coordinator.async_force_refresh()
+        if hasattr(pool, "claim_account") and entry_id:
+            pool.claim_account(candidate, entry_id, ttl=300.0)
+        try:
+            try:
+                await self._runtime.client.async_switch_account(candidate, reason="manual_button")
+            except TypeError:
+                await self._runtime.client.async_switch_account(candidate)
+        except Exception:
+            if hasattr(pool, "release_claim") and entry_id:
+                pool.release_claim(entry_id)
+            raise
+        qc.emit_account_switched(cur, candidate, "manual_button", data)
+        await qc.async_force_refresh()
 
 
 class AgyResumeTaskButton(ButtonEntity):

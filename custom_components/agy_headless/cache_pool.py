@@ -14,7 +14,9 @@ from .cache_common import (
 )
 from .cache_pool_scoring import (
     ClaimLeaseStore,
+    apply_account_tier_override,
     explain_switch_reason,
+    export_tier_overrides_map,
     plan_tier_rank,
     select_best_candidate,
     select_best_candidate_with_family,
@@ -35,12 +37,20 @@ class AccountPoolCache:
 
     def claim_account(self, email: str, node_id: str, ttl: float = 300.0, now: float | None = None) -> None:
         self._claims.claim(email, node_id, ttl=ttl, now=now)
+
     def release_claim(self, node_id: str) -> None:
         self._claims.release(node_id)
+
     def active_claims(self, now: float | None = None) -> dict[str, str]:
         return self._claims.active(now=now)
+
     def claimed_by_others(self, node_id: str, now: float | None = None) -> set[str]:
         return self._claims.claimed_by_others(node_id, now=now)
+    def set_account_tier(self, email: str, plan_tier: str | None, *, source: str = "manual", updated_at: float | None = None) -> None:
+        apply_account_tier_override(self._accounts, email, plan_tier, source=source, updated_at=updated_at)
+
+    def export_tier_overrides(self) -> dict[str, dict[str, Any]]:
+        return export_tier_overrides_map(self._accounts)
 
     def export(self) -> dict[str, dict[str, Any]]:
         """Return JSON-serializable account pool snapshot."""
@@ -60,10 +70,7 @@ class AccountPoolCache:
         for em in stale:
             self._accounts.pop(em, None)
         return len(stale)
-
-    def merge_accounts(
-        self, account_quotas: dict[str, dict[str, Any]], now: float | None = None
-    ) -> None:
+    def merge_accounts(self, account_quotas: dict[str, dict[str, Any]], now: float | None = None) -> None:
         """Merge account-level quota/ToS records from any node update without clobbering fresher or known data."""
         cur = time.time() if now is None else now
         for email, info in account_quotas.items():
@@ -108,6 +115,8 @@ class AccountPoolCache:
             )
             for k, v in info.items():
                 if k == "last_checked":
+                    continue
+                if k in ("plan_tier", "subscription") and merged.get("tier_source") == "manual" and info.get("tier_source") != "manual":
                     continue
                 if v is None and merged.get(k) is not None:
                     if allow_clear and k in _CLEARABLE_FIELDS:
@@ -458,25 +467,15 @@ class AccountPoolCache:
         _keys = (
             "gemini_rem", "gemini_weekly_rem", "claude_rem", "claude_weekly_rem",
             "gemini_reset", "gemini_weekly_reset", "claude_reset", "claude_weekly_reset",
-            "gemini_exhausted", "claude_exhausted",
-            "last_checked", "plan_tier", "subscription",
-            "eligible", "tos_source_account", "tos_appeal_url", "tos_reason_detail",
+            "gemini_exhausted", "claude_exhausted", "last_checked", "plan_tier", "subscription",
+            "tier_source", "eligible", "tos_source_account", "tos_appeal_url", "tos_reason_detail",
             "tos_next_recheck_ts", "tos_recheck_count", "assigned_node",
         )
         return {
-            "healthy_accounts": len(healthy),
-            "total_accounts": len(self._accounts),
-            "next_account_ready": next_rst,
-            "next_available_account": next_em,
-            "family_groups": groups,
+            "healthy_accounts": len(healthy), "total_accounts": len(self._accounts),
+            "next_account_ready": next_rst, "next_available_account": next_em, "family_groups": groups,
             "accounts_summary": {
-                em: {
-                    **{k: inf.get(k) for k in _keys},
-                    "tos_healthy": inf.get("tos_healthy", True),
-                    "tos_status": inf.get("tos_status", "ok"),
-                    "quota_exhausted": inf.get("quota_exhausted", False),
-                    "family_group": email_to_group.get(em),
-                }
+                em: {**{k: inf.get(k) for k in _keys}, "tos_healthy": inf.get("tos_healthy", True), "tos_status": inf.get("tos_status", "ok"), "quota_exhausted": inf.get("quota_exhausted", False), "family_group": email_to_group.get(em)}
                 for em, inf in sorted(self._accounts.items())
             },
         }
@@ -485,16 +484,15 @@ class AccountPoolCache:
 if __package__:
     from .cache_release import GitHubReleaseCache
 else:
-    import importlib.util as _cr_util
-    import pathlib as _cr_pathlib
-    import sys as _cr_sys
-
-    _cr_path = _cr_pathlib.Path(__file__).with_name("cache_release.py")
-    _cr_spec = _cr_util.spec_from_file_location("cache_release", _cr_path)
+    import importlib.util as _cu
+    import pathlib as _cp
+    import sys as _cs
+    _cr_path = _cp.Path(__file__).with_name("cache_release.py")
+    _cr_spec = _cu.spec_from_file_location("cache_release", _cr_path)
     if _cr_spec is None or _cr_spec.loader is None:
         raise ImportError(f"Could not load {_cr_path}")
-    _cr_mod = _cr_util.module_from_spec(_cr_spec)
-    _cr_sys.modules["cache_release"] = _cr_mod
+    _cr_mod = _cu.module_from_spec(_cr_spec)
+    _cs.modules["cache_release"] = _cr_mod
     _cr_spec.loader.exec_module(_cr_mod)
     GitHubReleaseCache = _cr_mod.GitHubReleaseCache  # type: ignore[misc]
 __all__ = ["AccountPoolCache", "GitHubReleaseCache", "explain_switch_reason", "plan_tier_rank"]

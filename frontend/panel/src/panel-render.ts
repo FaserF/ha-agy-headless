@@ -276,6 +276,7 @@ export function renderPanel(host: any) {
                 onSwitchAccount: (em) => void host._switchAccount(em),
                 onLogoutAccount: (em) => void host._logoutAccount(em),
                 onRecheckTos: (em, u) => void host._recheckTos(em, u),
+                onSetTier: (em, t) => void host._setAccountTier(em, t),
                 onQuotaAction: (a) => void host._loadQuotaNap(a),
                 onRefreshUsage: () => void host._loadUsage(),
                 onExportUsage: () => host._exportUsage(),

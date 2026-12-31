@@ -192,7 +192,7 @@ class AutoSwitchMixin:
             if own_entry is not None:
                 o_opts = {**(own_entry.data or {}), **(own_entry.options or {})}
                 raw_p = str(o_opts.get(CONF_NODE_PRIORITY) or "").strip().lower()
-                if raw_p in {"high", "normal"}:
+                if raw_p in {"low", "normal", "high"}:
                     node_prio = raw_p
                 elif bool(o_opts.get(CONF_IS_PRIMARY_NODE, False)):
                     node_prio = "high"
@@ -279,6 +279,11 @@ class AutoSwitchMixin:
             )
             if self._save_pool_cb:
                 await self._save_pool_cb()
+        reason_tag = (
+            "tos_violation"
+            if not data.get("tos_healthy", True)
+            else ("claude_fallback" if chosen_family == "claude" else "quota_exhausted")
+        )
         model_override = claude_model if chosen_family == "claude" else None
         try:
             try:
@@ -287,6 +292,7 @@ class AutoSwitchMixin:
                     auto_resume=self.auto_resume_enabled,
                     model_family=chosen_family,
                     model_override=model_override,
+                    reason=reason_tag,
                 )
             except TypeError:
                 res = await self.client.async_switch_account(

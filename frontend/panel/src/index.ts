@@ -28,6 +28,7 @@ import {
   runAdminAction,
   saveAdminSettings,
   setBusyAction,
+  setAccountTier,
   setNodePriority,
   skipOsUpdates,
   syncProviders,
@@ -326,7 +327,8 @@ export class AgyHeadlessPanel extends LitElement {
   private _forceQuotaProbe(entryId?: string): Promise<void> { return forceQuotaProbe(this, entryId); }
   private _refreshNode(entryId?: string): Promise<void> { return refreshNode(this, entryId); }
   private _refreshAllNodes(force = false): Promise<void> { return refreshAllNodes(this, force); }
-  private _setNodePriority(entryId: string, prio: "normal" | "high"): Promise<void> { return setNodePriority(this, entryId, prio); }
+  private _setNodePriority(entryId: string, prio: "low" | "normal" | "high"): Promise<void> { return setNodePriority(this, entryId, prio); }
+  private _setAccountTier(email: string, planTier: string): Promise<void> { return setAccountTier(this, email, planTier); }
   private _recheckTos(email: string, manualUnban = false): Promise<void> { return recheckTos(this, email, manualUnban); }
   private _checkOsUpdates(entryId?: string): Promise<void> { return checkOsUpdates(this, entryId); }
   private _installOsUpdates(entryId?: string): Promise<void> { return installOsUpdates(this, entryId); }

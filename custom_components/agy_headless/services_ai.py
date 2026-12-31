@@ -114,7 +114,15 @@ async def async_register_ai_services(
         target = str(call.data.get("account") or "").strip()
         for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
             if target and hasattr(rt.client, "async_switch_account"):
-                res = await rt.client.async_switch_account(target)
+                pool = getattr(rt.quota_coordinator, "_account_pool", None)
+                if pool is not None and hasattr(pool, "claim_account"):
+                    pool.claim_account(target, eid, ttl=300.0)
+                try:
+                    res = await rt.client.async_switch_account(
+                        target, reason="service_rotate"
+                    )
+                except TypeError:
+                    res = await rt.client.async_switch_account(target)
                 await rt.quota_coordinator.async_force_refresh()
                 return {"ok": True, "entry_id": eid, "result": res}
             await rt.quota_coordinator.async_force_refresh()
@@ -477,20 +485,9 @@ async def async_register_ai_services(
         return {"ok": bool(results), "results": results}
 
     hass.services.async_register(
-        DOMAIN,
-        "sync_providers",
-        _handle_sync_providers,
+        DOMAIN, "sync_providers", _handle_sync_providers,
         supports_response=SupportsResponse.OPTIONAL,
-        schema=cast(
-            Any,
-            vol.Schema(
-                {
-                    vol.Optional("entry_id"): cv.string,
-                    vol.Optional("force", default=False): cv.boolean,
-                    vol.Optional("restart_acp", default=True): cv.boolean,
-                }
-            ),
-        ),
+        schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean, vol.Optional("restart_acp", default=True): cv.boolean})),
     )
     from .services_permissions import async_register_permission_services
 
