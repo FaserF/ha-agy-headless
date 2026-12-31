@@ -54,6 +54,7 @@ async def ws_list_permissions(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_respond_permission(
     hass: HomeAssistant,

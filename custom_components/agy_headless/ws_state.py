@@ -116,6 +116,7 @@ def ws_subscribe_state(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_refresh_node(
     hass: HomeAssistant,
@@ -153,6 +154,7 @@ async def ws_refresh_node(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_refresh_all(
     hass: HomeAssistant,
@@ -174,6 +176,7 @@ async def ws_refresh_all(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_set_node_priority(
     hass: HomeAssistant,
@@ -207,6 +210,7 @@ async def ws_set_node_priority(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_set_account_tier(
     hass: HomeAssistant,

@@ -182,6 +182,7 @@ async def ws_session_history(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_session_action(
     hass: HomeAssistant,
@@ -232,6 +233,7 @@ async def ws_session_action(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_send_prompt(
     hass: HomeAssistant,
@@ -273,6 +275,7 @@ async def ws_send_prompt(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_compact_session(
     hass: HomeAssistant,
@@ -313,6 +316,7 @@ async def ws_compact_session(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_cleanup_sessions(
     hass: HomeAssistant,

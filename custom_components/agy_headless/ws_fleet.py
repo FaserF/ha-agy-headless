@@ -99,6 +99,7 @@ def ws_subscribe_fleet(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_answer_session(
     hass: HomeAssistant,
@@ -142,6 +143,7 @@ async def ws_answer_session(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_session_lifecycle(
     hass: HomeAssistant,
