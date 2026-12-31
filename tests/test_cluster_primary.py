@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import types
 from unittest.mock import AsyncMock, MagicMock
 
@@ -137,7 +138,7 @@ async def test_ws_admin_enforces_single_primary_node() -> None:
         ),
     )
     conn = MagicMock()
-    await ws_admin.ws_node_settings_set.__wrapped__(
+    await inspect.unwrap(ws_admin.ws_node_settings_set)(
         hass, conn, {"id": 1, "entry_id": "n2", "patch": {CONF_IS_PRIMARY_NODE: True}}
     )
     assert e2.options[CONF_IS_PRIMARY_NODE] is True

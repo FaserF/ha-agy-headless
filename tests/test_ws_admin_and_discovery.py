@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import types
 from unittest.mock import AsyncMock, MagicMock
 
@@ -108,20 +109,20 @@ async def test_ws_admin_settings_rename_and_force_quota() -> None:
     assert conn.results[-1][1]["ok"] is True
     assert conn.results[-1][1]["cluster_enabled"] is True
 
-    await ws_admin.ws_node_settings_set.__wrapped__(
+    await inspect.unwrap(ws_admin.ws_node_settings_set)(
         hass, conn, {"id": 2, "entry_id": "n1", "patch": {"cluster_enabled": False}}
     )
     assert entry.options[CONF_CLUSTER_ENABLED] is False
     client.async_update_settings.assert_not_awaited()
 
-    await ws_admin.ws_node_rename.__wrapped__(
+    await inspect.unwrap(ws_admin.ws_node_rename)(
         hass, conn, {"id": 3, "entry_id": "n1", "remote_name": "  Dell   Worker  "}
     )
     assert entry.title == "Dell Worker"
     client.async_rename_node.assert_awaited_once_with("Dell Worker")
     health_coord.async_request_refresh.assert_awaited_once()
 
-    await ws_admin.ws_node_force_quota.__wrapped__(
+    await inspect.unwrap(ws_admin.ws_node_force_quota)(
         hass, conn, {"id": 4, "entry_id": "n1"}
     )
     client.async_force_quota_probe.assert_awaited_once()

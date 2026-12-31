@@ -82,6 +82,7 @@ async def ws_node_settings_get(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_node_settings_set(
     hass: HomeAssistant,
@@ -144,6 +145,7 @@ async def ws_node_settings_set(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_node_rename(
     hass: HomeAssistant,
@@ -187,6 +189,7 @@ async def ws_node_rename(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_node_force_quota(
     hass: HomeAssistant,
@@ -233,6 +236,7 @@ def _resolve_os_update_entity_id(hass: HomeAssistant, entry_id: str) -> str | No
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_os_updates_check(
     hass: HomeAssistant,
@@ -266,6 +270,7 @@ async def ws_os_updates_check(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_os_updates_install(
     hass: HomeAssistant,
@@ -314,6 +319,7 @@ async def ws_os_updates_install(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_os_updates_skip(
     hass: HomeAssistant,
@@ -384,6 +390,7 @@ async def ws_providers_status(
         },
     )
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_sync_providers(
     hass: HomeAssistant,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.machinery
+import inspect
 import logging
 import sys
 import types
@@ -248,7 +249,7 @@ async def test_ws_os_updates_commands() -> None:
     )
     conn = SimpleNamespace(send_result=MagicMock(), send_error=MagicMock())
 
-    await ws_os_updates_check.__wrapped__(
+    await inspect.unwrap(ws_os_updates_check)(
         hass,
         conn,
         {"id": 1, "type": "agy_headless/os_updates_check", "entry_id": "entry1"},
@@ -267,7 +268,7 @@ async def test_ws_os_updates_commands() -> None:
         "custom_components.agy_headless.ws_admin._resolve_os_update_entity_id",
         return_value="update.node_system_packages",
     ):
-        await ws_os_updates_install.__wrapped__(
+        await inspect.unwrap(ws_os_updates_install)(
             hass,
             conn,
             {"id": 2, "type": "agy_headless/os_updates_install", "entry_id": "entry1"},
@@ -278,7 +279,7 @@ async def test_ws_os_updates_commands() -> None:
             {"entity_id": "update.node_system_packages"},
             blocking=True,
         )
-        await ws_os_updates_skip.__wrapped__(
+        await inspect.unwrap(ws_os_updates_skip)(
             hass,
             conn,
             {
@@ -294,7 +295,7 @@ async def test_ws_os_updates_commands() -> None:
             {"entity_id": "update.node_system_packages"},
             blocking=True,
         )
-        await ws_os_updates_skip.__wrapped__(
+        await inspect.unwrap(ws_os_updates_skip)(
             hass,
             conn,
             {
