@@ -169,12 +169,21 @@ class AutoSwitchMixin:
                 continue
             qc = getattr(rt, "quota_coordinator", None)
             qdata = (qc.data if qc else None) or {}
-            p_acc = str(qdata.get("active_account") or "").strip()
+            p_acc = str(
+                qdata.get("active_account") or getattr(qc, "_last_active_account", None) or ""
+            ).strip()
             if not p_acc:
                 continue
-            peer_active_emails.add(p_acc)
-            if qdata.get("running") or int(qdata.get("agents_running") or 0) > 0:
-                peer_busy_emails.add(p_acc)
+            p_acc_l = p_acc.lower()
+            peer_active_emails.add(p_acc_l)
+            hc = getattr(rt, "health_coordinator", None)
+            hdata = (hc.data if hc else None) or {}
+            if (
+                qdata.get("running")
+                or hdata.get("running")
+                or int(qdata.get("agents_running") or hdata.get("agents_running") or 0) > 0
+            ):
+                peer_busy_emails.add(p_acc_l)
 
         cur_family_siblings: set[str] = self._account_pool.family_siblings(cur) if cur else set()
         busy_family: set[str] = set()
@@ -266,7 +275,7 @@ class AutoSwitchMixin:
         if not candidate or (cur and candidate.lower() == cur.lower()):
             self._record_switch_diag("no_candidate", reason="no_healthy_candidate")
             return
-        shared_survivor = candidate in peer_active_emails
+        shared_survivor = candidate.lower() in peer_active_emails
         if hasattr(self._account_pool, "claim_account"):
             self._account_pool.claim_account(candidate, self._entry_id, ttl=300.0, now=now)
         if cur:

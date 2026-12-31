@@ -59,14 +59,21 @@ def collect_peer_usage(
             continue
         qc = getattr(rt, "quota_coordinator", None)
         qdata = (qc.data if qc else None) or {}
-        p_acc = str(qdata.get("active_account") or "").strip()
+        p_acc = str(
+            qdata.get("active_account") or getattr(qc, "_last_active_account", None) or ""
+        ).strip()
         if not p_acc:
             continue
-        peer_active.add(p_acc)
+        p_acc_l = p_acc.lower()
+        peer_active.add(p_acc_l)
         hc = getattr(rt, "health_coordinator", None)
         hdata = (hc.data if hc else None) or {}
-        if qdata.get("running") or hdata.get("running") or int(qdata.get("agents_running") or hdata.get("agents_running") or 0) > 0:
-            peer_busy.add(p_acc)
+        if (
+            qdata.get("running")
+            or hdata.get("running")
+            or int(qdata.get("agents_running") or hdata.get("agents_running") or 0) > 0
+        ):
+            peer_busy.add(p_acc_l)
     busy_family: set[str] = set()
     active_family: set[str] = set()
     for b_em in peer_busy:
@@ -227,6 +234,22 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
     )
     claimed_accounts: set[str] = set()
     claimed_families: set[str] = set()
+    # Pre-seed offline peers' last-known-good accounts before iterating ordered nodes
+    # so higher-priority nodes visited first do not steal an offline peer's account.
+    for _eid, _rt in ordered:
+        _qc = getattr(_rt, "quota_coordinator", None)
+        if _qc is None or not getattr(
+            _rt.health_coordinator, "last_update_success", False
+        ):
+            _last_acc = str(
+                ((_qc.data if _qc else None) or {}).get("active_account")
+                or getattr(_qc, "_last_active_account", None)
+                or ""
+            ).strip()
+            if _last_acc:
+                claimed_accounts.add(_last_acc.lower())
+                if hasattr(_pool := getattr(_qc, "_account_pool", None), "family_siblings"):
+                    claimed_families |= {s.lower() for s in _pool.family_siblings(_last_acc)}
 
     for entry_id, rt in ordered:
         node_name = getattr(rt.device_info, "name", None) or entry_id

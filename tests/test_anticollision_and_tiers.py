@@ -121,3 +121,45 @@ async def test_cluster_sync_sends_ha_claims_and_tiers() -> None:
     kwargs = client.async_cluster_sync.await_args.kwargs
     assert kwargs["ha_claims"] == {"a@x": "dell"}
     assert kwargs["account_tiers"]["a@x"]["plan_tier"] == "pro_trial"
+
+
+@pytest.mark.asyncio
+async def test_peer_timeout_retains_last_active_account_exclusion() -> None:
+    pool = cache.AccountPoolCache({"a@x": _acc("pro", 95.0), "b@x": _acc("pro", 90.0)})
+    qc_peer = MagicMock(data={}, _last_active_account="a@x", _account_pool=pool)
+    rt_peer = types.SimpleNamespace(
+        device_info=types.SimpleNamespace(name="Oracle"),
+        health_coordinator=MagicMock(last_update_success=False, data={}),
+        quota_coordinator=qc_peer,
+        client=MagicMock(async_switch_account=AsyncMock()),
+    )
+    qc_dell = MagicMock(
+        data={"active_account": "b@x", "accounts": ["a@x", "b@x"]},
+        _last_active_account="b@x",
+        _account_pool=pool,
+        _allow_free_accounts=True,
+        auto_resume_enabled=True,
+        emit_account_switched=MagicMock(),
+        _async_save_cache=AsyncMock(),
+        async_force_refresh=AsyncMock(),
+    )
+    rt_dell = types.SimpleNamespace(
+        device_info=types.SimpleNamespace(name="Dell"),
+        health_coordinator=MagicMock(last_update_success=True, data={"running": False}),
+        quota_coordinator=qc_dell,
+        client=MagicMock(async_switch_account=AsyncMock(return_value={"active_account": "b@x"})),
+    )
+    meta = {
+        "oracle": types.SimpleNamespace(entry_id="oracle", data={}, options={CONF_CLUSTER_ENABLED: True, CONF_NODE_PRIORITY: "normal"}),
+        "dell": types.SimpleNamespace(entry_id="dell", data={}, options={CONF_CLUSTER_ENABLED: True, CONF_NODE_PRIORITY: "high"}),
+    }
+    hass = types.SimpleNamespace(
+        data={DOMAIN: {"oracle": rt_peer, "dell": rt_dell}},
+        config_entries=types.SimpleNamespace(async_get_entry=lambda eid: meta.get(eid), async_entries=lambda _d: list(meta.values())),
+    )
+    usage = cluster_ops.collect_peer_usage(hass, "dell", pool)
+    assert "a@x" in usage["peer_active"]
+    res = await cluster_ops.async_rebalance_cluster(hass)
+    assert res["results"]["oracle"]["skipped"] == "offline"
+    assert res["results"]["dell"]["active_account"] == "b@x"
+    rt_dell.client.async_switch_account.assert_not_awaited()
