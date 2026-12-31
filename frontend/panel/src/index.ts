@@ -277,7 +277,7 @@ export class AgyHeadlessPanel extends LitElement {
     rec.start();
   }
   private _loadSessions(queryOverride?: string): Promise<void> { return loadSessions(this, queryOverride); }
-  private _selectSession(id: string): Promise<void> { return selectSession(this, id); }
+  private _selectSession(id: string, source?: string): Promise<void> { return selectSession(this, id, source); }
 
   private _onSessionSearchChange(q: string): void {
     this._sessionSearch = q;

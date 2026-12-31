@@ -19,6 +19,7 @@ def _load_ws_api() -> Any:
     )
     ws_mod = types.ModuleType("homeassistant.components.websocket_api")
     ws_mod.websocket_command = lambda _schema: lambda fn: fn  # type: ignore[attr-defined]
+    ws_mod.require_admin = lambda fn: fn  # type: ignore[attr-defined]
     ws_mod.async_response = lambda fn: fn  # type: ignore[attr-defined]
     ws_mod.ActiveConnection = object  # type: ignore[attr-defined]
     sys.modules["homeassistant.components.websocket_api"] = ws_mod
@@ -26,6 +27,7 @@ def _load_ws_api() -> Any:
     ha.components = ha_comp  # type: ignore[attr-defined]
 
     core_mod = types.ModuleType("homeassistant.core")
+    core_mod.Event = object  # type: ignore[attr-defined]
     core_mod.HomeAssistant = object  # type: ignore[attr-defined]
     core_mod.callback = lambda fn: fn  # type: ignore[attr-defined]
     sys.modules["homeassistant.core"] = core_mod

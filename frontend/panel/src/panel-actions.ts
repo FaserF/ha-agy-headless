@@ -172,8 +172,8 @@ export async function clusterSwitchNode(host: { hass?: HassLike; [key: string]: 
   host._busy = true;
   host._err = "";
   try {
-    await host.hass.callService("agy_headless", "switch_account", { entry_id: entryId });
-    host._msg = "Account switch requested.";
+    await host.hass.callService("agy_headless", "rotate_account", { entry_id: entryId });
+    host._msg = "Account rotation requested.";
     await host._load(true);
   } catch (err) {
     host._err = `Switch failed: ${err instanceof Error ? err.message : String(err)}`;

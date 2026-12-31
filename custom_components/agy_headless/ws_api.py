@@ -234,6 +234,12 @@ def ws_snapshot(
                     "rank_tier": rank_tier,
                     "weekly_started": bool(wk_reset),
                     "gemini_weekly_reset": wk_reset,
+                    "claude_reset": None
+                    if not tos_ok
+                    else _future_iso(info.get("claude_reset"), now_ts),
+                    "claude_weekly_reset": None
+                    if not tos_ok
+                    else _future_iso(info.get("claude_weekly_reset"), now_ts),
                     "available_at": avail_at,
                     "weekly_budget_usd": info.get("weekly_budget_usd"),
                     "five_hour_budget_usd": info.get("five_hour_budget_usd"),

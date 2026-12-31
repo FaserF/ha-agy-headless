@@ -171,8 +171,19 @@ export async function fleetSessionLifecycle(
   }
 }
 
-export async function selectSession(host: { hass?: HassLike; [key: string]: any }, id: string): Promise<void> {
+export { sendPrompt } from "./panel-chat-actions";
+
+export async function selectSession(host: { hass?: HassLike; [key: string]: any }, id: string, source?: string): Promise<void> {
   host._activeSessionId = id;
+  if (source && source !== "agy") {
+    const fleetItem = (host._fleetSessions ?? []).find((s: FleetSessionItem) => s.session_id === id);
+    host._readOnlyActive = true;
+    host._historyLoading = false;
+    host._messages = fleetItem?.summary
+      ? [{ id: `f-${id}`, role: "assistant", author: source, text: fleetItem.summary, timestamp: "" }]
+      : [];
+    return;
+  }
   const inst = host._activeInst;
   if (!host.hass || !inst || !id) {
     host._messages = [];
@@ -461,37 +472,5 @@ export async function compactSession(host: { hass?: HassLike; [key: string]: any
     host._err = `Compact failed: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
     host._busy = false;
-  }
-}
-
-export async function sendPrompt(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
-  const inst = host._activeInst;
-  const prompt = host._chatDraft.trim();
-  if (!host.hass || !inst || !prompt || host._chatSending) return;
-  const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const msgId = `u-${Date.now()}`;
-  host._messages = [...host._messages, { id: msgId, role: "user", author: "You", text: prompt, timestamp: now, status: "sending" }];
-  host._chatDraft = "";
-  host._chatSending = true;
-  try {
-    await host.hass.callService("agy_headless", "dispatch_thread", {
-      entry_id: inst.entry_id,
-      title: "Panel Dispatch",
-      prompt,
-    });
-    host._messages = host._messages.map((m: any) => (m.id === msgId ? { ...m, status: "sent" } : m));
-    await host._load();
-    const summary = host._activeInst?.last_task_summary;
-    if (summary) {
-      host._messages = [
-        ...host._messages,
-        { id: `a-${Date.now()}`, role: "assistant", author: "Antigravity", text: summary, timestamp: now },
-      ];
-    }
-  } catch (err) {
-    host._messages = host._messages.map((m: any) => (m.id === msgId ? { ...m, status: "error" } : m));
-    host._err = `Dispatch failed: ${err instanceof Error ? err.message : String(err)}`;
-  } finally {
-    host._chatSending = false;
   }
 }
