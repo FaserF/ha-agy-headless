@@ -318,17 +318,12 @@ generate_home_briefing:
 
 generate_image:
   name: Generate Image
-  description: Generate an image description or asset using Antigravity.
+  description: Generate a binary image via Antigravity and update the entry's Latest Generated Image entity.
   fields:
-    entry_id:
-      name: Entry ID
-      selector:
-        text:
-    prompt:
-      name: Prompt
-      required: true
-      selector:
-        text:
+    entry_id: { name: Entry ID, selector: { text: {} } }
+    prompt: { name: Prompt, required: true, selector: { text: {} } }
+    model: { name: Model, selector: { text: {} } }
+    size: { name: Size, selector: { text: {} } }
 
 rotate_account:
   name: Rotate Account

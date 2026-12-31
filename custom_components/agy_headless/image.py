@@ -37,9 +37,11 @@ class AgyLatestGeneratedImage(ImageEntity):
         self._attr_device_info = runtime.device_info
         self._image_bytes: bytes | None = None
 
-    def set_image(self, data: bytes) -> None:
-        """Update stored image bytes and refresh entity timestamp."""
+    def set_image(self, data: bytes, content_type: str | None = None) -> None:
+        """Update stored image bytes, content type, and refresh entity timestamp."""
         self._image_bytes = data
+        if content_type:
+            self._attr_content_type = content_type
         self._attr_image_last_updated = datetime.now(UTC)
         self.async_write_ha_state()
 

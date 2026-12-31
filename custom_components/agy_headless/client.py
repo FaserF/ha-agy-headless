@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 from .client_actions import AgyHeadlessActionsMixin
+from .client_image import AgyHeadlessImageMixin
 from .client_quota import _normalize_quota_payload, _parse_reset_iso
 from .const import INSTANCE_TYPE_ADDON
 from .exceptions import CannotConnectError, InvalidAuthError, RateLimitedError
@@ -26,7 +27,7 @@ __all__ = [
 ]
 
 
-class AgyHeadlessClient(AgyHeadlessActionsMixin):
+class AgyHeadlessClient(AgyHeadlessActionsMixin, AgyHeadlessImageMixin):
     """Async API client supporting HA Supervisor add-on (without SUPERVISOR_TOKEN) and remote endpoints."""
 
     def __init__(
