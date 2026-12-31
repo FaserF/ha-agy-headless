@@ -36,8 +36,17 @@ TO_REDACT = {
     "webhook_secret",
     "encryption_key",
     "infisical_token",
+    "authorization",
+    "email",
+    "active_account",
+    "mac",
+    "mac_address",
+    "url",
+    "base_url",
+    "host",
+    "webhook_url",
 }
-ISSUE_KEYS_TO_REDACT = {"node"}
+ISSUE_KEYS_TO_REDACT = {"node", "error"}
 
 
 async def async_get_config_entry_diagnostics(

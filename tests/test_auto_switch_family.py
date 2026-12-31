@@ -130,7 +130,7 @@ def test_auto_switch_last_survivor_sharing_and_auth_error_repair() -> None:
                 "eligible": False,
                 "quota_exhausted": True,
             },
-            "fmseitz98@gmail.com": {
+            "primary@example.com": {
                 "gemini_rem": 96.0,
                 "tos_healthy": True,
                 "eligible": True,
@@ -140,7 +140,7 @@ def test_auto_switch_last_survivor_sharing_and_auth_error_repair() -> None:
     )
     peer_qc = types.SimpleNamespace(
         data={
-            "active_account": "fmseitz98@gmail.com",
+            "active_account": "primary@example.com",
             "running": True,
             "agents_running": 1,
         }
@@ -168,13 +168,13 @@ def test_auto_switch_last_survivor_sharing_and_auth_error_repair() -> None:
     )
     coord.data = {
         "active_account": "empty@example.com",
-        "accounts": ["empty@example.com", "fmseitz98@gmail.com"],
+        "accounts": ["empty@example.com", "primary@example.com"],
         "accounts_count": 2,
         "quota_exhausted": True,
         "tos_healthy": True,
     }
     asyncio.run(coord._maybe_auto_switch(coord.data))
-    assert ok_client.switch_calls == ["fmseitz98@gmail.com"]
+    assert ok_client.switch_calls == ["primary@example.com"]
     assert coord.last_switch_diagnostics["state"] == "shared_last_survivor"
     assert coord.last_switch_diagnostics["shared_last_survivor"] is True
 
@@ -191,7 +191,7 @@ def test_auto_switch_last_survivor_sharing_and_auth_error_repair() -> None:
                     "eligible": False,
                     "quota_exhausted": True,
                 },
-                "fmseitz98@gmail.com": {
+                "primary@example.com": {
                     "gemini_rem": 96.0,
                     "tos_healthy": True,
                     "eligible": True,
@@ -204,7 +204,7 @@ def test_auto_switch_last_survivor_sharing_and_auth_error_repair() -> None:
     )
     auth_coord.data = {
         "active_account": "empty@example.com",
-        "accounts": ["empty@example.com", "fmseitz98@gmail.com"],
+        "accounts": ["empty@example.com", "primary@example.com"],
         "accounts_count": 2,
         "quota_exhausted": True,
         "tos_healthy": True,
@@ -243,11 +243,11 @@ def test_build_fleet_summary() -> None:
                 "entry_id": "ha",
                 "name": "HA",
                 "healthy": True,
-                "active_account": "fmseitz98@gmail.com",
+                "active_account": "primary@example.com",
                 "auto_switch_diagnostics": {"state": "auth_error"},
                 "accounts": [
                     {
-                        "email": "fmseitz98@gmail.com",
+                        "email": "primary@example.com",
                         "status": "ok",
                         "token_status": "valid",
                         "last_checked": 200,
@@ -265,7 +265,7 @@ def test_build_fleet_summary() -> None:
                 "entry_id": "oracle",
                 "name": "Oracle",
                 "healthy": True,
-                "active_account": "fmseitz98@gmail.com",
+                "active_account": "primary@example.com",
                 "auto_switch_diagnostics": {"state": "shared_last_survivor"},
                 "accounts": [],
             },
@@ -276,6 +276,6 @@ def test_build_fleet_summary() -> None:
     assert fleet["healthy_accounts"] == 1
     assert fleet["exhausted_accounts"] == 1
     assert fleet["expired_tokens"] == 1
-    assert fleet["shared_accounts"] == {"fmseitz98@gmail.com": ["HA", "Oracle"]}
+    assert fleet["shared_accounts"] == {"primary@example.com": ["HA", "Oracle"]}
     assert fleet["auth_error_nodes"] == ["HA"]
     assert fleet["next_reset_email"] == "old@example.com"

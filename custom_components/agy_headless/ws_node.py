@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 import time
 from typing import Any
@@ -49,10 +50,12 @@ def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
         expected = str(
             getattr(client, "api_token", "") or getattr(client, "_api_token", "") or ""
         ).strip()
-        if expected and token == expected:
+        if expected and hmac.compare_digest(token, expected):
             return True
     configured_tokens = entries.get("_cluster_tokens", set())
-    return token in configured_tokens
+    return any(
+        hmac.compare_digest(token, str(cand)) for cand in configured_tokens if cand
+    )
 
 
 def queue_task_for_node(hass: HomeAssistant, node_id: str, task: dict[str, Any]) -> int:
@@ -121,7 +124,12 @@ class AgyNodeStateView(HomeAssistantView):
     async def post(self, request: web.Request) -> web.Response:
         if not _authorize_request(self.hass, request):
             return web.json_response({"error": "unauthorized"}, status=401)
-        data = await request.json()
+        try:
+            data = await request.json()
+        except ValueError:
+            return web.json_response({"error": "invalid_json"}, status=400)
+        if not isinstance(data, dict):
+            return web.json_response({"error": "invalid_json"}, status=400)
         node_id = str(data.get("node_id") or "").strip()
         if not node_id:
             return web.json_response({"error": "missing node_id"}, status=400)
@@ -142,7 +150,12 @@ class AgyNodeBackupView(HomeAssistantView):
     async def post(self, request: web.Request) -> web.Response:
         if not _authorize_request(self.hass, request):
             return web.json_response({"error": "unauthorized"}, status=401)
-        data = await request.json()
+        try:
+            data = await request.json()
+        except ValueError:
+            return web.json_response({"error": "invalid_json"}, status=400)
+        if not isinstance(data, dict):
+            return web.json_response({"error": "invalid_json"}, status=400)
         node_id = str(data.get("node_id") or "").strip()
         if not node_id:
             return web.json_response({"error": "missing node_id"}, status=400)

@@ -255,12 +255,16 @@ async def ws_update_settings(
         connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
         return
     try:
-        if msg.get("action") == "force_update":
+        action = msg.get("action")
+        if action == "force_update":
             res = await rt.client.async_scrum_request("POST", "update-cli", payload={})
-        else:
+        elif action in (None, "", "update"):
             res = await rt.client.async_scrum_request(
                 "POST", "api/settings", payload={"updates": msg.get("updates") or {}}
             )
+        else:
+            connection.send_error(msg["id"], "invalid_action", f"Unknown action: {action}")
+            return
         connection.send_result(
             msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})}
         )
