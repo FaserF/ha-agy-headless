@@ -355,7 +355,7 @@ async def test_supervisor_failover_destructive_gate_reply_and_retries(
     res = await sup.async_run_tick(dry_run=False)
     assert res["ok"] is True
     rt_fail.client.async_switch_account.assert_awaited_once_with(
-        "b@example.com", auto_resume=True
+        "b@example.com", auto_resume=True, reason="supervisor_failover"
     )
     rt_fail.client.async_compact_session.assert_awaited_once_with("s-1")
     event_names = [e[0] for e in hass.bus._events]

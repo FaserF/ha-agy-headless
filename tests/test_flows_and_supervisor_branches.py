@@ -253,7 +253,9 @@ async def test_supervisor_failover_reply_gate_and_retry_cap(monkeypatch) -> None
     sup = sm.AgyFleetSupervisorCoordinator(hass)  # type: ignore[arg-type]
     kinds = {a["kind"] for a in (await sup.async_run_tick())["actions"]}
     assert {"quota_failover", "auto_reply", "auto_heal_transient"} <= kinds
-    rt.client.async_switch_account.assert_awaited_once_with("b@x.t", auto_resume=True)
+    rt.client.async_switch_account.assert_awaited_once_with(
+        "b@x.t", auto_resume=True, reason="supervisor_failover"
+    )
     rt.client.async_compact_session.assert_awaited_once_with("s1")
     h["pending_question"] = "Run rm -rf /prod and force push?"
     k2 = [a["kind"] for a in (await sup.async_run_tick())["actions"]]

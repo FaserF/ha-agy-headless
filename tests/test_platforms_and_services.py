@@ -273,7 +273,7 @@ async def test_switch_button_select_image_platforms() -> None:
     await btns[3].async_press()
     rt.client.async_resume_task.assert_awaited_with(conversation_id="u-1")
     await btns[2].async_press()
-    rt.client.async_switch_account.assert_awaited_with("b@e.com")
+    rt.client.async_switch_account.assert_awaited_with("b@e.com", reason="manual_button")
     rt.quota_coordinator._account_pool.best_switch_candidate.return_value = None
     await btns[2].async_press()
     rt.quota_coordinator.data = {"accounts": ["a@e.com"]}
