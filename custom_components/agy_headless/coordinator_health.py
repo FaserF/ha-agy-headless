@@ -143,20 +143,20 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         pending_qc = self._pending_cache_save_qc
         self._pending_cache_save_qc = None
         if pending_qc is not None and hasattr(pending_qc, "_async_save_cache"):
-            await pending_qc._async_save_cache()
+            try:
+                await pending_qc._async_save_cache()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Failed to save pending quota cache: %s", err)
         return data
 
     def _emit_proactive_events(self, data: dict[str, Any]) -> None:
         """Emit deduplicated HA bus events for proactive routines, collapsed summaries, and diagnoses."""
         diag = data.get("last_diagnosis")
-        if (
-            isinstance(diag, dict)
-            and diag.get("diag_id")
-            and diag.get("diag_id") != self._last_diagnosis_id
-        ):
+        diag_id = str(diag.get("diag_id") or "").strip() if isinstance(diag, dict) else ""
+        if diag_id and diag_id != self._last_diagnosis_id:
             if self._last_diagnosis_id is not None:
-                self.hass.bus.async_fire(f"{DOMAIN}_failure_diagnosed", dict(diag))
-            self._last_diagnosis_id = str(diag["diag_id"])
+                self.hass.bus.async_fire(f"{DOMAIN}_failure_diagnosed", dict(diag))  # type: ignore[arg-type]
+            self._last_diagnosis_id = diag_id
         summary = data.get("last_task_summary")
         if isinstance(summary, str) and summary and summary != self._last_task_summary:
             if self._last_task_summary is not None:
@@ -273,12 +273,10 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         )
                         self._last_resume_failed_event_id = ev_id
         auth = data.get("last_auth_issue")
-        if (
-            isinstance(auth, dict)
-            and auth.get("event_id")
-            and auth.get("event_id") != self._last_reauth_event_id
-        ):
+        auth_ev_id = str(auth.get("event_id") or "").strip() if isinstance(auth, dict) else ""
+        if auth_ev_id and auth_ev_id != self._last_reauth_event_id:
             if self._last_reauth_event_id is not None:
+                assert isinstance(auth, dict)
                 a_status = str(auth.get("status") or "").lower()
                 if a_status == "unbanned":
                     self.hass.bus.async_fire(f"{DOMAIN}_account_reactivated", dict(auth))
@@ -286,14 +284,12 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass.bus.async_fire(f"{DOMAIN}_tos_alert", dict(auth))
                 else:
                     self.hass.bus.async_fire(f"{DOMAIN}_reauth_required", dict(auth))
-            self._last_reauth_event_id = str(auth["event_id"])
+            self._last_reauth_event_id = auth_ev_id
         rec = data.get("recovery_status")
         esc = rec.get("last_recovery_escalation") if isinstance(rec, dict) else None
-        if (
-            isinstance(esc, dict)
-            and esc.get("incident_id")
-            and esc.get("incident_id") != self._last_recovery_incident_id
-        ):
+        esc_inc_id = str(esc.get("incident_id") or "").strip() if isinstance(esc, dict) else ""
+        if esc_inc_id and esc_inc_id != self._last_recovery_incident_id:
             if self._last_recovery_incident_id is not None:
+                assert isinstance(esc, dict)
                 self.hass.bus.async_fire(f"{DOMAIN}_recovery_escalation", dict(esc))
-            self._last_recovery_incident_id = str(esc["incident_id"])
+            self._last_recovery_incident_id = esc_inc_id

@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
-from .exceptions import CannotConnectError, InvalidAuthError
+from .exceptions import AgyHeadlessError, CannotConnectError, InvalidAuthError
 
 
 class AgyReauthRepairFlow(RepairsFlow):
@@ -31,20 +31,32 @@ class AgyReauthRepairFlow(RepairsFlow):
                 if oauth_json:
                     await runtime.client.async_login_account(oauth_json)
                 await runtime.quota_coordinator.async_force_refresh()
-                ir.async_delete_issue(self.hass, DOMAIN, f"reauth_{self._entry_id}")
-                return self.async_create_entry(data={})
             except InvalidAuthError:
                 errors["base"] = "invalid_oauth_json" if oauth_json else "invalid_auth"
-            except CannotConnectError:
+            except (CannotConnectError, AgyHeadlessError):
                 errors["base"] = "cannot_connect"
+            else:
+                if getattr(runtime.quota_coordinator, "last_update_success", True) is False:
+                    errors["base"] = "cannot_connect"
+                elif (getattr(runtime.quota_coordinator, "data", None) or {}).get("tos_healthy", True) is False:
+                    errors["base"] = "invalid_auth"
+                else:
+                    ir.async_delete_issue(self.hass, DOMAIN, f"reauth_{self._entry_id}")
+                    return self.async_create_entry(data={})
 
+        dev_info = getattr(runtime, "device_info", None)
+        node_name = str(
+            (dev_info.get("name") if isinstance(dev_info, dict) else None)
+            or self._entry_id
+        )
         return self.async_show_form(
             step_id="init",
             data_schema=cast(
                 Any, vol.Schema({vol.Optional("oauth_json", default=""): str})
             ),
             description_placeholders={
-                "terminal_hint": "Open the Antigravity Web Terminal (Ingress or :7681) and run `agy`, or paste OAuth JSON below."
+                "node": node_name,
+                "terminal_hint": "Open the Antigravity Web Terminal (Ingress or :7681) and run `agy`, or paste OAuth JSON below.",
             },
             errors=errors,
         )
@@ -53,6 +65,9 @@ class AgyReauthRepairFlow(RepairsFlow):
 class ConfirmRepairFlow(RepairsFlow):
     """Confirm restarting Home Assistant after an integration update."""
 
+    def __init__(self, data: dict[str, Any] | None = None) -> None:
+        self._data = data or {}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
         return await self.async_step_confirm(user_input)
 
@@ -60,7 +75,13 @@ class ConfirmRepairFlow(RepairsFlow):
         if user_input is not None:
             await self.hass.services.async_call("homeassistant", "restart")
             return self.async_create_entry(title="", data={})
-        return self.async_show_form(step_id="confirm")
+        return self.async_show_form(
+            step_id="confirm",
+            description_placeholders={
+                "domain": str(self._data.get("domain") or DOMAIN),
+                "version": str(self._data.get("version") or ""),
+            },
+        )
 
 
 async def async_create_fix_flow(
@@ -68,6 +89,6 @@ async def async_create_fix_flow(
 ) -> RepairsFlow:
     """Create repair flow for a given issue_id."""
     if issue_id.startswith("restart_required_"):
-        return ConfirmRepairFlow()
+        return ConfirmRepairFlow(data)
     entry_id = str((data or {}).get("entry_id") or issue_id.removeprefix("reauth_"))
     return AgyReauthRepairFlow(entry_id)

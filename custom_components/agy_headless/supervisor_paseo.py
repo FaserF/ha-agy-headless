@@ -91,18 +91,25 @@ def pick_healthy_account(
     quotas = qdata.get("account_quotas")
     if not isinstance(quotas, dict):
         return None
+    cur_low = current.strip().lower()
+    excluded_low = {e.strip().lower() for e in excluded}
     best_email: str | None = None
     best_pct = -1.0
     for em, info in quotas.items():
         if not isinstance(info, dict):
             continue
         em_low = em.strip().lower()
-        if em_low == current.lower() or em_low in excluded:
+        if em_low == cur_low or em_low in excluded_low:
             continue
         if not info.get("tos_healthy", True) or info.get("quota_exhausted"):
             continue
         g_rem = info.get("gemini_rem")
-        pct = float(g_rem) if isinstance(g_rem, (int, float)) else 50.0
+        if isinstance(g_rem, (int, float)) and not isinstance(g_rem, bool):
+            val = float(g_rem)
+            scale = str(info.get("quota_scale") or "").strip().lower()
+            pct = val * 100.0 if 0.0 < val <= 1.0 and scale not in {"percent", "pct"} else val
+        else:
+            pct = 50.0
         if pct > best_pct:
             best_pct = pct
             best_email = em
@@ -210,17 +217,23 @@ async def async_dispatch_paseo_task(
         if session_id and callable(getattr(client, "async_send_agent_prompt", None)):
             try:
                 res = await client.async_send_agent_prompt(agent_id=session_id, prompt=prompt)
-                return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
+                return {"ok": True, "runtime": "paseo", **res} if isinstance(res, dict) else {"ok": True, "runtime": "paseo", "result": res}
+            except (AttributeError, NotImplementedError, TypeError) as err:
+                _LOGGER.debug("Paseo client.async_send_agent_prompt unavailable: %s", err)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Paseo client.async_send_agent_prompt failed: %s", err)
+                _LOGGER.warning("Paseo client.async_send_agent_prompt failed: %s", err)
+                return {"ok": False, "runtime": "paseo", "error": str(err)}
         elif not session_id and callable(getattr(client, "async_create_agent", None)):
             try:
                 res = await client.async_create_agent(
                     title=title or "Supervisor Task", initial_prompt=prompt
                 )
-                return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
+                return {"ok": True, "runtime": "paseo", **res} if isinstance(res, dict) else {"ok": True, "runtime": "paseo", "result": res}
+            except (AttributeError, NotImplementedError, TypeError) as err:
+                _LOGGER.debug("Paseo client.async_create_agent unavailable: %s", err)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Paseo client.async_create_agent failed: %s", err)
+                _LOGGER.warning("Paseo client.async_create_agent failed: %s", err)
+                return {"ok": False, "runtime": "paseo", "error": str(err)}
         for method_name in ("async_run_prompt", "async_send_prompt"):
             fn = getattr(client, method_name, None)
             if callable(fn):
@@ -229,9 +242,12 @@ async def async_dispatch_paseo_task(
                     if session_id:
                         kwargs["session_id"] = session_id
                     res = await fn(**kwargs)
-                    return dict(res) if isinstance(res, dict) else {"ok": True, "result": res}
+                    return {"ok": True, "runtime": "paseo", **res} if isinstance(res, dict) else {"ok": True, "runtime": "paseo", "result": res}
+                except (AttributeError, NotImplementedError, TypeError) as err:
+                    _LOGGER.debug("Paseo client.%s unavailable: %s", method_name, err)
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("Paseo client.%s failed: %s", method_name, err)
+                    _LOGGER.warning("Paseo client.%s failed: %s", method_name, err)
+                    return {"ok": False, "runtime": "paseo", "error": str(err)}
     base_url = str(candidate.get("base_url") or "").strip().rstrip("/")
     if base_url:
         headers = {"Content-Type": "application/json"}

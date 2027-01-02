@@ -157,31 +157,49 @@ def _aggregate_fleet_quota(hass: HomeAssistant) -> dict[str, Any]:
             for em, info in raw_quotas.items():
                 if not isinstance(info, dict):
                     continue
-                prev = accounts_map.get(em)
+                key = str(em).strip().lower()
+                if not key:
+                    continue
+                prev = accounts_map.get(key)
                 prev_checked = _parse_epoch((prev or {}).get("last_checked")) or 0.0
                 cur_checked = _parse_epoch(info.get("last_checked")) or 0.0
                 if prev is None or cur_checked >= prev_checked:
-                    accounts_map[em] = dict(info)
+                    accounts_map[key] = {**info, "email": str(info.get("email") or em).strip()}
 
     enriched: list[dict[str, Any]] = []
     ready_now: list[str] = []
-    for em in sorted(accounts_map):
-        info = accounts_map[em]
+    for key in sorted(accounts_map):
+        info = accounts_map[key]
+        em = str(info.get("email") or key).strip()
         status = str(info.get("status") or "unknown").lower()
         tos_ok = (
             info.get("tos_healthy", True) is not False and status != "tos_violation"
         )
         exhausted = bool(info.get("quota_exhausted")) or status == "quota_exhausted"
+        g5_pct = _to_pct(info.get("gemini_rem"), info.get("quota_scale"))
+        gw_pct = _to_pct(info.get("gemini_weekly_rem"), info.get("quota_scale"))
+        weekly_exhausted = bool(info.get("gemini_weekly_exhausted")) or (
+            gw_pct is not None and gw_pct <= 0.01
+        )
         reset_5h = info.get("gemini_reset")
         reset_wk = info.get("gemini_weekly_reset")
-        avail = (
-            info.get("available_at")
-            or (reset_wk if exhausted else None)
-            or (reset_5h if exhausted else None)
-        )
-        ready_in = (
-            _minutes_until(avail, now_ts) if exhausted else (0.0 if tos_ok else None)
-        )
+        if not tos_ok:
+            avail = None
+            ready_in = None
+            ready_at_iso = None
+        elif exhausted:
+            avail = (
+                info.get("available_at")
+                or (reset_wk if weekly_exhausted else None)
+                or reset_5h
+                or reset_wk
+            )
+            ready_in = _minutes_until(avail, now_ts)
+            ready_at_iso = avail
+        else:
+            avail = None
+            ready_in = 0.0
+            ready_at_iso = now_iso
         if tos_ok and not exhausted:
             ready_now.append(em)
         enriched.append(
@@ -192,27 +210,27 @@ def _aggregate_fleet_quota(hass: HomeAssistant) -> dict[str, Any]:
                 "family_group": info.get("family_group"),
                 "tos_healthy": tos_ok,
                 "quota_exhausted": exhausted,
-                "gemini_5h_remaining_pct": _to_pct(
-                    info.get("gemini_rem"), info.get("quota_scale")
-                ),
-                "gemini_weekly_remaining_pct": _to_pct(
-                    info.get("gemini_weekly_rem"), info.get("quota_scale")
-                ),
+                "gemini_5h_remaining_pct": g5_pct,
+                "gemini_weekly_remaining_pct": gw_pct,
                 "reset_5h_iso": reset_5h,
                 "reset_5h_minutes": _minutes_until(reset_5h, now_ts),
                 "reset_weekly_iso": reset_wk,
                 "reset_weekly_minutes": _minutes_until(reset_wk, now_ts),
-                "ready_at_iso": avail if exhausted else (now_iso if tos_ok else None),
+                "ready_at_iso": ready_at_iso,
                 "ready_in_minutes": ready_in,
                 "used_on_nodes": [
                     n["node"]
                     for n in node_assignments
-                    if str(n.get("active_account") or "").lower() == em.lower()
+                    if str(n.get("active_account") or "").lower() == key
                 ],
             }
         )
 
-    exhausted_etas = [a for a in enriched if a["quota_exhausted"] and a["ready_at_iso"]]
+    exhausted_etas = [
+        a
+        for a in enriched
+        if a["tos_healthy"] and a["quota_exhausted"] and a["ready_at_iso"]
+    ]
     exhausted_etas.sort(
         key=lambda a: (
             a["ready_in_minutes"] if a["ready_in_minutes"] is not None else float("inf")
@@ -302,12 +320,14 @@ def register_extra_fleet_tools(
         if is_addon_runtime(rt) and is_addon_sleeping(rt):
             od_cfg = get_on_demand_config(hass, eid)
             if od_cfg[CONF_AUTO_WAKE_ON_DISPATCH]:
-                await async_ensure_addon_running(hass, eid, rt, reason="fleet_chat")
+                wake_res = await async_ensure_addon_running(hass, eid, rt, reason="fleet_chat")
+                if isinstance(wake_res, dict) and wake_res.get("ok") is False:
+                    return {**wake_res, "ok": False, "entry_id": eid}
         elif hasattr(rt.health_coordinator, "mark_activity"):
             rt.health_coordinator.mark_activity()
         sid = str(args.get("session_id") or "").strip() or None
         if action == "list":
-            limit = int(args.get("limit") or 50)
+            limit = max(1, min(500, int(args.get("limit") or 50)))
             res = await rt.client.async_scrum_request(
                 "GET", f"api/sessions?limit={limit}"
             )
@@ -319,7 +339,7 @@ def register_extra_fleet_tools(
         if action == "history":
             if not sid:
                 return {"ok": False, "error": "session_id_required"}
-            limit = int(args.get("limit") or 100)
+            limit = max(1, min(500, int(args.get("limit") or 100)))
             res = await rt.client.async_scrum_request(
                 "GET", f"api/sessions/{quote(sid, safe='')}?limit={limit}"
             )

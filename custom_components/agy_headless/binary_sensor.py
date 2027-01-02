@@ -67,6 +67,8 @@ BINARY_SENSORS: tuple[AgyBinaryDescription, ...] = (
         value_fn=lambda d: bool(
             d.get("waiting_for_user")
             or int(d.get("needs_input_count") or 0) > 0
+            or int(d.get("pending_permissions_count") or 0) > 0
+            or bool(d.get("waiting_session_ids"))
             or int(d.get("unfinished_tasks_count") or 0) > 0
         ),
     ),

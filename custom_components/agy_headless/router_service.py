@@ -46,6 +46,20 @@ def _float_or_none(val: Any) -> float | None:
     return None
 
 
+def _normalize_quota_pct(q: dict[str, Any]) -> float | None:
+    """Return normalized 0..100 remaining Gemini quota percentage."""
+    pct = _float_or_none(q.get("gemini_rem_pct"))
+    if pct is not None:
+        return pct
+    val = _float_or_none(q.get("gemini_rem"))
+    if val is None:
+        return None
+    scale = str(q.get("quota_scale") or "").strip().lower()
+    if 0.0 < val <= 1.0 and scale not in {"percent", "pct"}:
+        return val * 100.0
+    return val
+
+
 def _build_candidates(
     hass: HomeAssistant,
 ) -> tuple[list[CandidateNode], dict[str, tuple[str, Any]]]:
@@ -99,7 +113,7 @@ def _build_candidates(
                     q.get("quota_exhausted") or h.get("quota_exhausted")
                 ),
                 tos_healthy=bool(q.get("tos_healthy", True)),
-                quota_pct=_float_or_none(q.get("gemini_rem")),
+                quota_pct=_normalize_quota_pct(q),
                 ram_free_mb=_float_or_none(hw.get("ram_free_mb")),
                 cpu_load_pct=_float_or_none(hw.get("cpu_load_pct")),
                 disk_free_gb=_float_or_none(hw.get("disk_free_gb")),
@@ -158,6 +172,10 @@ async def async_route_task(
         return {"ok": False, "error": "missing_prompt"}
 
     candidates, lookup = _build_candidates(hass)
+    dry_run = bool(params.get("dry_run", False))
+    auto_wake = bool(params.get("auto_wake", True))
+    if not dry_run and not auto_wake:
+        candidates = [c for c in candidates if not c.sleeping]
     ranked = rank_candidates(
         candidates,
         domain_hint=str(params.get("domain_hint") or ""),
@@ -170,7 +188,6 @@ async def async_route_task(
         return {"ok": False, "error": "no_candidates", "candidates": []}
 
     best = ranked[0]
-    dry_run = bool(params.get("dry_run", False))
     if dry_run:
         return {"ok": True, "dry_run": True, "decision": best, "candidates": ranked}
     if not best.get("eligible"):
@@ -183,7 +200,6 @@ async def async_route_task(
 
     eid = best["entry_id"]
     kind, target = lookup[eid]
-    auto_wake = bool(params.get("auto_wake", True))
     auto_compact = bool(params.get("auto_compact", True))
     session_id = str(params.get("session_id") or "").strip() or best.get(
         "active_session_id"
@@ -195,28 +211,66 @@ async def async_route_task(
 
     if best.get("sleeping") and auto_wake:
         if kind == "agy" and is_addon_runtime(target):
-            await async_ensure_addon_running(
+            wake_res = await async_ensure_addon_running(
                 hass, eid, cast("AgyHeadlessRuntimeData", target), reason="route_task"
             )
+            if isinstance(wake_res, dict) and wake_res.get("ok") is False:
+                return {
+                    "ok": False,
+                    "error": str(wake_res.get("error") or "wake_failed"),
+                    "decision": best,
+                    "candidates": ranked,
+                    "wake": wake_res,
+                }
             woke = True
         else:
             services = getattr(hass, "services", None)
             if services is not None and services.has_service(DOMAIN, "wake_node"):
-                await services.async_call(
-                    DOMAIN, "wake_node", {"node_id": best["name"]}, blocking=True
-                )
+                try:
+                    wake_res = await services.async_call(
+                        DOMAIN,
+                        "wake_node",
+                        {"node_id": best["name"]},
+                        blocking=True,
+                        return_response=True,
+                    )
+                except TypeError:
+                    wake_res = await services.async_call(
+                        DOMAIN, "wake_node", {"node_id": best["name"]}, blocking=True
+                    )
+                if isinstance(wake_res, dict) and wake_res.get("ok") is False:
+                    return {
+                        "ok": False,
+                        "error": str(wake_res.get("error") or "wake_failed"),
+                        "decision": best,
+                        "candidates": ranked,
+                        "wake": wake_res,
+                    }
                 woke = True
 
     if kind == "agy":
         rt = cast("AgyHeadlessRuntimeData", target)
         if is_addon_runtime(rt) and is_addon_sleeping(rt) and auto_wake and not woke:
-            await async_ensure_addon_running(hass, eid, rt, reason="route_task")
+            wake_res = await async_ensure_addon_running(hass, eid, rt, reason="route_task")
+            if isinstance(wake_res, dict) and wake_res.get("ok") is False:
+                return {
+                    "ok": False,
+                    "error": str(wake_res.get("error") or "wake_failed"),
+                    "decision": best,
+                    "candidates": ranked,
+                    "wake": wake_res,
+                }
             woke = True
         if hasattr(rt.health_coordinator, "mark_activity"):
             rt.health_coordinator.mark_activity()
         ctx_pct = best.get("context_usage_pct")
+        cand_extra = next(
+            (c.extra for c in candidates if c.entry_id == eid and isinstance(c.extra, dict)),
+            {},
+        )
         threshold_pct = float(
             (best.get("extra") or {}).get("compact_threshold_pct")
+            or cand_extra.get("compact_threshold_pct")
             or DEFAULT_COMPACT_THRESHOLD_PCT
         )
         if (

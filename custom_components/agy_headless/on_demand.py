@@ -110,13 +110,36 @@ def find_addon_runtime(
         h = (getattr(rt.health_coordinator, "data", None) or {}) if hasattr(rt, "health_coordinator") else {}
         node = str(h.get("node") or "").lower()
         slug = str(getattr(rt.client, "_addon_slug", "") or "").lower()
-        if (
-            needle in {str(eid).lower(), dev_name, node, slug, "antigravity-headless", "ha"}
-            or (dev_name and needle in dev_name)
-            or (slug and needle in slug)
-        ):
+        if needle in {str(eid).lower(), dev_name, node, slug, "antigravity-headless", "ha"}:
             return str(eid), rt
+    if len(needle) >= 3:
+        matches: list[tuple[str, AgyHeadlessRuntimeData]] = []
+        for eid, rt in list(hass.data.get(DOMAIN, {}).items()):
+            if str(eid).startswith("_") or not is_addon_runtime(rt):
+                continue
+            dev_info = getattr(rt, "device_info", None)
+            dev_name = str(
+                (dev_info.get("name") if isinstance(dev_info, dict) else getattr(dev_info, "name", ""))
+                or ""
+            ).lower()
+            slug = str(getattr(rt.client, "_addon_slug", "") or "").lower()
+            if (dev_name and needle in dev_name) or (slug and needle in slug):
+                matches.append((str(eid), rt))
+        if len(matches) == 1:
+            return matches[0]
     return None
+
+
+def _get_entry_lock(hass: HomeAssistant, entry_id: str) -> asyncio.Lock:
+    """Return per-entry asyncio.Lock serializing add-on start and stop calls."""
+    locks: dict[str, asyncio.Lock] = hass.data.setdefault(DOMAIN, {}).setdefault(
+        "_on_demand_locks", {}
+    )
+    lock = locks.get(entry_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        locks[entry_id] = lock
+    return lock
 
 
 async def async_ensure_addon_running(
@@ -129,22 +152,25 @@ async def async_ensure_addon_running(
     reason: str = "on_demand",
 ) -> dict[str, Any]:
     """Start the Supervisor add-on on demand if stopped and mark activity."""
-    cfg = get_on_demand_config(hass, entry_id)
-    timeout = int(
-        timeout_seconds if timeout_seconds is not None else cfg[CONF_START_TIMEOUT_SECONDS]
-    )
-    res = await rt.client.async_start_addon(wait_ready=wait_ready, timeout_seconds=timeout)
-    hc = rt.health_coordinator
-    if hasattr(hc, "mark_started"):
-        hc.mark_started()
-    if hasattr(hc, "mark_activity"):
-        hc.mark_activity()
-    await hc.async_refresh()
-    hass.bus.async_fire(
-        f"{DOMAIN}_addon_started",
-        {"entry_id": entry_id, "reason": reason, **res},
-    )
-    return {"ok": bool(res.get("ok", True)), "entry_id": entry_id, "reason": reason, **res}
+    async with _get_entry_lock(hass, entry_id):
+        cfg = get_on_demand_config(hass, entry_id)
+        timeout = int(
+            timeout_seconds if timeout_seconds is not None else cfg[CONF_START_TIMEOUT_SECONDS]
+        )
+        res = await rt.client.async_start_addon(wait_ready=wait_ready, timeout_seconds=timeout)
+        ok = not (isinstance(res, dict) and res.get("ok") is False)
+        if ok:
+            hc = rt.health_coordinator
+            if hasattr(hc, "mark_started"):
+                hc.mark_started()
+            if hasattr(hc, "mark_activity"):
+                hc.mark_activity()
+            await hc.async_refresh()
+            hass.bus.async_fire(
+                f"{DOMAIN}_addon_started",
+                {"entry_id": entry_id, "reason": reason, **res},
+            )
+        return {**res, "ok": ok, "entry_id": entry_id, "reason": reason}
 
 
 async def async_stop_addon_node(
@@ -156,22 +182,25 @@ async def async_stop_addon_node(
     reason: str = "manual",
 ) -> dict[str, Any]:
     """Stop the Supervisor add-on cleanly (respecting busy/keep_awake unless force=True)."""
-    cfg = get_on_demand_config(hass, entry_id)
-    h = rt.health_coordinator.data or {}
-    if not force:
-        if cfg[CONF_KEEP_AWAKE]:
-            return {"ok": False, "entry_id": entry_id, "skipped": "keep_awake"}
-        if bool(h.get("running")) or int(h.get("agents_running") or 0) > 0:
-            return {"ok": False, "entry_id": entry_id, "skipped": "busy"}
-        if int(h.get("unfinished_tasks_count") or 0) > 0 or bool(h.get("waiting_for_user")):
-            return {"ok": False, "entry_id": entry_id, "skipped": "pending_work"}
-    res = await rt.client.async_stop_addon()
-    await rt.health_coordinator.async_refresh()
-    hass.bus.async_fire(
-        f"{DOMAIN}_addon_auto_stopped" if reason == "idle_auto_stop" else f"{DOMAIN}_addon_stopped",
-        {"entry_id": entry_id, "reason": reason, **res},
-    )
-    return {"ok": bool(res.get("ok", True)), "entry_id": entry_id, "reason": reason, **res}
+    async with _get_entry_lock(hass, entry_id):
+        cfg = get_on_demand_config(hass, entry_id)
+        h = rt.health_coordinator.data or {}
+        if not force:
+            if cfg[CONF_KEEP_AWAKE]:
+                return {"ok": False, "entry_id": entry_id, "skipped": "keep_awake"}
+            if bool(h.get("running")) or int(h.get("agents_running") or 0) > 0:
+                return {"ok": False, "entry_id": entry_id, "skipped": "busy"}
+            if int(h.get("unfinished_tasks_count") or 0) > 0 or bool(h.get("waiting_for_user")):
+                return {"ok": False, "entry_id": entry_id, "skipped": "pending_work"}
+        res = await rt.client.async_stop_addon()
+        ok = not (isinstance(res, dict) and res.get("ok") is False)
+        if ok:
+            await rt.health_coordinator.async_refresh()
+            hass.bus.async_fire(
+                f"{DOMAIN}_addon_auto_stopped" if reason == "idle_auto_stop" else f"{DOMAIN}_addon_stopped",
+                {"entry_id": entry_id, "reason": reason, **res},
+            )
+        return {**res, "ok": ok, "entry_id": entry_id, "reason": reason}
 
 
 async def async_maybe_auto_stop_idle_addon(
@@ -193,6 +222,8 @@ async def async_maybe_auto_stop_idle_addon(
         return None
     hc = rt.health_coordinator
     h = hc.data or {}
+    if not h or getattr(hc, "last_update_success", True) is False:
+        return None
     if str(h.get("addon_state") or "").lower() == "stopped":
         return None
     if bool(h.get("running")) or int(h.get("agents_running") or 0) > 0:
