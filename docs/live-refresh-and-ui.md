@@ -11,8 +11,8 @@ See also: [Quota & Auto-Switch Overview](quota-and-autoswitch.md) · [Smart Swit
 | **Refresh** | Overview, Cluster | Fast cached refresh (`force=false`) reading the node's local state without triggering external quota probes. |
 | **Force Quota** | Overview, Cluster, Accounts | Awaited live probe (`force=true`) updating quotas and account statuses immediately across the panel. |
 | **Refresh All** | Overview, Cluster | Refreshes every configured node in parallel (`agy_headless/refresh_all`), reporting per-node progress and results. |
-| **Check ToS** | Accounts | Runs an immediate ToS re-check across banned accounts (`agy_headless/recheck_tos`). |
-| **Set High / Set Normal** | Cluster | Updates `node_priority` live (`agy_headless/set_node_priority`) without restarting the integration. |
+| **Check ToS / Unban** | Accounts | Runs an immediate ToS re-check (`manual_unban: false`) or manual unban (`manual_unban: true`) via `agy_headless/recheck_tos`. |
+| **Low / Normal / High** | Cluster | Updates `node_priority` live (`agy_headless/set_node_priority`) without restarting the integration. |
 
 ## WebSocket API Reference
 
@@ -21,7 +21,7 @@ See also: [Quota & Auto-Switch Overview](quota-and-autoswitch.md) · [Smart Swit
 | `agy_headless/subscribe_state` | — | Subscribes the panel to live state pushes whenever node health, quota, accounts, or switches change. |
 | `agy_headless/refresh_node` | `entry_id`, `force` (optional `bool`) | Refreshes a single node (cached when `force: false`, live quota probe when `force: true`). |
 | `agy_headless/refresh_all` | `force` (optional `bool`) | Refreshes all active nodes and returns aggregated status. |
-| `agy_headless/set_node_priority` | `entry_id`, `priority` (`"high"` \| `"normal"`) | Changes a node's priority tier live and persists it to the config entry options. |
+| `agy_headless/set_node_priority` | `entry_id`, `priority` (`"low"` \| `"normal"` \| `"high"`) | Changes a node's priority tier live and persists it to the config entry options. |
 | `agy_headless/recheck_tos` | `account` (required), `entry_id` (optional), `manual_unban` (optional `bool`, default `false`) | Triggers an immediate ToS status re-check (or manual unban) for a banned account. |
 
 ## New Home Assistant Service

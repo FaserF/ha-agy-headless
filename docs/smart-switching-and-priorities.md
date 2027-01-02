@@ -8,8 +8,8 @@ See also: [Quota & Auto-Switch Overview](quota-and-autoswitch.md) · [ToS Lifecy
 
 Every configured node exposes `node_priority`:
 
-- **Allowed values:** `"normal"` (default) or `"high"`.
-- **No hardcoded hostnames:** Assign priorities per node in **Settings → Devices & Services → Antigravity Headless → Configure** or live from the Cluster tab (`Set High` / `Set Normal`, backed by `agy_headless/set_node_priority`).
+- **Allowed values:** `"low"`, `"normal"` (default), or `"high"`.
+- **No hardcoded hostnames:** Assign priorities per node in **Settings → Devices & Services → Antigravity Headless → Configure** or live from the Cluster tab (`Low` / `Normal` / `High`, backed by `agy_headless/set_node_priority`).
 - **Typical pattern:** Set primary interactive workstations to `high` and background workers or secondary devices to `normal`.
 
 ## Decision Matrix (`high` vs `normal`)
