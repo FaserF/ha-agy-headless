@@ -223,7 +223,7 @@ async def test_update_cli_raises_when_ok_false() -> None:
     """async_update_cli must raise CannotConnectError when backend returns ok=False."""
     const_mod = _load_pkg_module("const", "const.py")
     _load_pkg_module("exceptions", "exceptions.py")
-    actions_mod = _load_pkg_module("client_actions", "client_actions.py")
+    updates_mod = _load_pkg_module("client_actions_updates", "client_actions_updates.py")
     client_mod = _load_pkg_module("client", "client.py")
 
     client = client_mod.AgyHeadlessClient(
@@ -235,7 +235,7 @@ async def test_update_cli_raises_when_ok_false() -> None:
         return_value={"ok": False, "error": "installer_failed"}
     )
 
-    with pytest.raises(actions_mod.CannotConnectError, match="installer_failed"):
+    with pytest.raises(updates_mod.CannotConnectError, match="installer_failed"):
         await client.async_update_cli()
 
 

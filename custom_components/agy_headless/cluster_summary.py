@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from datetime import UTC, datetime
 from typing import Any
 
 from .quota_reset_watcher import _parse_iso_ts
@@ -66,6 +68,7 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
     next_reset_at: str | None = None
     next_reset_ts: float | None = None
     next_reset_email: str | None = None
+    now_ts = time.time()
     for em, a in seen_accounts.items():
         if a.get("status") != "quota_exhausted":
             continue
@@ -75,10 +78,12 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
             or a.get("cooldown_until")
         )
         rst_ts = _ts_epoch(rst)
-        if isinstance(rst, str) and rst and rst_ts > 0 and (
-            next_reset_ts is None or rst_ts < next_reset_ts
-        ):
-            next_reset_at = rst
+        if rst_ts > now_ts and (next_reset_ts is None or rst_ts < next_reset_ts):
+            next_reset_at = (
+                rst
+                if isinstance(rst, str) and rst and not rst.strip().replace(".", "", 1).isdigit()
+                else datetime.fromtimestamp(rst_ts, tz=UTC).isoformat().replace("+00:00", "Z")
+            )
             next_reset_ts = rst_ts
             next_reset_email = em
 

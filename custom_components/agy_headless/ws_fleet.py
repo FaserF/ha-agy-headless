@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, cast
+from urllib.parse import quote
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -163,6 +164,10 @@ async def ws_session_lifecycle(
 ) -> None:
     """Run lifecycle operations (pin/archive/mute/cancel/compact/handoff/delete/rename)."""
     sid = str(msg["session_id"]).strip()
+    if not sid:
+        connection.send_result(msg["id"], {"ok": False, "error": "session_id_required"})
+        return
+    sid_q = quote(sid, safe="")
     action = str(msg["action"])
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
@@ -170,26 +175,26 @@ async def ws_session_lifecycle(
         return
     try:
         if action in ("pin", "unpin"):
-            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid}", payload={"pinned": action == "pin"})
+            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid_q}", payload={"pinned": action == "pin"})
         elif action in ("archive", "unarchive"):
-            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid}", payload={"archived": action == "archive"})
+            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid_q}", payload={"archived": action == "archive"})
             tracker = _get_tracker(hass)
             if action == "archive":
                 tracker.mark_archived(sid)
             else:
                 tracker.unmark_archived(sid)
         elif action in ("mute", "unmute"):
-            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid}", payload={"muted": action == "mute"})
+            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid_q}", payload={"muted": action == "mute"})
         elif action == "rename":
-            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid}", payload={"title": str(msg.get("title") or "")})
+            res = await rt.client.async_scrum_request("PATCH", f"api/sessions/{sid_q}", payload={"title": str(msg.get("title") or "")})
         elif action == "cancel":
-            res = await rt.client.async_scrum_request("POST", f"api/sessions/{sid}/cancel")
+            res = await rt.client.async_scrum_request("POST", f"api/sessions/{sid_q}/cancel")
         elif action == "compact":
             res = await rt.client.async_compact_session(sid)
         elif action == "handoff":
-            res = await rt.client.async_scrum_request("POST", f"api/sessions/{sid}/handoff", payload={"target": str(msg.get("target") or "paseo")})
+            res = await rt.client.async_scrum_request("POST", f"api/sessions/{sid_q}/handoff", payload={"target": str(msg.get("target") or "paseo")})
         else:
-            res = await rt.client.async_scrum_request("DELETE", f"api/sessions/{sid}")
+            res = await rt.client.async_scrum_request("DELETE", f"api/sessions/{sid_q}")
         connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
     except Exception as err:  # noqa: BLE001
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})

@@ -118,10 +118,39 @@ async def async_register_ai_services(
         for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
             pool = getattr(rt.quota_coordinator, "_account_pool", None)
             if not target and pool is not None:
-                active = str((rt.quota_coordinator.data or {}).get("active_account") or "")
+                active = str((rt.quota_coordinator.data or {}).get("active_account") or "").strip()
                 claimed = pool.claimed_by_others(eid) if hasattr(pool, "claimed_by_others") else set()
-                accts = getattr(pool, "accounts", None) or {}
-                target = next((em for em, i in accts.items() if em != active and em.lower() not in claimed and isinstance(i, dict) and i.get("tos_healthy", True) and not i.get("quota_exhausted")), "")
+                excl = ({active} if active else set()) | set(claimed)
+                if active and hasattr(pool, "family_siblings"):
+                    excl |= pool.family_siblings(active)
+                if hasattr(pool, "best_switch_candidate"):
+                    target = str(
+                        pool.best_switch_candidate(
+                            exclude_emails=excl,
+                            paid_only=not bool(getattr(rt.quota_coordinator, "_allow_free_accounts", True)),
+                        )
+                        or ""
+                    )
+                else:
+                    from .cache_pool_scoring import is_free_tier, is_token_dead
+
+                    paid_only = not bool(getattr(rt.quota_coordinator, "_allow_free_accounts", True))
+                    accts = getattr(pool, "accounts", None) or {}
+                    excl_l = {e.lower() for e in excl}
+                    target = next(
+                        (
+                            em
+                            for em, i in accts.items()
+                            if em.lower() not in excl_l
+                            and isinstance(i, dict)
+                            and i.get("tos_healthy", True)
+                            and i.get("eligible", True)
+                            and not i.get("quota_exhausted")
+                            and not is_token_dead(i)
+                            and not (paid_only and is_free_tier(i))
+                        ),
+                        "",
+                    )
             if target and hasattr(rt.client, "async_switch_account"):
                 if pool is not None and hasattr(pool, "claim_account"):
                     pool.claim_account(target, eid, ttl=300.0)
@@ -133,6 +162,10 @@ async def async_register_ai_services(
                     if pool is not None and hasattr(pool, "release_claim"):
                         pool.release_claim(eid)
                     raise
+                if isinstance(res, dict) and res.get("ok") is False:
+                    if pool is not None and hasattr(pool, "release_claim"):
+                        pool.release_claim(eid)
+                    return {"ok": False, "entry_id": eid, "target": target, "error": res.get("error") or "switch_failed", "result": res}
                 await rt.quota_coordinator.async_force_refresh()
                 return {"ok": True, "entry_id": eid, "target": target, "result": res}
             await rt.quota_coordinator.async_force_refresh()

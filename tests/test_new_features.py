@@ -92,11 +92,16 @@ def test_watchdog_fields_normalization() -> None:
     pkg = types.ModuleType("custom_components")
     sub = types.ModuleType("custom_components.agy_headless")
     sub.__path__ = [str(ROOT)]
-    sys.modules["custom_components"] = pkg
-    sys.modules["custom_components.agy_headless"] = sub
-    _load_mod("custom_components.agy_headless.const", "const.py")
-    _load_mod("custom_components.agy_headless.exceptions", "exceptions.py")
-    client_mod = _load_mod("custom_components.agy_headless.client", "client.py")
+    sys.modules.setdefault("custom_components", pkg)
+    sys.modules.setdefault("custom_components.agy_headless", sub)
+    for mod_name, fname in (
+        ("custom_components.agy_headless.const", "const.py"),
+        ("custom_components.agy_headless.exceptions", "exceptions.py"),
+        ("custom_components.agy_headless.client", "client.py"),
+    ):
+        if mod_name not in sys.modules:
+            _load_mod(mod_name, fname)
+    client_mod = sys.modules["custom_components.agy_headless.client"]
 
     norm = client_mod._normalize_quota_payload(
         {

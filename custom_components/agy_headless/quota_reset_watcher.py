@@ -178,9 +178,14 @@ def apply_quota_reset_to_pool(
         if info.get("tos_healthy", True) is False:
             continue
         info["quota_exhausted"] = False
+        info["gemini_exhausted"] = False
         info["gemini_rem"] = 100.0
         info["gemini_5h_pct"] = 100.0
+        gw_rem = info.get("gemini_weekly_rem")
+        if gw_rem is None or (isinstance(gw_rem, (int, float)) and not isinstance(gw_rem, bool) and gw_rem <= 5.0):
+            info["gemini_weekly_rem"] = 100.0
         info["gemini_reset"] = None
+        info["eligible"] = True
         cleared.append(str(email))
     return cleared, skipped_free
 
@@ -255,11 +260,12 @@ async def _apply_and_refresh_runtimes(
     *,
     skip_free: bool,
     probe_backend: bool,
+    exclude_entry_id: str | None = None,
 ) -> tuple[list[str], list[str]]:
     cleared_all: list[str] = []
     skipped_all: list[str] = []
     seen_pools: set[int] = set()
-    for _eid, rt in iter_runtimes(hass, None):
+    for eid, rt in iter_runtimes(hass, None):
         qc = getattr(rt, "quota_coordinator", None)
         pool = getattr(qc, "_account_pool", None) if qc is not None else None
         if pool is not None and id(pool) not in seen_pools:
@@ -274,6 +280,8 @@ async def _apply_and_refresh_runtimes(
                 save_cb = getattr(qc, "_save_pool_cb", None)
                 if callable(save_cb):
                     await save_cb()
+        if exclude_entry_id and str(eid) == str(exclude_entry_id):
+            continue
         if probe_backend:
             client = getattr(rt, "client", None)
             if client is not None and hasattr(client, "async_force_quota_probe"):
@@ -374,6 +382,7 @@ async def async_observe_cluster_quota_reset(
     prev_pool_snapshot: dict[str, dict[str, Any]],
     *,
     now: float | None = None,
+    exclude_entry_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Detect synchronized cluster-wide jumps to ~100% Gemini quota and fire reset event."""
     cfg = _read_watcher_options(hass)
@@ -398,7 +407,11 @@ async def async_observe_cluster_quota_reset(
     from .services import _iter_runtimes
 
     cleared, skipped = await _apply_and_refresh_runtimes(
-        hass, _iter_runtimes, skip_free=False, probe_backend=False
+        hass,
+        _iter_runtimes,
+        skip_free=False,
+        probe_backend=False,
+        exclude_entry_id=exclude_entry_id,
     )
     if store is not None:
         await store.async_save({**state, **det.export_state()})

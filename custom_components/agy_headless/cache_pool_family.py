@@ -81,7 +81,7 @@ class AccountPoolFamilyMixin:
                 )
                 and not (unbans and banned_source[0].lower() in unbans)
             )
-            if unbans and any(m.lower() in unbans for m in members):
+            if unbans and not active_ban and any(m.lower() in unbans for m in members):
                 for m in members:
                     minf = self._accounts.get(m)
                     if isinstance(minf, dict) and (
@@ -105,12 +105,16 @@ class AccountPoolFamilyMixin:
                 inf["family_group"] = gid
                 if freshest_info is not None:
                     cur_ts = float(inf.get("last_checked") or 0)
+                    copied_quota = False
                     for qk in quota_fields:
                         fval = freshest_info.get(qk)
                         if fval is not None and (
                             cur_ts < freshest_ts or inf.get(qk) is None
                         ):
                             inf[qk] = fval
+                            copied_quota = True
+                    if copied_quota and freshest_info.get("quota_scale") is not None:
+                        inf["quota_scale"] = freshest_info.get("quota_scale")
                 if freshest_exhausted and not active_ban:
                     inf["quota_exhausted"] = True
                     inf["eligible"] = False
@@ -139,10 +143,14 @@ class AccountPoolFamilyMixin:
                         if str(inf.get("tos_status") or "ok").lower() in (
                             "ok",
                             "family_quota_exhausted",
+                            "unbanned",
                         ):
                             inf["tos_status"] = "family_tos_ban"
                     else:
                         inf["tos_status"] = src_st
+        unbans_attr = getattr(self, "_recent_unbans", None)
+        if unbans_attr:
+            unbans_attr.clear()
 
     def family_groups(self) -> dict[str, list[str]]:
         """Infer Google Family Sharing groups from explicit ID or matching reset timestamps."""

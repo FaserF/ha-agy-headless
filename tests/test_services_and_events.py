@@ -26,12 +26,15 @@ def _load_client():
     sys.modules["custom_components"] = pkg
     sys.modules["custom_components.agy_headless"] = sub
     for mod_name in ("const", "exceptions", "client"):
+        full_name = f"custom_components.agy_headless.{mod_name}"
+        if full_name in sys.modules:
+            continue
         spec = importlib.util.spec_from_file_location(
-            f"custom_components.agy_headless.{mod_name}", ROOT / f"{mod_name}.py"
+            full_name, ROOT / f"{mod_name}.py"
         )
         assert spec and spec.loader
         mod = importlib.util.module_from_spec(spec)
-        sys.modules[f"custom_components.agy_headless.{mod_name}"] = mod
+        sys.modules[full_name] = mod
         spec.loader.exec_module(mod)
     return sys.modules["custom_components.agy_headless.client"]
 

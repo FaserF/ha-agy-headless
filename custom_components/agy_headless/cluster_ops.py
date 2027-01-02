@@ -19,7 +19,11 @@ from .exceptions import AgyHeadlessError
 
 def _node_priority(hass: HomeAssistant, entry_id: str) -> str:
     entries = getattr(hass, "config_entries", None)
-    entry = entries.async_get_entry(entry_id) if entries is not None else None
+    entry = (
+        entries.async_get_entry(entry_id)
+        if entries is not None and hasattr(entries, "async_get_entry")
+        else None
+    )
     if entry is None:
         return "normal"
     merged = {**(entry.data or {}), **(entry.options or {})}
@@ -366,7 +370,14 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
             qc.emit_account_switched(cur, actual, "cluster_rebalance", qdata)
             if hasattr(qc, "_async_save_cache"):
                 await qc._async_save_cache()
-            await qc.async_force_refresh()
+            try:
+                await qc.async_force_refresh()
+            except AgyHeadlessError as refresh_err:
+                _LOGGER.warning(
+                    "Cluster rebalance post-switch refresh failed on %s: %s",
+                    node_name,
+                    refresh_err,
+                )
             switched.append(
                 {
                     "entry_id": entry_id,

@@ -112,6 +112,10 @@ class AccountPoolCache(AccountPoolFamilyMixin):
                 and str(info.get("tos_status") or "").strip().lower()
                 not in _NON_TOS_STATUSES
             )
+            if incoming_tos_ban:
+                unban_sources = getattr(self, "_recent_unbans", None)
+                if unban_sources:
+                    unban_sources.discard(email.lower())
             for k, v in info.items():
                 if k == "last_checked":
                     continue
@@ -143,7 +147,11 @@ class AccountPoolCache(AccountPoolFamilyMixin):
                 unban_sources.add(email.lower())
                 self._recent_unbans = unban_sources
 
-            if info.get("gemini_rem") is None and prev.get("quota_exhausted"):
+            if (
+                info.get("gemini_rem") is None
+                and prev.get("quota_exhausted")
+                and (incoming_stale or "quota_exhausted" not in info)
+            ):
                 merged["quota_exhausted"] = True
 
             # Keep eligible consistent with exhaustion, ToS health, and quota presence.
@@ -199,7 +207,7 @@ class AccountPoolCache(AccountPoolFamilyMixin):
                     entry["gemini_rem"] = 0.0
             if tos_healthy is not None and (idx == 0 or is_tos_ban):
                 entry["tos_healthy"] = tos_healthy
-                entry["eligible"] = tos_healthy
+                entry["eligible"] = tos_healthy and not bool(entry.get("quota_exhausted"))
             if tos_status is not None:
                 if idx == 0:
                     entry["tos_status"] = tos_status

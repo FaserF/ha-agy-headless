@@ -272,6 +272,12 @@ def test_supervisor_skips_active_resume_and_deduplicates_sticky_errors() -> None
         "homeassistant.helpers",
         "homeassistant.helpers.aiohttp_client",
         "homeassistant.helpers.update_coordinator",
+        "custom_components.agy_headless.const",
+        "custom_components.agy_headless.exceptions",
+        "custom_components.agy_headless.agent_supervisor_base",
+        "custom_components.agy_headless.on_demand",
+        "custom_components.agy_headless.supervisor_paseo",
+        "custom_components.agy_headless.supervisor",
     )
     saved = {k: sys.modules.get(k) for k in keys}
     try:

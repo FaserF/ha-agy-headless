@@ -281,7 +281,23 @@ class AgyQuotaCoordinator(
             if data.get("active_account") and data["active_account"] not in quotas:
                 quotas[str(data["active_account"])] = {
                     "email": data["active_account"],
-                    **{k: data.get(k) for k in ("gemini_rem", "claude_rem", "gemini_reset", "claude_reset", "gemini_weekly_reset", "claude_weekly_reset", "subscription")},
+                    **{
+                        k: data.get(k)
+                        for k in (
+                            "gemini_rem",
+                            "gemini_weekly_rem",
+                            "claude_rem",
+                            "claude_weekly_rem",
+                            "quota_scale",
+                            "gemini_exhausted",
+                            "claude_exhausted",
+                            "gemini_reset",
+                            "claude_reset",
+                            "gemini_weekly_reset",
+                            "claude_weekly_reset",
+                            "subscription",
+                        )
+                    },
                     "tos_healthy": data.get("tos_healthy", True), "tos_status": data.get("tos_status", "ok"),
                     "quota_exhausted": data.get("quota_exhausted", False), "eligible": data.get("tos_healthy", True),
                 }
@@ -295,7 +311,12 @@ class AgyQuotaCoordinator(
                     await self._save_pool_cb()
                 from .quota_reset_watcher import async_observe_cluster_quota_reset
 
-                await async_observe_cluster_quota_reset(self.hass, quotas, prev_pool_snap)
+                await async_observe_cluster_quota_reset(
+                    self.hass,
+                    quotas,
+                    prev_pool_snap,
+                    exclude_entry_id=self._entry_id,
+                )
             active_em = str(data.get("active_account") or "").strip()
             if active_em:
                 active_pool = self._account_pool.export().get(active_em) or {}
@@ -319,7 +340,8 @@ class AgyQuotaCoordinator(
             self._preserve_snapshot_fields(data)
             await self._maybe_auto_switch(data)
             self._emit_transition_events(data)
-            self._cache.set_success("quota", data)
+            if not getattr(self, "_last_auto_switch_succeeded", False):
+                self._cache.set_success("quota", data)
             await self._async_save_cache()
             return data
         except RateLimitedError as err:

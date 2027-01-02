@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, cast
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -168,10 +168,15 @@ async def ws_session_history(
         )
         return
     sid = str(msg["session_id"]).strip()
+    if not sid:
+        connection.send_result(
+            msg["id"], {"ok": False, "messages": [], "error": "session_id_required"}
+        )
+        return
     limit = int(msg.get("limit") or 200)
     try:
         res = await rt.client.async_scrum_request(
-            "GET", f"api/sessions/{sid}?limit={limit}"
+            "GET", f"api/sessions/{quote(sid, safe='')}?limit={limit}"
         )
         connection.send_result(
             msg["id"],

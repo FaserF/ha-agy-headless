@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import quote
 
 from .const import CONF_AUTO_WAKE_ON_DISPATCH, DOMAIN
 from .on_demand import (
@@ -320,7 +321,7 @@ def register_extra_fleet_tools(
                 return {"ok": False, "error": "session_id_required"}
             limit = int(args.get("limit") or 100)
             res = await rt.client.async_scrum_request(
-                "GET", f"api/sessions/{sid}?limit={limit}"
+                "GET", f"api/sessions/{quote(sid, safe='')}?limit={limit}"
             )
             return {
                 "ok": True,

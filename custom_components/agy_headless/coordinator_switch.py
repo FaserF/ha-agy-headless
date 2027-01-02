@@ -12,24 +12,13 @@ from homeassistant.helpers import issue_registry as ir
 from .cache import AccountPoolCache, QuotaCache
 from .cache_pool_scoring import explain_switch_reason, is_free_tier, is_token_dead
 from .client import AgyHeadlessClient
-
-try:
-    from faserf_ha_templates.agent_supervisor_base import (  # type: ignore[import-not-found]
-        parse_csv_set,
-    )
-except ImportError:
-    from .agent_supervisor_base import parse_csv_set
-
+from .cluster_ops import collect_peer_usage
 from .const import (
     CONF_CLAUDE_FALLBACK_MODEL,
     CONF_CLAUDE_FALLBACK_THRESHOLD,
-    CONF_EXCLUDED_ACCOUNTS,
-    CONF_IS_PRIMARY_NODE,
-    CONF_NODE_PRIORITY,
     DEFAULT_AUTO_SWITCH_COOLDOWN,
     DEFAULT_CLAUDE_FALLBACK_MODEL,
     DEFAULT_CLAUDE_FALLBACK_THRESHOLD,
-    DEFAULT_NODE_PRIORITY,
     DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS,
     DOMAIN,
 )
@@ -81,6 +70,7 @@ class AutoSwitchMixin:
 
     async def _maybe_auto_switch(self, data: dict[str, Any]) -> None:
         """Automatically switch to best healthy account when enabled and current account is exhausted/banned."""
+        self._last_auto_switch_succeeded = False
         if not self.auto_switch_enabled:
             self._record_switch_diag("disabled", reason="auto_switch_disabled")
             return
@@ -89,9 +79,10 @@ class AutoSwitchMixin:
         c_raw = data.get("claude_rem")
         cw_raw = data.get("claude_weekly_rem")
         scale = str(data.get("quota_scale") or "percent").strip().lower()
-        def _norm(val: Any) -> float | None:
+        def _norm(val: Any, scale_override: str | None = None) -> float | None:
             if isinstance(val, (int, float)) and not isinstance(val, bool):
-                return float(val) * 100.0 if scale == "fraction" else float(val)
+                eff_scale = str(scale_override or scale).strip().lower()
+                return float(val) * 100.0 if eff_scale == "fraction" else float(val)
             return None
         g_pct, gw_pct, c_pct, cw_pct = _norm(g_raw), _norm(gw_raw), _norm(c_raw), _norm(cw_raw)
         cur_family = str(
@@ -151,60 +142,30 @@ class AutoSwitchMixin:
             for em, ts in self._last_switched_from.items()
             if (now - ts) < DEFAULT_SWITCH_RECENT_EXCLUDE_SECONDS
         }
-        recent_excluded = set(self._last_switched_from.keys())
-        manual_excluded: set[str] = set()
-        ce = getattr(self.hass, "config_entries", None)
-        if ce is not None:
-            for entry in ce.async_entries(DOMAIN):
-                opts = {**(entry.data or {}), **(entry.options or {})}
-                manual_excluded |= parse_csv_set(opts.get(CONF_EXCLUDED_ACCOUNTS))
-        recent_excluded |= manual_excluded
+        usage = collect_peer_usage(self.hass, self._entry_id, self._account_pool, now=now)
+        manual_excluded: set[str] = usage["manual_excluded"]
+        recent_excluded = {em.lower() for em in self._last_switched_from} | manual_excluded
         allowed_emails = {
             str(a).strip() for a in (data.get("accounts") or []) if a
         } or None
-        peer_busy_emails: set[str] = set()
-        peer_active_emails: set[str] = set()
-        for eid, rt in self.hass.data.get(DOMAIN, {}).items():
-            if eid == self._entry_id or str(eid).startswith("_"):
-                continue
-            qc = getattr(rt, "quota_coordinator", None)
-            qdata = (qc.data if qc else None) or {}
-            p_acc = str(
-                qdata.get("active_account") or getattr(qc, "_last_active_account", None) or ""
-            ).strip()
-            if not p_acc:
-                continue
-            p_acc_l = p_acc.lower()
-            peer_active_emails.add(p_acc_l)
-            hc = getattr(rt, "health_coordinator", None)
-            hdata = (hc.data if hc else None) or {}
-            if (
-                qdata.get("running")
-                or hdata.get("running")
-                or int(qdata.get("agents_running") or hdata.get("agents_running") or 0) > 0
-            ):
-                peer_busy_emails.add(p_acc_l)
+        peer_busy_emails: set[str] = usage["peer_busy"]
+        peer_active_emails: set[str] = usage["peer_active"]
+        cur_family_siblings: set[str] = (
+            self._account_pool.family_siblings(cur)
+            if cur and hasattr(self._account_pool, "family_siblings")
+            else set()
+        )
+        busy_family: set[str] = usage["busy_family"]
+        active_family: set[str] = usage["active_family"]
 
-        cur_family_siblings: set[str] = self._account_pool.family_siblings(cur) if cur else set()
-        busy_family: set[str] = set()
-        active_family: set[str] = set()
-        for b_em in peer_busy_emails:
-            busy_family |= self._account_pool.family_siblings(b_em)
-        for a_em in peer_active_emails:
-            active_family |= self._account_pool.family_siblings(a_em)
-
-        node_prio = DEFAULT_NODE_PRIORITY
+        node_prio = str(usage["node_priority"])
         claude_thr = DEFAULT_CLAUDE_FALLBACK_THRESHOLD
         claude_model = DEFAULT_CLAUDE_FALLBACK_MODEL
+        ce = getattr(self.hass, "config_entries", None)
         if ce is not None and hasattr(ce, "async_get_entry"):
             own_entry = ce.async_get_entry(self._entry_id)
             if own_entry is not None:
                 o_opts = {**(own_entry.data or {}), **(own_entry.options or {})}
-                raw_p = str(o_opts.get(CONF_NODE_PRIORITY) or "").strip().lower()
-                if raw_p in {"low", "normal", "high"}:
-                    node_prio = raw_p
-                elif bool(o_opts.get(CONF_IS_PRIMARY_NODE, False)):
-                    node_prio = "high"
                 raw_thr = o_opts.get(CONF_CLAUDE_FALLBACK_THRESHOLD)
                 if isinstance(raw_thr, (int, float)) and not isinstance(raw_thr, bool):
                     claude_thr = max(5.0, min(50.0, float(raw_thr)))
@@ -212,11 +173,7 @@ class AutoSwitchMixin:
                 if raw_mdl:
                     claude_model = raw_mdl
 
-        claimed_others = (
-            self._account_pool.claimed_by_others(self._entry_id, now=now)
-            if hasattr(self._account_pool, "claimed_by_others")
-            else set()
-        )
+        claimed_others: set[str] = usage["claimed_others"]
         base_exclude = ({cur} if cur else set()) | recent_excluded | claimed_others
         def _pick(excl: set[str]) -> tuple[str | None, str, str]:
             if hasattr(self._account_pool, "best_switch_candidate_with_family"):
@@ -426,6 +383,7 @@ class AutoSwitchMixin:
                     "failed_sessions": list(data.get("failed_sessions") or [])[:5],
                 },
             )
+        self._last_auto_switch_succeeded = True
         self._cache = QuotaCache()
         if hasattr(self, "_async_save_cache"):
             await self._async_save_cache()
