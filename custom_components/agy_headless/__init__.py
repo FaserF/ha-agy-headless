@@ -34,6 +34,7 @@ from .const import (
     CONF_HEALTH_SCAN_INTERVAL,
     CONF_INSTANCE_TYPE,
     CONF_JITTER_SECONDS,
+    CONF_MCPHUB_API_KEY,
     CONF_NEGATIVE_CACHE_SECONDS,
     CONF_QUOTA_SCAN_INTERVAL,
     CONF_REFRESH_COOLDOWN,
@@ -55,6 +56,7 @@ from .const import (
     GITHUB_STORAGE_KEY,
     GITHUB_STORAGE_VERSION,
     INSTANCE_TYPE_ADDON,
+    LEGACY_CONF_MCPHUB_API_KEY,
     PLATFORMS,
     POOL_STORAGE_KEY,
     POOL_STORAGE_VERSION,
@@ -324,6 +326,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_register_with_ha_sentinel(hass, entry),
         f"{entry.domain}_ha_sentinel_discovery",
     )
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Migrate old config entries to the latest schema version."""
+    if config_entry.version < 2:
+        new_data = dict(config_entry.data)
+        new_options = dict(config_entry.options)
+        for mapping in (new_data, new_options):
+            if LEGACY_CONF_MCPHUB_API_KEY in mapping:
+                legacy_val = mapping.pop(LEGACY_CONF_MCPHUB_API_KEY)
+                if legacy_val and not str(
+                    mapping.get(CONF_MCPHUB_API_KEY) or ""
+                ).strip():
+                    mapping[CONF_MCPHUB_API_KEY] = legacy_val
+        hass.config_entries.async_update_entry(
+            config_entry, data=new_data, options=new_options, version=2
+        )
+        logging.getLogger(__name__).info(
+            "Migrated config entry %s from version %s to 2",
+            config_entry.entry_id,
+            config_entry.version,
+        )
     return True
 
 

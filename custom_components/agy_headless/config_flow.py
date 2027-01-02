@@ -101,7 +101,7 @@ from .config_flow_options import (  # noqa: E402
 class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
     """Handle a config flow for Antigravity Headless."""
 
-    VERSION = 1
+    VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
