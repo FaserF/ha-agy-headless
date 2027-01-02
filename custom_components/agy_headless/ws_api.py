@@ -82,7 +82,7 @@ def _future_iso(val: Any, now_ts: float) -> str | None:
 def _merge_account_sources(*sources: dict[str, Any] | None) -> dict[str, Any]:
     """Merge account dicts ordered by last_checked ascending so freshest wins without clobbering with None."""
     valid = [s for s in sources if isinstance(s, dict) and s]
-    valid.sort(key=lambda d: float(d.get("last_checked") or 0))
+    valid.sort(key=lambda d: _parse_ts(d.get("last_checked")) or 0.0)
     merged: dict[str, Any] = {}
     for src in valid:
         for k, v in src.items():
@@ -101,7 +101,10 @@ def _resolve_pct(info: dict[str, Any], pct_key: str, rem_key: str) -> float | No
     if not isinstance(raw, (int, float)) or isinstance(raw, bool):
         return None
     f = float(raw)
-    if info.get("quota_scale") == "fraction" or (0.0 <= f <= 1.0):
+    norm_scale = str(info.get("quota_scale") or "").strip().lower()
+    if norm_scale == "percent":
+        return round(max(0.0, min(100.0, f)), 1)
+    if norm_scale == "fraction" or (0.0 <= f <= 1.0):
         return round(max(0.0, min(100.0, f * 100.0)), 1)
     return round(max(0.0, min(100.0, f)), 1)
 

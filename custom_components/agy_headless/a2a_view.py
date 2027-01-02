@@ -83,12 +83,15 @@ def _collect_allowed_tokens(hass: HomeAssistant) -> set[str]:
 
 
 def _is_authorized(hass: HomeAssistant, request: web.Request) -> bool:
-    """Allow HA authenticated users, valid Bearer tokens, or Supervisor/internal peers."""
+    """Allow HA authenticated users, valid Bearer tokens, or direct internal peers."""
     if request.get("hass_user") is not None:
         return True
     token = extract_bearer_token(request.headers)
     if token and verify_any_token(token, _collect_allowed_tokens(hass)):
         return True
+    # Reject reverse-proxied requests from bypassing auth via internal peer IP.
+    if request.headers.get("X-Forwarded-For") or request.headers.get("X-Real-IP"):
+        return False
     return is_internal_peer(request.remote)
 
 
@@ -194,13 +197,19 @@ class AgyA2AView(HomeAssistantView):
         if method in {"message/send", "tasks/send", "a2a_orchestrate"}:
             prompt = str(params.get("prompt") or params.get("text") or "").strip()
             if not prompt and isinstance(params.get("message"), dict):
-                parts = params["message"].get("parts") or []
+                raw_parts = params["message"].get("parts")
+                parts = raw_parts if isinstance(raw_parts, list) else []
                 prompt = " ".join(
                     str(p.get("text") or "") for p in parts if isinstance(p, dict)
                 ).strip()
+            if not prompt:
+                return web.json_response(
+                    jsonrpc_error(req_id, -32602, "prompt is required"), status=400
+                )
             route_params = {**params, "prompt": prompt}
             res = await async_route_task(self.hass, route_params)
-            task_id = str(params.get("id") or params.get("task_id") or uuid.uuid4().hex)
+            requested_id = str(params.get("id") or params.get("task_id") or "").strip()
+            task_id = requested_id if (requested_id and requested_id not in tasks_store) else uuid.uuid4().hex
             record = {
                 "id": task_id,
                 "status": "completed" if res.get("ok") else "failed",

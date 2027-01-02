@@ -41,25 +41,25 @@ def _iter_runtimes(
 ) -> list[tuple[str, AgyHeadlessRuntimeData]]:
     entries: dict[str, Any] = hass.data.get(DOMAIN, {})
     target = (node_filter or "").strip().lower()
-    results: list[tuple[str, AgyHeadlessRuntimeData]] = []
-    for eid, rt in entries.items():
-        if eid.startswith("_") or not hasattr(rt, "health_coordinator"):
-            continue
-        typed = cast("AgyHeadlessRuntimeData", rt)
-        if not target or target == "all":
-            results.append((eid, typed))
-            continue
+    all_rts = [
+        (eid, cast("AgyHeadlessRuntimeData", rt))
+        for eid, rt in entries.items()
+        if not eid.startswith("_") and hasattr(rt, "health_coordinator")
+    ]
+    if not target or target == "all":
+        return all_rts
+    exact: list[tuple[str, AgyHeadlessRuntimeData]] = []
+    partial: list[tuple[str, AgyHeadlessRuntimeData]] = []
+    for eid, typed in all_rts:
         hdata = typed.health_coordinator.data or {}
         name = (_device_name(typed.device_info) or "").lower()
         node = str(hdata.get("node") or "").lower()
         remote = str(hdata.get("remote_name") or "").lower()
-        if (
-            target in {eid.lower(), name, node, remote}
-            or target in name
-            or target in node
-        ):
-            results.append((eid, typed))
-    return results
+        if target in {eid.lower(), name, node, remote}:
+            exact.append((eid, typed))
+        elif target in name or target in node or target in remote:
+            partial.append((eid, typed))
+    return exact or (partial if len(partial) == 1 else [])
 
 
 def _parse_epoch(val: Any) -> float | None:

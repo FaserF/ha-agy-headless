@@ -61,14 +61,18 @@ async def ws_scrum_state(
 
 
 def _is_safe_scrum_path(raw_path: str) -> bool:
-    """Allow only relative api/scrum/* paths without traversal or schemes."""
-    path = raw_path.strip().lstrip("/")
-    if not path or "://" in path or "\\" in path or any(ord(ch) < 32 for ch in path):
+    """Allow only relative api/scrum/* paths without traversal, fragments, or schemes."""
+    from urllib.parse import unquote
+
+    decoded = raw_path.strip()
+    for _ in range(3):
+        if (nxt := unquote(decoded)) == decoded:
+            break
+        decoded = nxt
+    path = decoded.lstrip("/")
+    if not path or any(tok in path for tok in ("://", "\\", "#")) or any(ord(c) < 32 for c in path):
         return False
-    parts = path.split("?", 1)[0].split("/")
-    if ".." in parts:
-        return False
-    return path == "api/scrum" or path.startswith("api/scrum/")
+    return ".." not in path.split("?", 1)[0].split("/") and (path == "api/scrum" or path.startswith("api/scrum/"))
 
 
 @websocket_api.websocket_command(
@@ -139,7 +143,7 @@ async def ws_quotanap_action(
     method = "GET" if action in ("status", "handoff") else "POST"
     try:
         res = await rt.client.async_scrum_request(
-            method, f"api/quotanap/{action}", payload=msg.get("payload")
+            method, f"api/quotanap/{action}", payload=None if method == "GET" else msg.get("payload")
         )
         connection.send_result(
             msg["id"], {"ok": True, **(res if isinstance(res, dict) else {"data": res})}

@@ -298,7 +298,10 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         category="agents",
     )
     async def _dispatch_thread(args: dict[str, Any]) -> dict[str, Any]:
-        rts = _iter_runtimes(hass, args.get("node"))
+        node = str(args.get("node") or "").strip()
+        rts = _iter_runtimes(hass, node or None)
+        if node and not rts:
+            return {"ok": False, "error": f"node_not_found:{node}"}
         payload: dict[str, Any] = {
             "title": str(args.get("title") or "Background Thread"),
             "prompt": str(args.get("prompt") or ""),
@@ -329,7 +332,10 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         category="agents",
     )
     async def _handoff(args: dict[str, Any]) -> dict[str, Any]:
-        rts = _iter_runtimes(hass, args.get("node"))
+        node = str(args.get("node") or "").strip()
+        rts = _iter_runtimes(hass, node or None)
+        if node and not rts:
+            return {"ok": False, "error": f"node_not_found:{node}"}
         payload: dict[str, Any] = {
             "reason": str(args.get("reason") or "quota_exhausted"),
             "target_node": str(args.get("target_node") or "dell"),
@@ -363,7 +369,10 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         category="agents",
     )
     async def _schedule(args: dict[str, Any]) -> dict[str, Any]:
-        rts = _iter_runtimes(hass, args.get("node"))
+        node = str(args.get("node") or "").strip()
+        rts = _iter_runtimes(hass, node or None)
+        if node and not rts:
+            return {"ok": False, "error": f"node_not_found:{node}"}
         payload: dict[str, Any] = {
             "name": str(args["name"]),
             "prompt": str(args["prompt"]),

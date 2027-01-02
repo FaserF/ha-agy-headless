@@ -136,6 +136,7 @@ def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
     token = auth[7:].strip()
     if not token:
         return False
+    tok_b = token.encode("utf-8")
     entries = hass.data.get(DOMAIN, {})
     for key, rt in entries.items():
         if str(key).startswith("_"):
@@ -144,11 +145,11 @@ def _authorize_request(hass: HomeAssistant, request: web.Request) -> bool:
         expected = str(
             getattr(client, "api_token", "") or getattr(client, "_api_token", "") or ""
         ).strip()
-        if expected and hmac.compare_digest(token, expected):
+        if expected and hmac.compare_digest(tok_b, expected.encode("utf-8")):
             return True
     configured_tokens = entries.get("_cluster_tokens", set())
     return any(
-        hmac.compare_digest(token, str(cand)) for cand in configured_tokens if cand
+        hmac.compare_digest(tok_b, str(cand).encode("utf-8")) for cand in configured_tokens if cand
     )
 
 
@@ -296,19 +297,29 @@ class AgyNodeWebSocketView(HomeAssistantView):
             return web.json_response({"error": "unauthorized"}, status=401)
         ws = web.WebSocketResponse(heartbeat=30.0)
         await ws.prepare(request)
-        node_id = request.query.get("node_id", "android-unknown").strip()
+        node_id = request.query.get("node_id", "android-unknown").strip() or "android-unknown"
         await async_load_node_store(self.hass)
+        active_ws = self.hass.data.setdefault(DOMAIN, {}).setdefault("_active_node_ws", {})
+        active_ws[node_id] = ws
         record_node_state(self.hass, node_id, {"state": "online"})
-        queued = _get_task_queue(self.hass).pop(node_id, [])
+        queued = list(_get_task_queue(self.hass).get(node_id) or [])
         if queued:
-            await async_save_node_store(self.hass)
-            await ws.send_json({"type": "queued_tasks", "tasks": queued})
+            try:
+                await ws.send_json({"type": "queued_tasks", "tasks": queued})
+            except Exception as exc:
+                # Keep queued tasks persisted if send fails during connect.
+                _LOGGER.debug("Deferred queued task send failed for %s: %s", node_id, exc)
+            else:
+                _get_task_queue(self.hass).pop(node_id, None)
+                await async_save_node_store(self.hass)
         try:
             async for msg in ws:
                 if msg.type == aiohttp.WSMsgType.TEXT:
                     try:
                         payload = msg.json()
                     except ValueError:
+                        continue
+                    if not isinstance(payload, dict):
                         continue
                     msg_type = payload.get("type")
                     if msg_type == "heartbeat":
@@ -343,9 +354,11 @@ class AgyNodeWebSocketView(HomeAssistantView):
                             }
                         )
         finally:
-            cur = _get_node_registry(self.hass).get(node_id)
-            if cur and cur.get("state") != "sleeping_idle":
-                record_node_state(self.hass, node_id, {"state": "offline"})
+            if active_ws.get(node_id) is ws:
+                active_ws.pop(node_id, None)
+                cur = _get_node_registry(self.hass).get(node_id)
+                if cur and cur.get("state") != "sleeping_idle":
+                    record_node_state(self.hass, node_id, {"state": "offline"})
             _LOGGER.debug("Reverse-WS closed for node %s", node_id)
         return ws
 
