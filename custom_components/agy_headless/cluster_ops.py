@@ -298,18 +298,19 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
             )
             shared_survivor = bool(target and target.lower() in claimed_accounts)
         else:
+            prio = priorities.get(entry_id) or "normal"
             target = pool.best_switch_candidate(
                 exclude_emails=claimed_accounts | claimed_families,
                 paid_only=paid_only,
                 allowed_emails=allowed,
-                node_priority="normal",
+                node_priority=prio,
             ) or pool.best_switch_candidate(
                 exclude_emails=claimed_accounts,
                 paid_only=paid_only,
                 allowed_emails=allowed,
-                node_priority="normal",
+                node_priority=prio,
             )
-            if not target and (has_primary or (priorities.get(entry_id) == "low" and has_higher)):
+            if not target and (has_primary or (prio == "low" and has_higher)):
                 rsn = "reserved_for_primary" if has_primary else "reserved_for_higher_priority"
                 results[entry_id] = {
                     "ok": True,
@@ -323,30 +324,22 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 target = pool.best_switch_candidate(
                     paid_only=paid_only,
                     allowed_emails=allowed,
-                    node_priority="normal",
+                    node_priority=prio,
                 )
             shared_survivor = bool(target and target.lower() in claimed_accounts)
         if not target:
-            results[entry_id] = {
-                "ok": False,
-                "node": node_name,
-                "reason": "no_healthy_candidate",
-            }
+            results[entry_id] = {"ok": False, "node": node_name, "reason": "no_healthy_candidate"}
             continue
 
+        prev_claimed_accounts = set(claimed_accounts)
+        prev_claimed_families = set(claimed_families)
         claimed_accounts.add(target.lower())
         claimed_families |= {s.lower() for s in pool.family_siblings(target)}
         if hasattr(pool, "claim_account"):
             pool.claim_account(target, entry_id, ttl=300.0)
 
         if cur and target.lower() == cur.lower():
-            results[entry_id] = {
-                "ok": True,
-                "node": node_name,
-                "switched": False,
-                "active_account": cur,
-                "shared_last_survivor": shared_survivor,
-            }
+            results[entry_id] = {"ok": True, "node": node_name, "switched": False, "active_account": cur, "shared_last_survivor": shared_survivor}
             continue
 
         try:
@@ -392,6 +385,10 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 "shared_last_survivor": shared_survivor,
             }
         except AgyHeadlessError as err:
+            claimed_accounts = prev_claimed_accounts
+            claimed_families = prev_claimed_families
+            if hasattr(pool, "release_claim"):
+                pool.release_claim(entry_id)
             errors[entry_id] = str(err)
             results[entry_id] = {"ok": False, "node": node_name, "error": str(err)}
             _LOGGER.warning(
@@ -427,6 +424,16 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
         if act:
             usage_by_email.setdefault(act, []).append(name)
 
+    from .quota_reset_watcher import _parse_iso_ts
+
+    def _ts_epoch(raw: Any) -> float:
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            return float(raw)
+        try:
+            return float(str(raw or "").strip())
+        except ValueError:
+            return _parse_iso_ts(raw)
+
     # Deduplicate accounts across instances by email using the first (freshest) instance snapshot.
     seen_accounts: dict[str, dict[str, Any]] = {}
     for inst in instances:
@@ -435,8 +442,8 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
             if not em:
                 continue
             prev = seen_accounts.get(em)
-            if prev is None or float(acc.get("last_checked") or 0) > float(
-                prev.get("last_checked") or 0
+            if prev is None or _ts_epoch(acc.get("last_checked")) > _ts_epoch(
+                prev.get("last_checked")
             ):
                 seen_accounts[em] = acc
 
@@ -458,6 +465,7 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
     next_reset_at: str | None = None
+    next_reset_ts: float | None = None
     next_reset_email: str | None = None
     for em, a in seen_accounts.items():
         if a.get("status") != "quota_exhausted":
@@ -467,12 +475,10 @@ def build_fleet_summary(instances: list[dict[str, Any]]) -> dict[str, Any]:
             or a.get("gemini_weekly_reset")
             or a.get("cooldown_until")
         )
-        if (
-            isinstance(rst, str)
-            and rst
-            and (next_reset_at is None or rst < next_reset_at)
-        ):
+        rst_ts = _ts_epoch(rst)
+        if isinstance(rst, str) and rst and rst_ts > 0 and (next_reset_ts is None or rst_ts < next_reset_ts):
             next_reset_at = rst
+            next_reset_ts = rst_ts
             next_reset_email = em
 
     return {

@@ -256,10 +256,7 @@ class AccountPoolCache:
                 if inf.get("tos_healthy") is False and st not in _NON_TOS_STATUSES:
                     if banned_source is None or ts > banned_source[2]:
                         banned_source = (em, st, ts)
-                has_q = any(
-                    inf.get(k) is not None
-                    for k in ("gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem")
-                )
+                has_q = any(inf.get(k) is not None for k in ("gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem"))
                 if has_q and ts >= freshest_ts:
                     freshest_ts = ts
                     freshest_info = inf
@@ -267,20 +264,15 @@ class AccountPoolCache:
             freshest_exhausted = (
                 bool(freshest_info.get("quota_exhausted")) if freshest_info else False
             )
-            active_ban = banned_source is not None
-
             unbans: set[str] = getattr(self, "_recent_unbans", set())
+            active_ban = banned_source is not None and (
+                banned_source[2] >= freshest_ts or str((freshest_info or {}).get("tos_status") or "").lower() != "unbanned"
+            ) and not (unbans and banned_source[0].lower() in unbans)
             if unbans and any(m.lower() in unbans for m in members):
                 for m in members:
                     minf = self._accounts.get(m)
-                    if isinstance(minf, dict) and str(minf.get("tos_status") or "").lower() == "family_tos_ban":
-                        minf.update({
-                            "tos_healthy": True,
-                            "tos_status": "unbanned",
-                            "tos_source_account": None,
-                            "quota_exhausted": freshest_exhausted,
-                        })
-                active_ban = active_ban and (banned_source is not None and banned_source[0].lower() not in unbans)
+                    if isinstance(minf, dict) and (str(minf.get("tos_status") or "").lower() == "family_tos_ban" or m.lower() in unbans):
+                        minf.update({"tos_healthy": True, "tos_status": "unbanned", "tos_source_account": None, "quota_exhausted": freshest_exhausted})
             for em in members:
                 if em not in self._accounts:
                     continue

@@ -107,7 +107,11 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data = await self.client.async_get_health()
         except AgyHeadlessError as err:
             if self._on_demand_enabled():
-                info = await self.client._hassio_addon_info()
+                try:
+                    info = await self.client._hassio_addon_info()
+                except AgyHeadlessError as info_err:
+                    _LOGGER.debug("On-demand addon info probe failed: %s", info_err)
+                    info = {}
                 if str(info.get("state") or "").lower() == "stopped":
                     self.last_started_ts = None
                     return {
@@ -131,7 +135,8 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if hasattr(self.client, "async_get_fleet_ops_status"):
             try:
                 fleet_ops = await self.client.async_get_fleet_ops_status()
-            except Exception:
+            except Exception as err:
+                _LOGGER.debug("Fleet ops status fetch skipped: %s", err)
                 fleet_ops = {}
             data["fleet_ops"] = fleet_ops if isinstance(fleet_ops, dict) else {}
         self._emit_proactive_events(data)
@@ -248,7 +253,11 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         qc._last_switch_event_id = ev_id
                         self._pending_cache_save_qc = qc
                     failed_ids = list(sw.get("failed_session_ids") or [])
-                    if failed_ids and ev_id != getattr(self, "_last_resume_failed_event_id", None):
+                    if (
+                        failed_ids
+                        and ev_id != getattr(self, "_last_resume_failed_event_id", None)
+                        and (prev_ev_id is not None or last_emitted is not None or is_recent)
+                    ):
                         self.hass.bus.async_fire(
                             f"{DOMAIN}_resume_failed",
                             {
@@ -258,6 +267,7 @@ class AgyHealthCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 "to_email": to_em,
                                 "reason": str(sw.get("reason") or "node_auto_switch"),
                                 "failed_session_ids": failed_ids[:10],
+                                "failed_sessions": list(sw.get("failed_sessions") or [])[:5],
                                 "event_id": ev_id,
                             },
                         )
