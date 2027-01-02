@@ -18,9 +18,13 @@ export function emptyFleetCounts(): FleetSessionCounts {
 export function computeFleetCounts(sessions: ReadonlyArray<FleetSessionItem>): FleetSessionCounts {
   const counts = emptyFleetCounts();
   for (const s of sessions) {
-    if (s.archived || s.triage_state === "archived") counts.archived += 1;
-    else counts.total += 1;
-    if (s.triage_state in counts && s.triage_state !== "archived") {
+    if (s.archived || s.triage_state === "archived") {
+      counts.archived += 1;
+      continue;
+    }
+    counts.total += 1;
+    const stateKey = s.triage_state as string;
+    if (stateKey in counts && stateKey !== "archived" && stateKey !== "total") {
       counts[s.triage_state] += 1;
     }
   }
@@ -32,6 +36,8 @@ export async function loadFleetSessions(
   fallbackLoadSessions: (h: { hass?: HassLike; [key: string]: any }) => Promise<void>,
 ): Promise<void> {
   if (!host.hass) return;
+  const seq = Number(host._fleetLoadSeq || 0) + 1;
+  host._fleetLoadSeq = seq;
   host._fleetLoading = true;
   try {
     const res = await host.hass.callWS<FleetSessionsPayload>({
@@ -39,11 +45,13 @@ export async function loadFleetSessions(
       include_archived: true,
       limit: 200,
     });
+    if (host._fleetLoadSeq !== seq || host._disposed) return;
     const list = Array.isArray(res?.sessions) ? res.sessions : [];
     host._fleetSessions = list;
-    host._fleetCounts = res?.counts ?? computeFleetCounts(list);
+    host._fleetCounts = res?.counts && typeof res.counts.total === "number" ? res.counts : computeFleetCounts(list);
   } catch {
     await fallbackLoadSessions(host);
+    if (host._fleetLoadSeq !== seq || host._disposed) return;
     const fallback: FleetSessionItem[] = (host._sessions || []).map((s: HaChatSessionItem) => ({
       session_id: s.id,
       id: s.id,
@@ -61,7 +69,7 @@ export async function loadFleetSessions(
     host._fleetSessions = fallback;
     host._fleetCounts = computeFleetCounts(fallback);
   } finally {
-    host._fleetLoading = false;
+    if (host._fleetLoadSeq === seq) host._fleetLoading = false;
   }
 }
 
@@ -73,12 +81,13 @@ export async function subscribeFleet(host: {
   };
   [key: string]: any;
 }): Promise<void> {
-  const subFn = host.hass?.connection?.subscribeMessage;
-  if (!subFn || host._fleetUnsub || host._fleetSubscribing || host._disposed) return;
+  const conn = host.hass?.connection;
+  if (!conn?.subscribeMessage || host._fleetUnsub || host._fleetSubscribing || host._disposed) return;
   host._fleetSubscribing = true;
   try {
-    const unsub = await subFn(
+    const unsub = await conn.subscribeMessage(
       (ev: any) => {
+        if (host._disposed) return;
         if (ev?.type === "fleet_sessions_delta" && ev?.session?.session_id) {
           const item: FleetSessionItem = ev.session;
           const prev: FleetSessionItem[] = host._fleetSessions ?? [];
@@ -87,7 +96,7 @@ export async function subscribeFleet(host: {
           );
           const next = idx >= 0 ? [...prev.slice(0, idx), item, ...prev.slice(idx + 1)] : [item, ...prev];
           host._fleetSessions = next;
-          host._fleetCounts = ev.counts ?? computeFleetCounts(next);
+          host._fleetCounts = ev.counts && typeof ev.counts.total === "number" ? ev.counts : computeFleetCounts(next);
         }
       },
       { type: "agy_headless/subscribe_fleet" },

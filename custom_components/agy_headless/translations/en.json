@@ -359,6 +359,9 @@
           "cannot_connect": "Failed to connect to the Antigravity Headless instance.",
           "invalid_auth": "Invalid authentication token.",
           "invalid_oauth_json": "Invalid OAuth JSON. Make sure it is valid JSON containing 'id_token_email'."
+        },
+        "abort": {
+          "node_unavailable": "The target Antigravity Headless node is currently unavailable."
         }
       }
     },

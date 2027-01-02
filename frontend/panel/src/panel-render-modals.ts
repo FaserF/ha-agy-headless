@@ -68,9 +68,11 @@ export function renderPanelModals(host: any, inst: any) {
         { id: "act-update", title: "Force Update agy CLI", group: "Action", run: () => void host._forceUpdateAgy() },
       ] satisfies CommandPaletteItem[],
     })}
-    ${renderToast(host._err || host._msg, host._err ? "err" : "ok", undefined, undefined, () => {
+    ${renderToast(host._err || host._msg, host._err ? "err" : (host._toastTone || "ok"), undefined, undefined, () => {
+      host._toastTimer?.clear();
       host._err = "";
       host._msg = "";
+      host._toastTone = "ok";
     })}
   `;
 }

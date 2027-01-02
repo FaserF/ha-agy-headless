@@ -7,12 +7,13 @@ type SubHass = HassLike & {
 };
 
 export async function subscribeState(host: { hass?: SubHass; [key: string]: any }): Promise<void> {
-  const subFn = host.hass?.connection?.subscribeMessage;
-  if (!subFn || host._stateUnsub || host._stateSubscribing || host._disposed) return;
+  const conn = host.hass?.connection;
+  if (!conn?.subscribeMessage || host._stateUnsub || host._stateSubscribing || host._disposed) return;
   host._stateSubscribing = true;
   try {
-    const unsub = await subFn(
+    const unsub = await conn.subscribeMessage(
       (ev: any) => {
+        if (host._disposed) return;
         if (ev?.type === "state_changed") {
           void host._load(true);
         } else if (ev?.type === "account_switched" && ev?.data?.to_email) {

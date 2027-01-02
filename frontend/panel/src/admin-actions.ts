@@ -5,6 +5,15 @@ export interface AdminHost {
   [key: string]: any;
 }
 
+function notify(host: AdminHost, msg: string, tone: "info" | "ok" | "warn" | "err" = "ok"): void {
+  if (typeof host._showToast === "function") {
+    host._showToast(msg, tone);
+    return;
+  }
+  if (tone === "err") { host._err = msg; host._msg = ""; }
+  else { host._msg = msg; host._err = ""; }
+}
+
 function normalizeSettings(raw: Record<string, any>) {
   const inner = (raw.settings && typeof raw.settings === "object" ? raw.settings : raw) as Record<string, any>;
   const agy = (inner.agy ?? inner.agy_settings ?? {}) as Record<string, any>;
@@ -17,7 +26,7 @@ function normalizeSettings(raw: Record<string, any>) {
     ok: Boolean(raw.ok ?? true),
     entry_id: String(raw.entry_id || ""),
     title: String(raw.title || ""),
-    remote_name: String(raw.remote_name || raw.title || ""),
+    remote_name: String(inner.remote_name || raw.remote_name || raw.title || ""),
     cluster_enabled: Boolean(raw.cluster_enabled ?? addon.cluster_enabled ?? true),
     is_primary_node: Boolean(raw.is_primary_node ?? false),
     version: String(inner.version || ""),
@@ -39,9 +48,12 @@ export async function loadAdminSettings(host: AdminHost, entryId?: string): Prom
   if (!host.hass || !target) return;
   const seq = (Number(host._adminLoadSeq || 0) + 1);
   host._adminLoadSeq = seq;
-  if (host._adminSettings?.entry_id && host._adminSettings.entry_id !== target) {
+  if (host._selectedEntryId !== target || host._adminSettings?.entry_id !== target) {
+    host._providersLoadSeq = Number(host._providersLoadSeq || 0) + 1;
     host._adminSettings = null;
     host._providersStatus = null;
+    host._adminCliJson = "{}";
+    host._adminRenameDraft = "";
   }
   host._selectedEntryId = target;
   host._adminLoading = true;
@@ -53,14 +65,25 @@ export async function loadAdminSettings(host: AdminHost, entryId?: string): Prom
     });
     if (host._adminLoadSeq !== seq) return;
     const norm = normalizeSettings(res ?? {});
+    if (!norm.ok) {
+      host._adminSettings = null;
+      host._providersStatus = null;
+      host._adminCliJson = "{}";
+      host._adminRenameDraft = "";
+      host._adminError = String(res?.error || "Failed to load node settings.");
+      return;
+    }
     host._adminSettings = norm;
     host._adminRenameDraft = norm.remote_name || host._activeInst?.name || "";
     host._adminCliJson = JSON.stringify(norm.agy, null, 2);
     void loadProvidersStatus(host, target, false);
   } catch (err) {
     if (host._adminLoadSeq !== seq) return;
+    host._providersLoadSeq = Number(host._providersLoadSeq || 0) + 1;
     host._adminSettings = null;
     host._providersStatus = null;
+    host._adminCliJson = "{}";
+    host._adminRenameDraft = "";
     host._adminError = err instanceof Error ? err.message : String(err);
   } finally {
     if (host._adminLoadSeq === seq) host._adminLoading = false;
@@ -79,11 +102,11 @@ export async function renameNode(host: AdminHost, entryId?: string, newName?: st
       entry_id: target,
       remote_name: name,
     });
-    host._msg = `Renamed node to "${name}".`;
+    notify(host, `Renamed node to "${name}".`, "ok");
     await host._load(true);
-    await loadAdminSettings(host, target);
+    if (!host._selectedEntryId || host._selectedEntryId === target) await loadAdminSettings(host, target);
   } catch (err) {
-    host._err = `Rename failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `Rename failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._adminSaving = false;
   }
@@ -95,16 +118,20 @@ export async function saveAdminSettings(host: AdminHost, patch: Record<string, u
   host._adminSaving = true;
   host._err = "";
   try {
-    await host.hass.callWS({
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string; result?: { ok?: boolean; error?: string } }>({
       type: "agy_headless/node_settings_set",
       entry_id: target,
       patch,
     });
-    host._msg = "Node settings updated.";
+    if (res?.ok === false || res?.result?.ok === false || res?.result?.error) {
+      notify(host, `Update failed: ${String(res?.result?.error || res?.error || "error")}`, "err");
+      return;
+    }
+    notify(host, "Node settings updated.", "ok");
     if ("cluster_enabled" in patch || "is_primary_node" in patch) await host._load(true);
-    await loadAdminSettings(host, target);
+    if (!host._selectedEntryId || host._selectedEntryId === target) await loadAdminSettings(host, target);
   } catch (err) {
-    host._err = `Update failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `Update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._adminSaving = false;
   }
@@ -121,16 +148,20 @@ export async function runAdminAction(
   host._adminSaving = true;
   host._err = "";
   try {
-    const res = await host.hass.callWS<{ result?: { settings?: { action_output?: string } } }>({
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string; result?: { ok?: boolean; error?: string; settings?: { action_output?: string } } }>({
       type: "agy_headless/node_settings_set",
       entry_id: target,
       patch: { action, args },
     });
+    if (res?.ok === false || res?.result?.ok === false || res?.result?.error) {
+      notify(host, `Action failed: ${String(res?.result?.error || res?.error || "error")}`, "err");
+      return;
+    }
     const out = res?.result?.settings?.action_output;
-    host._msg = out ? String(out) : `Action ${action} completed.`;
-    await loadAdminSettings(host, target);
+    notify(host, out ? String(out) : `Action ${action} completed.`, "ok");
+    if (!host._selectedEntryId || host._selectedEntryId === target) await loadAdminSettings(host, target);
   } catch (err) {
-    host._err = `Action failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `Action failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._adminSaving = false;
   }
@@ -220,11 +251,20 @@ export async function setAccountTier(host: AdminHost, email: string, planTier: s
   if (!host.hass || !email) return;
   host._busy = true;
   try {
-    await host.hass.callWS({ type: "agy_headless/set_account_tier", email, plan_tier: planTier || "auto" });
+    const res = await host.hass.callWS<{ ok?: boolean; errors?: Record<string, string> }>({
+      type: "agy_headless/set_account_tier", email, plan_tier: planTier || "auto",
+    });
     await host._load(true);
-    host._showToast?.(`Tier updated for ${email}.`);
+    const errEntries = Object.values(res?.errors || {}).filter(Boolean);
+    if (res?.ok === false) {
+      notify(host, `Tier update failed: ${errEntries.join("; ") || "error"}`, "err");
+    } else if (errEntries.length > 0) {
+      notify(host, `Tier updated with warnings: ${errEntries.join("; ")}`, "warn");
+    } else {
+      notify(host, `Tier updated for ${email}.`, "ok");
+    }
   } catch (err) {
-    host._showToast?.(`Tier update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
+    notify(host, `Tier update failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }
@@ -286,10 +326,10 @@ export async function checkOsUpdates(host: AdminHost, entryId?: string): Promise
       entry_id: target,
     });
     const pending = Number(res?.os_updates?.pending_count ?? 0);
-    host._msg = pending > 0 ? `OS update check complete: ${pending} pending.` : "OS & packages are up to date.";
+    notify(host, pending > 0 ? `OS update check complete: ${pending} pending.` : "OS & packages are up to date.", "ok");
     await host._load(true);
   } catch (err) {
-    host._err = `OS update check failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `OS update check failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }
@@ -301,18 +341,19 @@ export async function installOsUpdates(host: AdminHost, entryId?: string): Promi
   host._busy = true;
   host._err = "";
   try {
-    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string; os_updates?: { ok?: boolean; error?: string } }>({
       type: "agy_headless/os_updates_install",
       entry_id: target,
     });
-    if (res?.ok === false) {
-      host._err = `OS update install failed: ${res.error || "unknown error"}`;
+    if (res?.ok === false || res?.os_updates?.ok === false) {
+      const errMsg = res?.error || res?.os_updates?.error || "unknown error";
+      notify(host, `OS update install failed: ${errMsg}`, "err");
     } else {
-      host._msg = "OS & package upgrades completed.";
+      notify(host, "OS & package upgrades completed.", "ok");
     }
     await host._load(true);
   } catch (err) {
-    host._err = `OS update install failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `OS update install failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }
@@ -329,10 +370,10 @@ export async function skipOsUpdates(host: AdminHost, entryId?: string, clear = f
       entry_id: target,
       clear,
     });
-    host._msg = clear ? "Cleared skipped OS updates." : "Current OS update set skipped.";
+    notify(host, clear ? "Cleared skipped OS updates." : "Current OS update set skipped.", "ok");
     await host._load(true);
   } catch (err) {
-    host._err = `OS update skip failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `OS update skip failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }
@@ -368,10 +409,18 @@ export async function syncProviders(host: AdminHost, entryId?: string, force = f
       force,
       restart_acp: true,
     });
-    host._msg = res?.ok ? `Providers synced (${Number(res.count ?? 0)} models).` : `Provider sync skipped: ${String(res?.reason || res?.error || "unknown")}`;
+    if (res?.ok) {
+      notify(host, `Providers synced (${Number(res.count ?? 0)} models).`, "ok");
+    } else {
+      notify(
+        host,
+        `Provider sync skipped: ${String(res?.reason || res?.error || "unknown")}`,
+        res?.error ? "err" : "warn",
+      );
+    }
     await loadProvidersStatus(host, target, true);
   } catch (err) {
-    host._err = `Provider sync failed: ${err instanceof Error ? err.message : String(err)}`;
+    notify(host, `Provider sync failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
     host._busy = false;
   }

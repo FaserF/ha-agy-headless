@@ -14,6 +14,7 @@ import {
   isExhaustedAccount,
   isHealthyAccount,
   isUnknownAccount,
+  safeHttpUrl,
 } from "./quota-utils";
 import type { AccountQuota, AgyInstance } from "./types";
 
@@ -79,7 +80,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
         q &&
         !acc.email.toLowerCase().includes(q) &&
         !(acc.family_group || "").toLowerCase().includes(q) &&
-        !(acc.tier || "").toLowerCase().includes(q)
+        !(acc.tier || "").toLowerCase().includes(q) &&
+        !(acc.plan_tier || "").toLowerCase().includes(q) &&
+        !formatTierLabel(acc).toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -94,7 +97,9 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
     .slice()
     .sort((a, b) => {
       if (sortMode === "email") return a.email.localeCompare(b.email);
-      if (sortMode === "quota_desc") return Number(b.quota_pct ?? -1) - Number(a.quota_pct ?? -1);
+      if (sortMode === "quota_desc") {
+        return Number(b.gemini_5h_pct ?? b.quota_pct ?? -1) - Number(a.gemini_5h_pct ?? a.quota_pct ?? -1);
+      }
       if (sortMode === "tier") {
         return (TIER_ORDER[a.plan_tier ?? "unknown"] ?? 5) - (TIER_ORDER[b.plan_tier ?? "unknown"] ?? 5);
       }
@@ -135,7 +140,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
             `
           : nothing
         : html`
-            <div class="ha-glass-card ha-ha-row-between agy-mb-12">
+            <div class="ha-glass-card ha-row-between agy-mb-12">
               <strong class="ha-heading-sm">Account Pool (${okCount}/${accounts.length} ready)</strong>
               <div class="ha-row-wrap">
                 ${opts.onSortChange
@@ -246,9 +251,11 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                   exhausted: !tosBanned && c5 !== null && c5 <= 0.01,
                 },
               ])}
-              ${tosBanned && (acc.tos_source_account || acc.tos_appeal_url || acc.tos_reason_detail)
-                ? html`<div class="ha-hero-sub agy-fs-xs2">${acc.tos_source_account ? html`Via: ${acc.tos_source_account} · ` : nothing}${acc.tos_reason_detail || ""}${acc.tos_appeal_url ? html` <a href=${acc.tos_appeal_url} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : nothing}</div>`
-                : nothing}
+              ${(() => {
+                const appealHref = safeHttpUrl(acc.tos_appeal_url);
+                if (!tosBanned || (!acc.tos_source_account && !appealHref && !acc.tos_reason_detail)) return nothing;
+                return html`<div class="ha-hero-sub agy-fs-xs2">${acc.tos_source_account ? html`Via: ${acc.tos_source_account} · ` : nothing}${acc.tos_reason_detail || ""}${appealHref ? html` <a href=${appealHref} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : nothing}</div>`;
+              })()}
               ${opts.onSetTier || opts.onSwitchAccount || opts.onLogoutAccount || (tosBanned && opts.onRecheckTos)
                 ? html`
                     <div class="pool-card-actions">
@@ -278,7 +285,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                         ? html`
                             <button
                               class="ha-ui-btn sm ${acc.active ?"" : "primary"}"
-                              ?disabled=${Boolean(acc.active || tosBanned || opts.switchingEmail === acc.email)}
+                              ?disabled=${Boolean(acc.active || tosBanned || opts.busy || opts.switchingEmail)}
                               @click=${() => opts.onSwitchAccount?.(acc.email)}
                             >
                               ${opts.switchingEmail === acc.email ? renderBusyButtonLabel(true, "Switch", "Switching…") : acc.active ? "Active" : "Switch"}
@@ -289,7 +296,7 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                         ? html`
                             <button
                               class="ha-ui-btn sm danger"
-                              ?disabled=${opts.switchingEmail === acc.email}
+                              ?disabled=${Boolean(opts.busy || opts.switchingEmail)}
                               @click=${() => opts.onLogoutAccount?.(acc.email)}
                             >
                               Remove

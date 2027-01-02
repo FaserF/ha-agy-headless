@@ -359,6 +359,9 @@
           "cannot_connect": "Verbindung zur Antigravity Headless Instanz fehlgeschlagen.",
           "invalid_auth": "Ungueltiges Authentifizierungstoken.",
           "invalid_oauth_json": "Ungueltiges OAuth-JSON. Stelle sicher, dass es gueltiges JSON mit 'id_token_email' ist."
+        },
+        "abort": {
+          "node_unavailable": "Der Zielknoten Antigravity Headless ist derzeit nicht verfügbar."
         }
       }
     },

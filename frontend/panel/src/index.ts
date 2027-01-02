@@ -161,6 +161,7 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _busy = false;
   @state() private _msg = "";
   @state() private _err = "";
+  @state() private _toastTone: "info" | "ok" | "warn" | "err" = "ok";
   @state() private _poolFilter: PoolFilter = "all";
   @state() private _poolSort: PoolSort = "priority";
   @state() private _poolQuery = "";
@@ -256,9 +257,10 @@ export class AgyHeadlessPanel extends LitElement {
   }
 
   private _showToast(msg: string, tone: "info" | "ok" | "warn" | "err" = "ok"): void {
+    this._toastTone = tone;
     if (tone === "err") { this._err = msg; this._msg = ""; }
     else { this._msg = msg; this._err = ""; }
-    this._toastTimer.show(() => { this._msg = ""; this._err = ""; }, undefined, tone);
+    this._toastTimer.show(() => { this._msg = ""; this._err = ""; this._toastTone = "ok"; }, undefined, tone);
   }
   private _setBusyAction(a: { label: string; detail?: string; step?: number; totalSteps?: number; tone?: "info" | "ok" | "warn" | "err" } | null): void { setBusyAction(this, a); }
 

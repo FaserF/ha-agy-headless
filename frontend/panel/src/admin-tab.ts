@@ -50,11 +50,14 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
     });
   }
   const inst = opts.selected ?? opts.instances[0];
-  const st = opts.settings;
+  const st = opts.settings && opts.settings.entry_id === inst.entry_id ? opts.settings : null;
   const agy = st?.agy ?? {};
   const accounts = inst.accounts ?? [];
   const activeEmail = st?.active_account || inst.active_account || "";
   const disabled = opts.saving || opts.busy;
+  const clusterEnabled = st ? st.cluster_enabled !== false : inst.cluster_enabled !== false;
+  const isPrimary = st ? Boolean(st.is_primary_node) : Boolean(inst.is_primary_node);
+  const cliDisabled = disabled || !inst.healthy || !st;
 
   return html`
     <div class="ha-tab-enter ha-stack">
@@ -63,8 +66,8 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
         value: inst.name,
         subtitle: `${inst.healthy ? "Online" : "Offline"} · ${activeEmail || "no active account"}${st?.version ? ` · CLI ${st.version}` : ""}`,
         badge: renderStatusPill(
-          st?.cluster_enabled === false ? "Cluster Off" : inst.healthy ? "Managed" : "Unreachable",
-          !inst.healthy ? "neg" : st?.cluster_enabled === false ? "warn" : "pos",
+          st ? (clusterEnabled ? "Managed" : "Cluster Off") : inst.healthy ? "Managed" : "Unreachable",
+          !inst.healthy ? "neg" : !clusterEnabled ? "warn" : "pos",
         ),
         actions: html`
           <button class="ha-ui-btn" ?disabled=${opts.loading || disabled} @click=${opts.onReload}>Reload</button>
@@ -116,11 +119,11 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
               <div class="ha-hero-sub agy-fs-xs">Include node in cluster token sync & smart rebalance</div>
             </div>
             <button
-              class="ha-ui-btn ${st?.cluster_enabled === false ?"" : "primary"}"
-              ?disabled=${disabled}
-              @click=${() => opts.onToggleCluster(st?.cluster_enabled === false)}
+              class="ha-ui-btn ${clusterEnabled ? "primary" : ""}"
+              ?disabled=${disabled || opts.loading}
+              @click=${() => opts.onToggleCluster(!clusterEnabled)}
             >
-              ${st?.cluster_enabled === false ? "Disabled" : "Enabled"}
+              ${clusterEnabled ? "Enabled" : "Disabled"}
             </button>
           </div>
           ${opts.onTogglePrimary
@@ -131,11 +134,11 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                     <div class="ha-hero-sub agy-fs-xs">Highest priority for sole ready account & top tier (Ultra &gt; Pro &gt; Trial &gt; Plus &gt; Free)</div>
                   </div>
                   <button
-                    class="ha-ui-btn ${st?.is_primary_node ?"primary" : ""}"
-                    ?disabled=${disabled}
-                    @click=${() => opts.onTogglePrimary!(!st?.is_primary_node)}
+                    class="ha-ui-btn ${isPrimary ? "primary" : ""}"
+                    ?disabled=${disabled || opts.loading}
+                    @click=${() => opts.onTogglePrimary!(!isPrimary)}
                   >
-                    ${st?.is_primary_node ? "★ Primary" : "Set Primary"}
+                    ${isPrimary ? "★ Primary" : "Set Primary"}
                   </button>
                 </div>
               `
@@ -187,16 +190,16 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                   <div class="ha-hero-eyebrow">AGY CLI Settings</div>
                   <div class="ha-hero-sub agy-fs-xs2">~/.gemini/antigravity-cli/settings.json</div>
                 </div>
-                <button class="ha-ui-btn primary" ?disabled=${disabled || !inst.healthy} @click=${opts.onSaveCliJson}>Save JSON</button>
+                <button class="ha-ui-btn primary" ?disabled=${cliDisabled} @click=${opts.onSaveCliJson}>Save JSON</button>
               </div>
               <div class="ha-kpi-grid agy-mb-10">
                 <label class="ha-stack-xs agy-fs-xs2">
                   Model
-                  <input class="ha-input" .value=${String(agy.model || "")} @change=${(e: Event) => opts.onSaveCliField({ model: (e.target as HTMLInputElement).value })} />
+                  <input class="ha-input" ?disabled=${cliDisabled} .value=${String(agy.model || "")} @change=${(e: Event) => opts.onSaveCliField({ model: (e.target as HTMLInputElement).value })} />
                 </label>
                 <label class="ha-stack-xs agy-fs-xs2">
                   Mode
-                  <select class="ha-ui-btn" .value=${String(agy.mode || "")} @change=${(e: Event) => opts.onSaveCliField({ mode: (e.target as HTMLSelectElement).value })}>
+                  <select class="ha-ui-btn" ?disabled=${cliDisabled} .value=${String(agy.mode || "")} @change=${(e: Event) => opts.onSaveCliField({ mode: (e.target as HTMLSelectElement).value })}>
                     <option value="">default</option>
                     <option value="auto">auto</option>
                     <option value="plan">plan</option>
@@ -205,7 +208,7 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                 </label>
                 <label class="ha-stack-xs agy-fs-xs2">
                   Effort
-                  <select class="ha-ui-btn" .value=${String(agy.effort || "")} @change=${(e: Event) => opts.onSaveCliField({ effort: (e.target as HTMLSelectElement).value })}>
+                  <select class="ha-ui-btn" ?disabled=${cliDisabled} .value=${String(agy.effort || "")} @change=${(e: Event) => opts.onSaveCliField({ effort: (e.target as HTMLSelectElement).value })}>
                     <option value="">default</option>
                     <option value="low">low</option>
                     <option value="medium">medium</option>
@@ -213,12 +216,13 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
                   </select>
                 </label>
                 <label class="ha-row agy-fs-sm2 agy-mt-16">
-                  <input type="checkbox" ?checked=${Boolean(agy.disableTelemetry)} @change=${(e: Event) => opts.onSaveCliField({ disableTelemetry: (e.target as HTMLInputElement).checked })} />
+                  <input type="checkbox" ?disabled=${cliDisabled} ?checked=${Boolean(agy.disableTelemetry)} @change=${(e: Event) => opts.onSaveCliField({ disableTelemetry: (e.target as HTMLInputElement).checked })} />
                   Disable Telemetry
                 </label>
               </div>
               <textarea class="ha-ui-input-code"
                 rows="6"
+                ?disabled=${cliDisabled}
                 .value=${opts.cliJson}
                 @input=${(e: Event) => opts.onCliJsonChange((e.target as HTMLTextAreaElement).value)}
               ></textarea>
