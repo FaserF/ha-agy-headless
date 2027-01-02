@@ -48,36 +48,31 @@ STORAGE_VERSION = 1
 def _read_watcher_options(hass: HomeAssistant) -> dict[str, Any]:
     entries = getattr(hass, "config_entries", None)
     opts: dict[str, Any] = {}
+    reset_keys = (
+        CONF_QUOTA_RESET_WATCHER_ENABLED,
+        CONF_QUOTA_RESET_INTERVAL_HOURS,
+        CONF_QUOTA_RESET_INCLUDE_FREE,
+        CONF_QUOTA_RESET_PROVIDER,
+    )
     if entries is not None:
         for entry in entries.async_entries(DOMAIN):
-            opts = {**(entry.data or {}), **(entry.options or {})}
-            break
-    hours = max(
-        1,
-        min(
-            48,
-            int(
-                opts.get(
-                    CONF_QUOTA_RESET_INTERVAL_HOURS, DEFAULT_QUOTA_RESET_INTERVAL_HOURS
-                )
-            ),
-        ),
-    )
-    provider = str(
-        opts.get(CONF_QUOTA_RESET_PROVIDER) or DEFAULT_QUOTA_RESET_PROVIDER
-    ).lower()
+            entry_opts = entry.options or {}
+            if not opts:
+                opts = {**(entry.data or {}), **entry_opts}
+            # Prefer explicit per-entry options so secondary nodes can override defaults.
+            if any(k in entry_opts for k in reset_keys):
+                for key in reset_keys:
+                    if key in entry_opts:
+                        opts[key] = entry_opts[key]
+                break
+    hours = max(1, min(48, int(opts.get(CONF_QUOTA_RESET_INTERVAL_HOURS, DEFAULT_QUOTA_RESET_INTERVAL_HOURS))))
+    provider = str(opts.get(CONF_QUOTA_RESET_PROVIDER) or DEFAULT_QUOTA_RESET_PROVIDER).lower()
     if provider not in ("auto", "agyresets", "geminireset"):
         provider = "auto"
     return {
-        "enabled": bool(
-            opts.get(
-                CONF_QUOTA_RESET_WATCHER_ENABLED, DEFAULT_QUOTA_RESET_WATCHER_ENABLED
-            )
-        ),
+        "enabled": bool(opts.get(CONF_QUOTA_RESET_WATCHER_ENABLED, DEFAULT_QUOTA_RESET_WATCHER_ENABLED)),
         "interval_hours": hours,
-        "include_free": bool(
-            opts.get(CONF_QUOTA_RESET_INCLUDE_FREE, DEFAULT_QUOTA_RESET_INCLUDE_FREE)
-        ),
+        "include_free": bool(opts.get(CONF_QUOTA_RESET_INCLUDE_FREE, DEFAULT_QUOTA_RESET_INCLUDE_FREE)),
         "provider": provider,
     }
 
@@ -190,6 +185,18 @@ def apply_quota_reset_to_pool(
     return cleared, skipped_free
 
 
+def _parse_iso_ts(value: Any) -> float:
+    raw = str(value or "").strip()
+    if not raw:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
+
+
 async def async_fetch_latest_reset(
     session: aiohttp.ClientSession,
     *,
@@ -197,7 +204,6 @@ async def async_fetch_latest_reset(
 ) -> dict[str, Any] | None:
     """Fetch latest Gemini quota reset from configured public JSON API(s)."""
     timeout = aiohttp.ClientTimeout(total=15)
-    feeds: list[tuple[str, Callable[[dict[str, Any]], dict[str, Any] | None]]] = []
     if provider == "agyresets":
         feeds = [(AGYRESETS_URL, parse_agyresets_payload)]
     elif provider == "geminireset":
@@ -207,6 +213,7 @@ async def async_fetch_latest_reset(
             (AGYRESETS_URL, parse_agyresets_payload),
             (GEMINIRESET_URL, parse_geminireset_payload),
         ]
+    candidates: list[dict[str, Any]] = []
     for url, parser in feeds:
         try:
             async with session.get(url, timeout=timeout) as resp:
@@ -216,23 +223,19 @@ async def async_fetch_latest_reset(
                 if isinstance(payload, dict):
                     parsed = parser(payload)
                     if parsed is not None:
-                        return parsed
+                        candidates.append(parsed)
         except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
             _LOGGER.debug("Quota reset feed %s unavailable: %s", url, exc)
-    return None
+    if not candidates:
+        return None
+    # Pick newest announcement across queried feeds (agyresets wins ties by feed order).
+    return max(candidates, key=lambda item: _parse_iso_ts(item.get("announced_at")))
 
 
 def _is_recent_announcement(announced_at: str, max_age_hours: float = 24.0) -> bool:
     """Return True if an ISO announcement timestamp is within max_age_hours (or unparseable)."""
-    raw = str(announced_at or "").strip()
-    if not raw:
-        return True
-    try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        dt = dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-        return (datetime.now(UTC) - dt).total_seconds() <= max_age_hours * 3600.0
-    except ValueError:
-        return True
+    ts = _parse_iso_ts(announced_at)
+    return True if ts <= 0.0 else (time.time() - ts) <= max_age_hours * 3600.0
 
 
 def _get_sync_detector(hass: HomeAssistant) -> SyncResetDetector:

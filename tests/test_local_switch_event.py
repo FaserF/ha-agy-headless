@@ -317,3 +317,34 @@ def test_health_coordinator_ignores_foreign_node_switch_but_keeps_auth_issue() -
     sw = [e for e in events if e[0] == f"{DOMAIN}_account_switched"]
     assert len(sw) == 1
     assert sw[0][1]["to_email"] == "local@example.com"
+
+
+def test_defer_to_health_does_not_skip_task_resumed_or_reauth_clear() -> None:
+    coord, events = _make_coord()
+    coord._last_emitted_account = "old@example.com"
+    coord._last_switch_event_id = "ev-old"
+    hc = SimpleNamespace(
+        data={
+            "node": "dell",
+            "remote_name": "Dell Worker",
+            "last_account_switch": {
+                "event_id": "ev-new",
+                "node_id": "dell",
+                "to_email": "new@example.com",
+            },
+        }
+    )
+    coord.hass.data[DOMAIN]["test_entry"] = SimpleNamespace(
+        quota_coordinator=coord,
+        health_coordinator=hc,
+    )
+    coord._emit_transition_events(
+        {
+            "active_account": "new@example.com",
+            "last_resumed_at": "2027-01-02T06:00:00Z",
+            "tos_status": "ok",
+        }
+    )
+    assert [e for e in events if e[0] == f"{DOMAIN}_account_switched"] == []
+    assert len([e for e in events if e[0] == f"{DOMAIN}_task_resumed"]) == 1
+    assert coord._last_resumed_at == "2027-01-02T06:00:00Z"

@@ -259,3 +259,79 @@ async def test_async_check_and_apply_fires_recent_first_run_and_probes() -> None
     save_cb.assert_awaited_once()
     assert len(fired) == 1
     assert fired[0][0] == EVENT_QUOTA_RESET_DETECTED
+
+
+@pytest.mark.asyncio
+async def test_async_fetch_latest_reset_auto_picks_newest_across_feeds() -> None:
+    from custom_components.agy_headless.quota_reset_watcher import (
+        AGYRESETS_URL,
+        GEMINIRESET_URL,
+        async_fetch_latest_reset,
+    )
+
+    class _FakeResp:
+        def __init__(self, status: int, body: dict) -> None:
+            self.status = status
+            self._body = body
+
+        async def json(self) -> dict:
+            return self._body
+
+        async def __aenter__(self) -> _FakeResp:
+            return self
+
+        async def __aexit__(self, *_a: object) -> bool:
+            return False
+
+    class _FakeSession:
+        def __init__(self, mapping: dict[str, tuple[int, dict]]) -> None:
+            self._mapping = mapping
+
+        def get(self, url: str, **_kw: object) -> _FakeResp:
+            st, body = self._mapping[url]
+            return _FakeResp(st, body)
+
+    older_agy = {"data": [{"id": "a1", "announced_at": "2026-12-28T21:11:06Z", "text": "older"}]}
+    newer_gem = {"last_reset": {"id": "g1", "posted_at": "2027-01-01T22:48:43Z", "title": "newer"}}
+    picked = await async_fetch_latest_reset(
+        _FakeSession({AGYRESETS_URL: (200, older_agy), GEMINIRESET_URL: (200, newer_gem)}),
+        provider="auto",
+    )
+    assert picked is not None
+    assert picked["provider"] == "geminireset.com"
+    assert picked["reset_id"] == "g1"
+
+    newer_agy = {"data": [{"id": "a2", "announced_at": "2027-01-02T01:00:00Z", "text": "newest"}]}
+    picked2 = await async_fetch_latest_reset(
+        _FakeSession({AGYRESETS_URL: (200, newer_agy), GEMINIRESET_URL: (503, {})}),
+        provider="auto",
+    )
+    assert picked2 is not None
+    assert picked2["provider"] == "agyresets.com"
+    assert picked2["reset_id"] == "a2"
+
+
+def test_read_watcher_options_prefers_secondary_entry_overrides() -> None:
+    from custom_components.agy_headless.const import (
+        CONF_QUOTA_RESET_INCLUDE_FREE,
+        CONF_QUOTA_RESET_INTERVAL_HOURS,
+        CONF_QUOTA_RESET_PROVIDER,
+    )
+    from custom_components.agy_headless.quota_reset_watcher import _read_watcher_options
+
+    e_primary = SimpleNamespace(data={}, options={"node_priority": "low"})
+    e_secondary = SimpleNamespace(
+        data={},
+        options={
+            CONF_QUOTA_RESET_INTERVAL_HOURS: 2,
+            CONF_QUOTA_RESET_INCLUDE_FREE: False,
+            CONF_QUOTA_RESET_PROVIDER: "geminireset",
+        },
+    )
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda _d: [e_primary, e_secondary])
+    )
+    cfg = _read_watcher_options(hass)
+    assert cfg["interval_hours"] == 2
+    assert cfg["include_free"] is False
+    assert cfg["provider"] == "geminireset"

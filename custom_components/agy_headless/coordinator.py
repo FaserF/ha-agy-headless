@@ -279,14 +279,16 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
                     str(self._node_name or "").strip().lower(),
                 } - {""}
                 is_foreign = bool(h_node and local_nodes and h_node not in local_nodes)
-                if h_ev and h_to == active_l and h_ev != self._last_switch_event_id and not is_foreign:
-                    return
-                self.emit_account_switched(
-                    self._last_emitted_account,
-                    active,
-                    reason="node_auto_switch",
-                    data=data,
+                defer_to_health = bool(
+                    h_ev and h_to == active_l and h_ev != self._last_switch_event_id and not is_foreign
                 )
+                if not defer_to_health:
+                    self.emit_account_switched(
+                        self._last_emitted_account,
+                        active,
+                        reason="node_auto_switch",
+                        data=data,
+                    )
             else:
                 self._last_emitted_account = active_l
         resumed_at = str(data.get("last_resumed_at") or "").strip() or None
