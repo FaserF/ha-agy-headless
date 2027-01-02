@@ -277,6 +277,7 @@ def test_supervisor_skips_active_resume_and_deduplicates_sticky_errors() -> None
         "custom_components.agy_headless.agent_supervisor_base",
         "custom_components.agy_headless.on_demand",
         "custom_components.agy_headless.supervisor_paseo",
+        "custom_components.agy_headless.supervisor_actions",
         "custom_components.agy_headless.supervisor",
     )
     saved = {k: sys.modules.get(k) for k in keys}
@@ -289,7 +290,7 @@ def test_supervisor_skips_active_resume_and_deduplicates_sticky_errors() -> None
         sys.modules["homeassistant.helpers"] = ha_helpers
         sys.modules["homeassistant.helpers.aiohttp_client"] = ha_aiohttp
         sys.modules["homeassistant.helpers.update_coordinator"] = ha_uc
-        for mod_name in ("const", "exceptions", "agent_supervisor_base", "on_demand", "supervisor_paseo", "supervisor"):
+        for mod_name in ("const", "exceptions", "agent_supervisor_base", "on_demand", "supervisor_paseo", "supervisor_actions", "supervisor"):
             spec = importlib.util.spec_from_file_location(
                 f"custom_components.agy_headless.{mod_name}", root / f"{mod_name}.py"
             )

@@ -15,7 +15,6 @@ try:
     from faserf_ha_templates.agent_supervisor_base import (  # type: ignore[import-not-found]
         RetryTracker,
         is_context_overflow,
-        is_destructive_text,
         is_transient_error,
         parse_csv_set,
     )
@@ -23,7 +22,6 @@ except ImportError:
     from .agent_supervisor_base import (
         RetryTracker,
         is_context_overflow,
-        is_destructive_text,
         is_transient_error,
         parse_csv_set,
     )
@@ -31,22 +29,18 @@ except ImportError:
 from .const import (
     CONF_AUTO_COMPACT_ENABLED,
     CONF_AUTO_HEAL_ERRORS,
-    CONF_AUTO_REPLY_ENABLED,
     CONF_COMPACT_THRESHOLD_PCT,
     CONF_EXCLUDED_ACCOUNTS,
-    CONF_HERMES_MANAGED_AUTO_REPLY,
     CONF_IDLE_AUTO_REPLY_MINUTES,
     CONF_MAX_AUTO_RETRIES,
-    CONF_OMNIROUTE_MODEL,
     CONF_SUPERVISOR_ENABLED,
     CONF_SUPERVISOR_INTERVAL_SECONDS,
     DEFAULT_MAX_AUTO_RETRIES,
-    DEFAULT_OMNIROUTE_MODEL,
     DOMAIN,
 )
 from .on_demand import async_maybe_auto_stop_idle_addon
+from .supervisor_actions import handle_waiting_user, supervise_paseo_node
 from .supervisor_paseo import (
-    async_dispatch_paseo_task,
     get_supervisor_config,
     list_paseo_candidates,
     pick_healthy_account,
@@ -116,16 +110,29 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         actions: list[dict[str, Any]] = []
         for eid, rt in list(self.hass.data.get(DOMAIN, {}).items()):
             if not str(eid).startswith("_") and hasattr(rt, "health_coordinator"):
-                actions.extend(
-                    await self._supervise_agy_node(
-                        eid,
-                        cast("AgyHeadlessRuntimeData", rt),
-                        get_supervisor_config(self.hass, eid),
-                        dry_run,
+                try:
+                    actions.extend(
+                        await self._supervise_agy_node(
+                            eid,
+                            cast("AgyHeadlessRuntimeData", rt),
+                            get_supervisor_config(self.hass, eid),
+                            dry_run,
+                        )
                     )
-                )
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("Supervisor tick failed for agy node %s: %s", eid, err)
+                    actions.append(
+                        {"entry_id": eid, "runtime": "agy", "kind": "supervisor_error", "error": str(err)}
+                    )
         for item in list_paseo_candidates(self.hass):
-            actions.extend(await self._supervise_paseo_node(item, global_cfg, dry_run))
+            try:
+                actions.extend(await self._supervise_paseo_node(item, global_cfg, dry_run))
+            except Exception as err:  # noqa: BLE001
+                eid = str(item.get("entry_id") or "unknown")
+                _LOGGER.warning("Supervisor tick failed for paseo node %s: %s", eid, err)
+                actions.append(
+                    {"entry_id": eid, "runtime": "paseo", "kind": "supervisor_error", "error": str(err)}
+                )
         return {
             "ok": True,
             "dry_run": dry_run,
@@ -205,7 +212,13 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             allowed_emails=allowed_set,
                             node_priority=usage["node_priority"],
                         ) or pool.best_switch_candidate(
-                            exclude_emails=({cur_acc} if cur_acc else set()) | manual_excl | usage["peer_busy"],
+                            exclude_emails=(
+                                ({cur_acc} if cur_acc else set())
+                                | manual_excl
+                                | usage["manual_excluded"]
+                                | usage["claimed_others"]
+                                | usage["peer_busy"]
+                            ),
                             paid_only=False,
                             allowed_emails=allowed_set,
                             node_priority=usage["node_priority"],
@@ -226,25 +239,37 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         try:
                             can_resume = not is_busy and not sid_is_active
                             try:
-                                await rt.client.async_switch_account(
+                                sw_res = await rt.client.async_switch_account(
                                     target, auto_resume=can_resume, reason="supervisor_failover"
                                 )
                             except TypeError:
-                                await rt.client.async_switch_account(
+                                sw_res = await rt.client.async_switch_account(
                                     target, auto_resume=can_resume
                                 )
-                            qc._last_auto_switch_ts = time.time()
-                            if (
-                                auto_compact
-                                and sid
-                                and not is_busy
-                                and not sid_is_active
-                                and isinstance(ctx_pct, (int, float))
-                                and ctx_pct >= threshold
-                            ):
-                                await rt.client.async_compact_session(sid)
-                                act["compacted"] = True
+                            if isinstance(sw_res, dict) and sw_res.get("ok") is False:
+                                if pool is not None and hasattr(pool, "release_claim"):
+                                    pool.release_claim(eid)
+                                act["error"] = str(sw_res.get("error") or "switch_failed")
+                            else:
+                                actual = str((sw_res or {}).get("active_account") or target).strip() or target
+                                qc._last_auto_switch_ts = time.time()
+                                if hasattr(qc, "update_cached_active_account"):
+                                    qc.update_cached_active_account(actual, q)
+                                if hasattr(qc, "emit_account_switched"):
+                                    qc.emit_account_switched(cur_acc, actual, "supervisor_failover", q)
+                                if (
+                                    auto_compact
+                                    and sid
+                                    and not is_busy
+                                    and not sid_is_active
+                                    and isinstance(ctx_pct, (int, float))
+                                    and ctx_pct >= threshold
+                                ):
+                                    await rt.client.async_compact_session(sid)
+                                    act["compacted"] = True
                         except Exception as err:  # noqa: BLE001
+                            if pool is not None and hasattr(pool, "release_claim"):
+                                pool.release_claim(eid)
                             act["error"] = str(err)
                     out.append(act)
         idle_min = float(
@@ -294,12 +319,12 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     }
                     if not dry_run:
                         self.retry_tracker.record(key)
-                        self._last_healed_errors[eid] = err_fp
                         try:
                             if overflow and sid and auto_compact:
                                 await rt.client.async_compact_session(sid)
                                 heal["compacted"] = True
                             await rt.client.async_resume_task(conversation_id=sid)
+                            self._last_healed_errors[eid] = err_fp
                             self.hass.bus.async_fire(
                                 f"{DOMAIN}_supervisor_healed", heal
                             )
@@ -311,47 +336,7 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _supervise_paseo_node(
         self, item: dict[str, Any], cfg: dict[str, Any], dry_run: bool
     ) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        eid, sid = item["entry_id"], item.get("session_id")
-        if item.get("waiting_for_user") and float(
-            item.get("idle_minutes") or 0.0
-        ) >= float(cfg.get(CONF_IDLE_AUTO_REPLY_MINUTES, 30)):
-            out.append(
-                await self._handle_waiting_user(
-                    eid,
-                    "paseo",
-                    str(item.get("pending_question") or ""),
-                    sid,
-                    cfg,
-                    dry_run,
-                    paseo=item,
-                )
-            )
-        err_text = str(item.get("error_text") or "")
-        if (
-            cfg.get(CONF_AUTO_HEAL_ERRORS, True)
-            and err_text
-            and (is_context_overflow(err_text) or is_transient_error(err_text))
-        ):
-            key = f"paseo:{eid}:{sid or 'default'}"
-            if self.retry_tracker.can_retry(key):
-                heal = {
-                    "entry_id": eid,
-                    "runtime": "paseo",
-                    "kind": "auto_heal_transient",
-                    "dry_run": dry_run,
-                }
-                if not dry_run:
-                    self.retry_tracker.record(key)
-                    await async_dispatch_paseo_task(
-                        self.hass,
-                        item,
-                        "Please continue after transient error.",
-                        session_id=sid,
-                    )
-                    self.hass.bus.async_fire(f"{DOMAIN}_supervisor_healed", heal)
-                out.append(heal)
-        return out
+        return await supervise_paseo_node(self, item, cfg, dry_run)
 
     async def _handle_waiting_user(
         self,
@@ -365,63 +350,9 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         rt: AgyHeadlessRuntimeData | None = None,
         paseo: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if is_destructive_text(question):
-            payload = {
-                "entry_id": eid,
-                "runtime": runtime,
-                "session_id": sid,
-                "question": question[:300],
-            }
-            if not dry_run:
-                self.hass.bus.async_fire(f"{DOMAIN}_approval_required", payload)
-            return {**payload, "kind": "approval_required", "dry_run": dry_run}
-        if cfg.get(CONF_HERMES_MANAGED_AUTO_REPLY, False):
-            payload = {
-                "entry_id": eid,
-                "runtime": runtime,
-                "session_id": sid,
-                "question": question[:300],
-                "delegated_to": "hermes",
-            }
-            if not dry_run:
-                self.hass.bus.async_fire(f"{DOMAIN}_approval_required", payload)
-            return {**payload, "kind": "delegated_to_hermes", "dry_run": dry_run}
-        if not cfg.get(CONF_AUTO_REPLY_ENABLED, True):
-            return {
-                "entry_id": eid,
-                "runtime": runtime,
-                "kind": "auto_reply_disabled",
-                "dry_run": dry_run,
-            }
-        if dry_run:
-            return {
-                "entry_id": eid,
-                "runtime": runtime,
-                "kind": "auto_reply",
-                "dry_run": True,
-            }
-        reply = await self._ask_omniroute(
-            question, str(cfg.get(CONF_OMNIROUTE_MODEL) or DEFAULT_OMNIROUTE_MODEL)
+        return await handle_waiting_user(
+            self, eid, runtime, question, sid, cfg, dry_run, rt=rt, paseo=paseo
         )
-        if not reply:
-            return {
-                "entry_id": eid,
-                "runtime": runtime,
-                "kind": "auto_reply_skipped",
-                "reason": "no_omniroute_reply",
-            }
-        if runtime == "agy" and rt is not None:
-            await rt.client.async_run_prompt(reply, session_id=sid)
-        elif runtime == "paseo" and paseo is not None:
-            await async_dispatch_paseo_task(self.hass, paseo, reply, session_id=sid)
-        event_payload = {
-            "entry_id": eid,
-            "runtime": runtime,
-            "session_id": sid,
-            "reply": reply[:300],
-        }
-        self.hass.bus.async_fire(f"{DOMAIN}_supervisor_replied", event_payload)
-        return {**event_payload, "kind": "auto_reply", "dry_run": False}
 
 
 async def async_ensure_supervisor(hass: HomeAssistant) -> AgyFleetSupervisorCoordinator:
