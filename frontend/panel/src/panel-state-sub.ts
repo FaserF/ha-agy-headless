@@ -8,9 +8,10 @@ type SubHass = HassLike & {
 
 export async function subscribeState(host: { hass?: SubHass; [key: string]: any }): Promise<void> {
   const subFn = host.hass?.connection?.subscribeMessage;
-  if (!subFn || host._stateUnsub) return;
+  if (!subFn || host._stateUnsub || host._stateSubscribing || host._disposed) return;
+  host._stateSubscribing = true;
   try {
-    host._stateUnsub = await subFn(
+    const unsub = await subFn(
       (ev: any) => {
         if (ev?.type === "state_changed") {
           void host._load(true);
@@ -35,7 +36,15 @@ export async function subscribeState(host: { hass?: SubHass; [key: string]: any 
       },
       { type: "agy_headless/subscribe_state" },
     );
+    if (host._disposed) {
+      unsub?.();
+      host._stateUnsub = undefined;
+    } else {
+      host._stateUnsub = unsub;
+    }
   } catch {
     host._stateUnsub = undefined;
+  } finally {
+    host._stateSubscribing = false;
   }
 }

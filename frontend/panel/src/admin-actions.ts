@@ -37,6 +37,12 @@ export type NormalizedAdminSettings = ReturnType<typeof normalizeSettings>;
 export async function loadAdminSettings(host: AdminHost, entryId?: string): Promise<void> {
   const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
   if (!host.hass || !target) return;
+  const seq = (Number(host._adminLoadSeq || 0) + 1);
+  host._adminLoadSeq = seq;
+  if (host._adminSettings?.entry_id && host._adminSettings.entry_id !== target) {
+    host._adminSettings = null;
+    host._providersStatus = null;
+  }
   host._selectedEntryId = target;
   host._adminLoading = true;
   host._adminError = "";
@@ -45,15 +51,19 @@ export async function loadAdminSettings(host: AdminHost, entryId?: string): Prom
       type: "agy_headless/node_settings_get",
       entry_id: target,
     });
+    if (host._adminLoadSeq !== seq) return;
     const norm = normalizeSettings(res ?? {});
     host._adminSettings = norm;
     host._adminRenameDraft = norm.remote_name || host._activeInst?.name || "";
     host._adminCliJson = JSON.stringify(norm.agy, null, 2);
     void loadProvidersStatus(host, target, false);
   } catch (err) {
+    if (host._adminLoadSeq !== seq) return;
+    host._adminSettings = null;
+    host._providersStatus = null;
     host._adminError = err instanceof Error ? err.message : String(err);
   } finally {
-    host._adminLoading = false;
+    if (host._adminLoadSeq === seq) host._adminLoading = false;
   }
 }
 
@@ -175,10 +185,15 @@ export async function refreshAllNodes(host: AdminHost, force = false): Promise<v
     step: 1, totalSteps: 2,
   });
   try {
-    await host.hass.callWS({ type: "agy_headless/refresh_all", force });
+    const res = await host.hass.callWS<{ ok?: boolean; errors?: Record<string, string> }>({ type: "agy_headless/refresh_all", force });
     setBusyAction(host, { label: "Updating cluster view…", step: 2, totalSteps: 2 });
     await host._load(true);
-    host._showToast?.(force ? "All nodes probed." : "All nodes refreshed.");
+    const errs = res?.errors ? Object.values(res.errors).filter(Boolean) : [];
+    if (res?.ok === false || errs.length > 0) {
+      host._showToast?.(`Refresh completed with errors: ${errs.join("; ") || "failed"}`, "err");
+    } else {
+      host._showToast?.(force ? "All nodes probed." : "All nodes refreshed.");
+    }
   } catch (err) {
     host._showToast?.(`Refresh all failed: ${err instanceof Error ? err.message : String(err)}`, "err");
   } finally {
@@ -286,11 +301,15 @@ export async function installOsUpdates(host: AdminHost, entryId?: string): Promi
   host._busy = true;
   host._err = "";
   try {
-    await host.hass.callWS({
+    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
       type: "agy_headless/os_updates_install",
       entry_id: target,
     });
-    host._msg = "OS & package upgrades completed.";
+    if (res?.ok === false) {
+      host._err = `OS update install failed: ${res.error || "unknown error"}`;
+    } else {
+      host._msg = "OS & package upgrades completed.";
+    }
     await host._load(true);
   } catch (err) {
     host._err = `OS update install failed: ${err instanceof Error ? err.message : String(err)}`;
@@ -322,15 +341,18 @@ export async function skipOsUpdates(host: AdminHost, entryId?: string, clear = f
 export async function loadProvidersStatus(host: AdminHost, entryId?: string, refresh = false): Promise<void> {
   const target = entryId || host._selectedEntryId || host._activeInst?.entry_id;
   if (!host.hass || !target) return;
+  const seq = (Number(host._providersLoadSeq || 0) + 1);
+  host._providersLoadSeq = seq;
   try {
     const res = await host.hass.callWS<Record<string, any>>({
       type: "agy_headless/providers_status",
       entry_id: target,
       refresh,
     });
+    if (host._providersLoadSeq !== seq) return;
     host._providersStatus = res && typeof res === "object" ? res : null;
   } catch {
-    host._providersStatus = null;
+    if (host._providersLoadSeq === seq) host._providersStatus = null;
   }
 }
 

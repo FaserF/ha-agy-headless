@@ -99,6 +99,10 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _dictating = false;
   private _fleetUnsub?: () => void;
   private _stateUnsub?: () => void;
+  private _fleetSubscribing = false;
+  private _stateSubscribing = false;
+  private _initialLoadAttempted = false;
+  private _disposed = false;
   private _toastTimer = new ToastTimer();
   private _busyTimer?: ReturnType<typeof setInterval>;
   @state() private _busyAction: (ActionProgressState & { startedAt: number }) | null = null;
@@ -195,6 +199,7 @@ export class AgyHeadlessPanel extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this._disposed = false;
     this.setAttribute("data-faserf-eco", "ha");
     globalThis.window?.addEventListener("keydown", this._onKeyDown);
     const initial = resolveInitialPanelRoute(repoMeta.panelConfig);
@@ -218,6 +223,7 @@ export class AgyHeadlessPanel extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._disposed = true;
     globalThis.window?.removeEventListener("keydown", this._onKeyDown);
     if (this._searchTimer) {
       globalThis.clearTimeout(this._searchTimer);
@@ -237,7 +243,8 @@ export class AgyHeadlessPanel extends LitElement {
     if (changed.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading) {
       void this._loadConfig(this._preferredEntryId);
     }
-    if (changed.has("hass") && this.hass && !this._snap && !this._busy) {
+    if (changed.has("hass") && this.hass && !this._initialLoadAttempted && !this._snap && !this._busy) {
+      this._initialLoadAttempted = true;
       void this._load(false);
       void this._loadFleetSessions();
       void subscribeFleet(this);

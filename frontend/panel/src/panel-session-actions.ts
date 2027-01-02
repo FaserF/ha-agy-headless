@@ -1,5 +1,15 @@
-import type { FleetSessionCounts, FleetSessionItem, FleetSessionsPayload, HassLike, QuotaNapStatus, UsageSummary } from "./types";
-import type { HaChatMessage, HaChatSessionItem } from "@faserf/ha-ui";
+import type { FleetSessionItem, HassLike, QuotaNapStatus, UsageSummary } from "./types";
+import type { HaChatMessage } from "@faserf/ha-ui";
+import {
+  answerFleetSession as _answerFleetSession,
+  computeFleetCounts,
+  emptyFleetCounts,
+  fleetSessionLifecycle as _fleetSessionLifecycle,
+  loadFleetSessions as _loadFleetSessions,
+  subscribeFleet,
+} from "./panel-fleet-actions";
+
+export { computeFleetCounts, emptyFleetCounts, subscribeFleet };
 
 export async function loadSessions(host: { hass?: HassLike; [key: string]: any }, queryOverride?: string): Promise<void> {
   const inst = host._activeInst;
@@ -44,131 +54,25 @@ export async function loadSessions(host: { hass?: HassLike; [key: string]: any }
   }
 }
 
-export function emptyFleetCounts(): FleetSessionCounts {
-  return {
-    needs_input: 0,
-    waiting_approval: 0,
-    blocked_quota: 0,
-    error: 0,
-    running: 0,
-    done: 0,
-    idle: 0,
-    archived: 0,
-    total: 0,
-  };
+export function loadFleetSessions(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
+  return _loadFleetSessions(host, loadSessions);
 }
 
-export function computeFleetCounts(sessions: ReadonlyArray<FleetSessionItem>): FleetSessionCounts {
-  const counts = emptyFleetCounts();
-  for (const s of sessions) {
-    if (s.archived || s.triage_state === "archived") counts.archived += 1;
-    else counts.total += 1;
-    if (s.triage_state in counts && s.triage_state !== "archived") {
-      counts[s.triage_state] += 1;
-    }
-  }
-  return counts;
-}
-
-export async function loadFleetSessions(host: { hass?: HassLike; [key: string]: any }): Promise<void> {
-  if (!host.hass) return;
-  host._fleetLoading = true;
-  try {
-    const res = await host.hass.callWS<FleetSessionsPayload>({
-      type: "agy_headless/fleet_sessions",
-      include_archived: true,
-      limit: 200,
-    });
-    const list = Array.isArray(res?.sessions) ? res.sessions : [];
-    host._fleetSessions = list;
-    host._fleetCounts = res?.counts ?? computeFleetCounts(list);
-  } catch {
-    await loadSessions(host);
-    const fallback: FleetSessionItem[] = (host._sessions || []).map((s: HaChatSessionItem) => ({
-      session_id: s.id,
-      id: s.id,
-      source: "agy",
-      node_entry_id: host._activeInst?.entry_id ?? "",
-      node_name: host._activeInst?.name ?? "",
-      project: s.group ?? "",
-      title: s.title,
-      triage_state: "idle",
-      summary_1l: s.subtitle ?? "",
-      summary_source: "local_heuristic",
-      pinned: s.pinned,
-      child_session_ids: [],
-    }));
-    host._fleetSessions = fallback;
-    host._fleetCounts = computeFleetCounts(fallback);
-  } finally {
-    host._fleetLoading = false;
-  }
-}
-
-export async function subscribeFleet(host: { hass?: HassLike & { connection?: { subscribeMessage?: (cb: (ev: any) => void, msg: Record<string, unknown>) => Promise<() => void> } }; [key: string]: any }): Promise<void> {
-  const subFn = host.hass?.connection?.subscribeMessage;
-  if (!subFn || host._fleetUnsub) return;
-  try {
-    host._fleetUnsub = await subFn(
-      (ev: any) => {
-        if (ev?.type === "fleet_sessions_delta" && ev?.session?.session_id) {
-          const item: FleetSessionItem = ev.session;
-          const prev: FleetSessionItem[] = host._fleetSessions ?? [];
-          const idx = prev.findIndex((s) => s.session_id === item.session_id);
-          const next = idx >= 0 ? [...prev.slice(0, idx), item, ...prev.slice(idx + 1)] : [item, ...prev];
-          host._fleetSessions = next;
-          host._fleetCounts = ev.counts ?? computeFleetCounts(next);
-        }
-      },
-      { type: "agy_headless/subscribe_fleet" },
-    );
-  } catch {
-    host._fleetUnsub = undefined;
-  }
-}
-
-export async function answerFleetSession(
+export function answerFleetSession(
   host: { hass?: HassLike; [key: string]: any },
   session: FleetSessionItem,
   payload: { text?: string; option_indices?: number[]; approve?: boolean },
 ): Promise<void> {
-  if (!host.hass) return;
-  try {
-    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
-      type: "agy_headless/answer_session",
-      session_id: session.session_id,
-      entry_id: session.node_entry_id || host._activeInst?.entry_id,
-      source: session.source,
-      ...payload,
-    });
-    if (res?.ok === false) host._err = res.error || "Answer failed.";
-    else await loadFleetSessions(host);
-  } catch (err) {
-    host._err = err instanceof Error ? err.message : String(err);
-  }
+  return _answerFleetSession(host, session, payload, loadFleetSessions);
 }
 
-export async function fleetSessionLifecycle(
+export function fleetSessionLifecycle(
   host: { hass?: HassLike; [key: string]: any },
   session: FleetSessionItem,
   action: "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "cancel" | "compact" | "handoff" | "delete" | "rename",
   extra?: { target?: string; title?: string },
 ): Promise<void> {
-  if (!host.hass) return;
-  try {
-    const res = await host.hass.callWS<{ ok?: boolean; error?: string }>({
-      type: "agy_headless/session_lifecycle",
-      session_id: session.session_id,
-      action,
-      entry_id: session.node_entry_id || host._activeInst?.entry_id,
-      source: session.source,
-      ...extra,
-    });
-    if (res?.ok === false) host._err = res.error || `Action ${action} failed.`;
-    else await loadFleetSessions(host);
-  } catch (err) {
-    host._err = err instanceof Error ? err.message : String(err);
-  }
+  return _fleetSessionLifecycle(host, session, action, extra, loadFleetSessions);
 }
 
 export { sendPrompt } from "./panel-chat-actions";
@@ -179,8 +83,8 @@ export async function selectSession(host: { hass?: HassLike; [key: string]: any 
     const fleetItem = (host._fleetSessions ?? []).find((s: FleetSessionItem) => s.session_id === id);
     host._readOnlyActive = true;
     host._historyLoading = false;
-    host._messages = fleetItem?.summary
-      ? [{ id: `f-${id}`, role: "assistant", author: source, text: fleetItem.summary, timestamp: "" }]
+    host._messages = fleetItem?.summary_1l
+      ? [{ id: `f-${id}`, role: "assistant", author: source, text: fleetItem.summary_1l, timestamp: "" }]
       : [];
     return;
   }
@@ -413,8 +317,12 @@ export async function loadQuotaNap(host: { hass?: HassLike; [key: string]: any }
       entry_id: inst.entry_id,
     });
     host._quotanap = res.status ? { ...res.status, offline: res.offline, error: res.error } : res;
-    if (action === "checkpoint") host._msg = "QuotaNap checkpoint saved.";
-    if (action === "poll") host._msg = "QuotaNap poll completed.";
+    if ((res as any)?.ok === false || res?.error || res?.offline) {
+      host._err = `QuotaNap ${action} failed: ${res?.error || "offline"}`;
+    } else {
+      if (action === "checkpoint") host._msg = "QuotaNap checkpoint saved.";
+      if (action === "poll") host._msg = "QuotaNap poll completed.";
+    }
   } catch (err) {
     host._err = err instanceof Error ? err.message : String(err);
   } finally {

@@ -11698,6 +11698,53 @@ o`
     }
   }
 `;
+// panel/src/quota-utils.ts
+var _y = {
+	ultra: 0,
+	pro: 1,
+	plus: 2,
+	pro_trial: 3,
+	free: 4,
+	unknown: 5
+}, e2 = {
+	ultra: "Ultra",
+	pro: "Pro",
+	plus: "Plus",
+	pro_trial: "Pro Trial",
+	free: "Free"
+};
+function t2(e) {
+	return (e.status === "unknown" || e.quota_pct === null || e.quota_pct === void 0) && e.tos_healthy !== !1 && !e.rate_limited;
+}
+function n2(e) {
+	return e.tos_healthy !== !1 && (!!e.rate_limited || e.status === "quota_exhausted" || e.quota_pct !== null && e.quota_pct !== void 0 && Number(e.quota_pct) <= .01);
+}
+function r2(e) {
+	return e.tos_healthy !== !1 && !n2(e) && !t2(e);
+}
+function i2(e) {
+	return e2[e.plan_tier ?? ""] || (e.tier && e.tier !== "Unknown" ? e.tier : "Unknown");
+}
+function a2(e, t, n = Date.now()) {
+	if (!t) return "";
+	let r = Date.parse(t);
+	if (Number.isNaN(r) || r <= n) return "";
+	let i = Math.round((r - n) / 6e4);
+	if (i <= 0) return "";
+	if (i < 60) return `${e} ${i}m`;
+	let a = Math.floor(i / 60);
+	return a < 24 ? `${e} ${a}h ${i % 60}m` : `${e} ${Math.floor(a / 24)}d ${a % 24}h`;
+}
+function o2(e) {
+	let t = String(e ?? "").trim();
+	if (!t) return "";
+	try {
+		let e = new URL(t);
+		return e.protocol === "https:" || e.protocol === "http:" ? t : "";
+	} catch {
+		return "";
+	}
+}
 // \0@oxc-project+runtime@0.163.0/helpers/esm/decorate.js
 function Z(e, t, n, r) {
 	var i = arguments.length, a = i < 3 ? t : r === null ? r = Object.getOwnPropertyDescriptor(t, n) : r, o;
@@ -11706,7 +11753,7 @@ function Z(e, t, n, r) {
 	return i > 3 && a && Object.defineProperty(t, n, a), a;
 }
 // panel/src/scrum-tab.ts
-var _y = class extends k {
+var s2 = class extends k {
 	constructor(...e) {
 		super(...e), this._tasks = [], this._repos = [], this._dbMode = "sqlite", this._quotanapLight = "green", this._paseoAvailable = !1, this._ghSync = {}, this._fleetLinks = {}, this._perms = [], this._highlightTask = "", this._offline = !1, this._busy = !1, this._err = "", this._ideaInput = "";
 	}
@@ -11715,12 +11762,15 @@ var _y = class extends k {
 		let e = new URLSearchParams(window.location.search);
 		this._highlightTask = (e.get("task") || e.get("session") || "").trim().toUpperCase(), this._refresh();
 	}
+	updated(e) {
+		e.has("hass") && this.hass && !e.get("hass") && this._tasks.length === 0 && !this._busy && this._refresh();
+	}
 	async _refresh() {
 		if (this.hass) {
 			this._busy = !0, this._err = "";
 			try {
 				let e = await this.hass.callWS({ type: "agy_headless/scrum_state" });
-				this._offline = !!e.offline, this._tasks = e.tasks || [], this._repos = e.repos || [], this._dbMode = e.dbBackend?.db_mode || e.dbBackend?.backend || "sqlite", this._quotanapLight = e.quotanapLight || "green", this._paseoAvailable = !!e.paseoAvailable, this._ghSync = e.githubSync || {}, this._fleetLinks = e.fleet_links || {}, this._perms = e.pendingPermissions || [];
+				this._offline = !!e.offline, e.offline && e.error && (this._err = String(e.error)), this._tasks = e.tasks || [], this._repos = e.repos || [], this._dbMode = e.dbBackend?.db_mode || e.dbBackend?.backend || "sqlite", this._quotanapLight = e.quotanapLight || "green", this._paseoAvailable = !!e.paseoAvailable, this._ghSync = e.githubSync || {}, this._fleetLinks = e.fleet_links || {}, this._perms = e.pendingPermissions || [];
 			} catch (e) {
 				this._offline = !0, this._err = String(e);
 			} finally {
@@ -11729,32 +11779,32 @@ var _y = class extends k {
 		}
 	}
 	async _action(e, t, n) {
-		if (this.hass) {
-			this._busy = !0, this._err = "";
-			try {
-				await this.hass.callWS({
-					type: "agy_headless/scrum_action",
-					method: e,
-					path: t,
-					payload: n
-				}), await this._refresh();
-			} catch (e) {
-				this._err = String(e);
-			} finally {
-				this._busy = !1;
-			}
+		if (!this.hass) return !1;
+		this._busy = !0, this._err = "";
+		try {
+			let r = await this.hass.callWS({
+				type: "agy_headless/scrum_action",
+				method: e,
+				path: t,
+				payload: n
+			});
+			return r?.ok === !1 ? (this._err = String(r.error || "Action failed"), !1) : (await this._refresh(), !0);
+		} catch (e) {
+			return this._err = String(e), !1;
+		} finally {
+			this._busy = !1;
 		}
 	}
 	async _captureIdea() {
 		let e = this._ideaInput.trim();
-		e && (this._ideaInput = "", await this._action("POST", "api/scrum/ideas", {
+		e && await this._action("POST", "api/scrum/ideas", {
 			title: e.slice(0, 80),
 			text: e,
 			source: "ha_panel"
-		}));
+		}) && (this._ideaInput = "");
 	}
 	render() {
-		let e = (this._fleetLinks.cevlon_board_url || "").replace(/\/$/, ""), t = e ? `${e}/#/scrum` : "", n = this._tasks.filter((e) => [
+		let e = o2(this._fleetLinks.cevlon_board_url).replace(/\/$/, ""), t = e ? `${e}/#/scrum` : "", n = this._tasks.filter((e) => [
 			"running",
 			"queued",
 			"planned",
@@ -11785,12 +11835,12 @@ var _y = class extends k {
           <div class="scrum-perm">
             <span><strong>Permission Required</strong> · ${e.task_title || e.task_id || e.agentId} (${e.toolName || "tool"})</span>
             <div class="scrum-row">
-              <button class="ha-ui-btn primary" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id || "")}/permission`, {
+              <button class="ha-ui-btn primary" ?disabled=${this._busy || !e.task_id} @click=${() => e.task_id && void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/permission`, {
 			agent_id: e.agentId,
 			request_id: e.requestId,
 			allow: !0
 		})}>Approve</button>
-              <button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id || "")}/permission`, {
+              <button class="ha-ui-btn" ?disabled=${this._busy || !e.task_id} @click=${() => e.task_id && void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/permission`, {
 			agent_id: e.agentId,
 			request_id: e.requestId,
 			allow: !1
@@ -11832,13 +11882,13 @@ var _y = class extends k {
                   <span class="scrum-badge">${n}</span>
                   <span class="scrum-badge">${i}</span>
                   ${e.sandbox_status ? w`<span class="scrum-badge">sbx:${e.sandbox_status}</span>` : ""}
-                  ${e.pr_url ? w`<a class="scrum-link" href=${e.pr_url} target="_blank" rel="noreferrer">PR #${e.pr_number || ""}</a>` : ""}
+                  ${o2(e.pr_url) ? w`<a class="scrum-link" href=${o2(e.pr_url)} target="_blank" rel="noreferrer">PR #${e.pr_number || ""}</a>` : ""}
                   ${t ? w`<a class="scrum-link" href=${`${t}/${encodeURIComponent(n)}`} target="_blank" rel="noreferrer">Open ↗</a>` : ""}
                 </div>
                 <div class="scrum-row">
-                  ${e.status === "idea" || e.status === "triage" ? w`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/promote`, { target_status: "planned" })}>Promote</button>` : ""}
-                  ${e.status === "running" ? "" : w`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/dispatch`)}>Run</button>`}
-                  ${e.status === "done" ? "" : w`<button class="ha-ui-btn" @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`, { status: "done" })}>Done</button>`}
+                  ${e.status === "idea" || e.status === "triage" ? w`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/promote`, { target_status: "planned" })}>Promote</button>` : ""}
+                  ${e.status === "running" ? "" : w`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(e.task_id)}/dispatch`)}>Run</button>`}
+                  ${e.status === "done" ? "" : w`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(e.task_id)}`, { status: "done" })}>Done</button>`}
                 </div>
               </div>
             `;
@@ -11847,7 +11897,7 @@ var _y = class extends k {
       </div>
     `;
 	}
-}, Q = (_y.styles = [
+}, Q = (s2.styles = [
 	uv,
 	ts,
 	o`
@@ -11864,10 +11914,10 @@ var _y = class extends k {
       .scrum-perm { border: 1px solid var(--warning-color, #f59e0b); background: rgba(245,158,11,0.08); border-radius: 10px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 0.8rem; }
       a.scrum-link { color: var(--primary-color, #60a5fa); text-decoration: none; font-weight: 500; }
     `
-], _y);
+], s2);
 Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_tasks", void 0), Z([j()], Q.prototype, "_repos", void 0), Z([j()], Q.prototype, "_dbMode", void 0), Z([j()], Q.prototype, "_quotanapLight", void 0), Z([j()], Q.prototype, "_paseoAvailable", void 0), Z([j()], Q.prototype, "_ghSync", void 0), Z([j()], Q.prototype, "_fleetLinks", void 0), Z([j()], Q.prototype, "_perms", void 0), Z([j()], Q.prototype, "_highlightTask", void 0), Z([j()], Q.prototype, "_offline", void 0), Z([j()], Q.prototype, "_busy", void 0), Z([j()], Q.prototype, "_err", void 0), Z([j()], Q.prototype, "_ideaInput", void 0), Q = Z([en("agy-scrum-tab")], Q);
 // \0virtual:ha-repo-meta
-var e2 = {
+var c2 = {
 	name: "Antigravity Headless",
 	domain: "agy_headless",
 	version: "1.8.6-dev0",
@@ -11897,7 +11947,7 @@ var e2 = {
 		{
 			id: "website-live-demo-documentation",
 			title: "📖 Website, Live Demo & Documentation",
-			html: "<p>&gt; Explore the documentation at <strong><a href=\"https://faserf.github.io/ha-agy-headless/\" target=\"_blank\" rel=\"noopener noreferrer\">https://faserf.github.io/ha-agy-headless/</a></strong> — configuration guides, usage examples, and troubleshooting.</p>\n<p><a href=\"https://faserf.github.io/ha-agy-headless/security/\" target=\"_blank\" rel=\"noopener noreferrer\">🛡️ Security</a> · <a href=\"https://faserf.github.io/ha-agy-headless/android17-avf/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Android17 Avf</a> · <a href=\"https://faserf.github.io/ha-agy-headless/mcp/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Mcp</a> · <a href=\"https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Quota And Autoswitch</a></p>"
+			html: "<p>&gt; Explore the documentation at <strong><a href=\"https://faserf.github.io/ha-agy-headless/\" target=\"_blank\" rel=\"noopener noreferrer\">https://faserf.github.io/ha-agy-headless/</a></strong> — configuration guides, usage examples, and troubleshooting.</p>\n<p><a href=\"https://faserf.github.io/ha-agy-headless/security/\" target=\"_blank\" rel=\"noopener noreferrer\">🛡️ Security</a> · <a href=\"https://faserf.github.io/ha-agy-headless/android17-avf/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Android17 Avf</a> · <a href=\"https://faserf.github.io/ha-agy-headless/auto-resume-and-compact/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Auto-Resume &amp; Compact</a> · <a href=\"https://faserf.github.io/ha-agy-headless/live-refresh-and-ui/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Live Refresh &amp; UI</a> · <a href=\"https://faserf.github.io/ha-agy-headless/mcp/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 MCP</a> · <a href=\"https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Quota &amp; Autoswitch</a> · <a href=\"https://faserf.github.io/ha-agy-headless/smart-switching-and-priorities/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 Smart Switching &amp; Priorities</a> · <a href=\"https://faserf.github.io/ha-agy-headless/tos-lifecycle-and-recovery/\" target=\"_blank\" rel=\"noopener noreferrer\">📄 ToS Lifecycle &amp; Recovery</a></p>"
 		},
 		{
 			id: "overview",
@@ -12401,7 +12451,7 @@ var e2 = {
 	}
 };
 // panel/src/admin-actions.ts
-function t2(e) {
+function l2(e) {
 	let t = e.settings && typeof e.settings == "object" ? e.settings : e, n = t.agy ?? t.agy_settings ?? {}, r = t.addon ?? t.addon_options ?? {}, i = Array.isArray(t.mcp) ? t.mcp : Array.isArray(t.mcp_servers) ? t.mcp_servers : [], a = Array.isArray(t.plugins) ? t.plugins : [], o = t.harness && typeof t.harness == "object" ? t.harness : {}, s = Array.isArray(o.skills) ? o.skills : Array.isArray(t.skills) ? t.skills : [];
 	return {
 		ok: !!(e.ok ?? !0),
@@ -12421,24 +12471,27 @@ function t2(e) {
 		errors: t.errors && typeof t.errors == "object" ? t.errors : {}
 	};
 }
-async function n2(e, t) {
+async function u2(e, t) {
 	let n = t || e._selectedEntryId || e._activeInst?.entry_id;
-	if (e.hass && n) {
-		e._selectedEntryId = n, e._adminLoading = !0, e._adminError = "";
-		try {
-			let t = t2(await e.hass.callWS({
-				type: "agy_headless/node_settings_get",
-				entry_id: n
-			}) ?? {});
-			e._adminSettings = t, e._adminRenameDraft = t.remote_name || e._activeInst?.name || "", e._adminCliJson = JSON.stringify(t.agy, null, 2), g2(e, n, !1);
-		} catch (t) {
-			e._adminError = t instanceof Error ? t.message : String(t);
-		} finally {
-			e._adminLoading = !1;
-		}
+	if (!e.hass || !n) return;
+	let r = Number(e._adminLoadSeq || 0) + 1;
+	e._adminLoadSeq = r, e._adminSettings?.entry_id && e._adminSettings.entry_id !== n && (e._adminSettings = null, e._providersStatus = null), e._selectedEntryId = n, e._adminLoading = !0, e._adminError = "";
+	try {
+		let t = await e.hass.callWS({
+			type: "agy_headless/node_settings_get",
+			entry_id: n
+		});
+		if (e._adminLoadSeq !== r) return;
+		let i = l2(t ?? {});
+		e._adminSettings = i, e._adminRenameDraft = i.remote_name || e._activeInst?.name || "", e._adminCliJson = JSON.stringify(i.agy, null, 2), o4(e, n, !1);
+	} catch (t) {
+		if (e._adminLoadSeq !== r) return;
+		e._adminSettings = null, e._providersStatus = null, e._adminError = t instanceof Error ? t.message : String(t);
+	} finally {
+		e._adminLoadSeq === r && (e._adminLoading = !1);
 	}
 }
-async function r2(e, t, n) {
+async function d2(e, t, n) {
 	let r = t || e._selectedEntryId || e._activeInst?.entry_id, i = (n ?? e._adminRenameDraft ?? "").trim();
 	if (e.hass && r && i) {
 		e._adminSaving = !0, e._err = "";
@@ -12447,7 +12500,7 @@ async function r2(e, t, n) {
 				type: "agy_headless/node_rename",
 				entry_id: r,
 				remote_name: i
-			}), e._msg = `Renamed node to "${i}".`, await e._load(!0), await n2(e, r);
+			}), e._msg = `Renamed node to "${i}".`, await e._load(!0), await u2(e, r);
 		} catch (t) {
 			e._err = `Rename failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12455,7 +12508,7 @@ async function r2(e, t, n) {
 		}
 	}
 }
-async function i2(e, t, n) {
+async function f2(e, t, n) {
 	let r = n || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && r) {
 		e._adminSaving = !0, e._err = "";
@@ -12464,7 +12517,7 @@ async function i2(e, t, n) {
 				type: "agy_headless/node_settings_set",
 				entry_id: r,
 				patch: t
-			}), e._msg = "Node settings updated.", ("cluster_enabled" in t || "is_primary_node" in t) && await e._load(!0), await n2(e, r);
+			}), e._msg = "Node settings updated.", ("cluster_enabled" in t || "is_primary_node" in t) && await e._load(!0), await u2(e, r);
 		} catch (t) {
 			e._err = `Update failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12472,7 +12525,7 @@ async function i2(e, t, n) {
 		}
 	}
 }
-async function a2(e, t, n = {}, r) {
+async function p2(e, t, n = {}, r) {
 	let i = r || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && i) {
 		e._adminSaving = !0, e._err = "";
@@ -12485,7 +12538,7 @@ async function a2(e, t, n = {}, r) {
 					args: n
 				}
 			}))?.result?.settings?.action_output;
-			e._msg = r ? String(r) : `Action ${t} completed.`, await n2(e, i);
+			e._msg = r ? String(r) : `Action ${t} completed.`, await u2(e, i);
 		} catch (t) {
 			e._err = `Action failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12493,7 +12546,7 @@ async function a2(e, t, n = {}, r) {
 		}
 	}
 }
-function o2(e, t) {
+function m2(e, t) {
 	if (t === null) {
 		e._busyTimer &&= (globalThis.clearInterval(e._busyTimer), void 0), e._busyAction = null;
 		return;
@@ -12510,10 +12563,10 @@ function o2(e, t) {
 		};
 	}, 1e3);
 }
-async function s2(e, t) {
+async function h2(e, t) {
 	let n = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && n) {
-		e._busy = !0, e._err = "", o2(e, {
+		e._busy = !0, e._err = "", m2(e, {
 			label: "Refreshing node…",
 			detail: "Fetching latest cached quota & health",
 			step: 1,
@@ -12524,7 +12577,7 @@ async function s2(e, t) {
 				type: "agy_headless/refresh_node",
 				entry_id: n,
 				force: !1
-			}), o2(e, {
+			}), m2(e, {
 				label: "Updating view…",
 				step: 2,
 				totalSteps: 2
@@ -12532,35 +12585,38 @@ async function s2(e, t) {
 		} catch (t) {
 			e._showToast?.(`Refresh failed: ${t instanceof Error ? t.message : String(t)}`, "err");
 		} finally {
-			o2(e, null), e._busy = !1;
+			m2(e, null), e._busy = !1;
 		}
 	}
 }
-async function c2(e, t = !1) {
+async function g2(e, t = !1) {
 	if (e.hass) {
-		e._busy = !0, e._err = "", o2(e, {
+		e._busy = !0, e._err = "", m2(e, {
 			label: t ? "Probing all cluster nodes…" : "Refreshing all cluster nodes…",
 			detail: t ? "Running live quota probes across fleet" : "Fetching cached snapshots across fleet",
 			step: 1,
 			totalSteps: 2
 		});
 		try {
-			await e.hass.callWS({
+			let n = await e.hass.callWS({
 				type: "agy_headless/refresh_all",
 				force: t
-			}), o2(e, {
+			});
+			m2(e, {
 				label: "Updating cluster view…",
 				step: 2,
 				totalSteps: 2
-			}), await e._load(!0), e._showToast?.(t ? "All nodes probed." : "All nodes refreshed.");
+			}), await e._load(!0);
+			let r = n?.errors ? Object.values(n.errors).filter(Boolean) : [];
+			n?.ok === !1 || r.length > 0 ? e._showToast?.(`Refresh completed with errors: ${r.join("; ") || "failed"}`, "err") : e._showToast?.(t ? "All nodes probed." : "All nodes refreshed.");
 		} catch (t) {
 			e._showToast?.(`Refresh all failed: ${t instanceof Error ? t.message : String(t)}`, "err");
 		} finally {
-			o2(e, null), e._busy = !1;
+			m2(e, null), e._busy = !1;
 		}
 	}
 }
-async function l2(e, t, n) {
+async function _2(e, t, n) {
 	if (e.hass && t) {
 		e._busy = !0;
 		try {
@@ -12576,7 +12632,7 @@ async function l2(e, t, n) {
 		}
 	}
 }
-async function u2(e, t, n) {
+async function e4(e, t, n) {
 	if (e.hass && t) {
 		e._busy = !0;
 		try {
@@ -12592,10 +12648,10 @@ async function u2(e, t, n) {
 		}
 	}
 }
-async function d2(e, t, n = !1, r) {
+async function t4(e, t, n = !1, r) {
 	let i = r || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && i && t) {
-		e._busy = !0, o2(e, {
+		e._busy = !0, m2(e, {
 			label: n ? `Unbanning ${t}…` : `Checking ToS status for ${t}…`,
 			detail: n ? "Clearing ban & refreshing family pool" : "Running live non-cached health check",
 			step: 1,
@@ -12608,7 +12664,7 @@ async function d2(e, t, n = !1, r) {
 				account: t,
 				manual_unban: n
 			});
-			o2(e, {
+			m2(e, {
 				label: "Updating account pool…",
 				step: 2,
 				totalSteps: 2
@@ -12616,14 +12672,14 @@ async function d2(e, t, n = !1, r) {
 		} catch (t) {
 			e._showToast?.(`ToS check failed: ${t instanceof Error ? t.message : String(t)}`, "err");
 		} finally {
-			o2(e, null), e._busy = !1;
+			m2(e, null), e._busy = !1;
 		}
 	}
 }
-async function f2(e, t) {
+async function n4(e, t) {
 	let n = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && n) {
-		e._busy = !0, e._err = "", o2(e, {
+		e._busy = !0, e._err = "", m2(e, {
 			label: "Running live quota probe…",
 			detail: "Querying accounts (may take 10–30s)",
 			step: 1,
@@ -12633,7 +12689,7 @@ async function f2(e, t) {
 			await e.hass.callWS({
 				type: "agy_headless/node_force_quota",
 				entry_id: n
-			}), o2(e, {
+			}), m2(e, {
 				label: "Syncing updated quotas…",
 				step: 2,
 				totalSteps: 2
@@ -12641,11 +12697,11 @@ async function f2(e, t) {
 		} catch (t) {
 			e._showToast?.(`Quota check failed: ${t instanceof Error ? t.message : String(t)}`, "err");
 		} finally {
-			o2(e, null), e._busy = !1;
+			m2(e, null), e._busy = !1;
 		}
 	}
 }
-async function p2(e, t) {
+async function r4(e, t) {
 	let n = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && n) {
 		e._busy = !0, e._err = "";
@@ -12662,15 +12718,16 @@ async function p2(e, t) {
 		}
 	}
 }
-async function m2(e, t) {
+async function i4(e, t) {
 	let n = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && n) {
 		e._busy = !0, e._err = "";
 		try {
-			await e.hass.callWS({
+			let t = await e.hass.callWS({
 				type: "agy_headless/os_updates_install",
 				entry_id: n
-			}), e._msg = "OS & package upgrades completed.", await e._load(!0);
+			});
+			t?.ok === !1 ? e._err = `OS update install failed: ${t.error || "unknown error"}` : e._msg = "OS & package upgrades completed.", await e._load(!0);
 		} catch (t) {
 			e._err = `OS update install failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12678,7 +12735,7 @@ async function m2(e, t) {
 		}
 	}
 }
-async function h2(e, t, n = !1) {
+async function a4(e, t, n = !1) {
 	let r = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && r) {
 		e._busy = !0, e._err = "";
@@ -12695,20 +12752,24 @@ async function h2(e, t, n = !1) {
 		}
 	}
 }
-async function g2(e, t, n = !1) {
+async function o4(e, t, n = !1) {
 	let r = t || e._selectedEntryId || e._activeInst?.entry_id;
-	if (e.hass && r) try {
+	if (!e.hass || !r) return;
+	let i = Number(e._providersLoadSeq || 0) + 1;
+	e._providersLoadSeq = i;
+	try {
 		let t = await e.hass.callWS({
 			type: "agy_headless/providers_status",
 			entry_id: r,
 			refresh: n
 		});
+		if (e._providersLoadSeq !== i) return;
 		e._providersStatus = t && typeof t == "object" ? t : null;
 	} catch {
-		e._providersStatus = null;
+		e._providersLoadSeq === i && (e._providersStatus = null);
 	}
 }
-async function _2(e, t, n = !1) {
+async function s4(e, t, n = !1) {
 	let r = t || e._selectedEntryId || e._activeInst?.entry_id;
 	if (e.hass && r) {
 		e._busy = !0, e._err = "";
@@ -12719,7 +12780,7 @@ async function _2(e, t, n = !1) {
 				force: n,
 				restart_acp: !0
 			});
-			e._msg = t?.ok ? `Providers synced (${Number(t.count ?? 0)} models).` : `Provider sync skipped: ${String(t?.reason || t?.error || "unknown")}`, await g2(e, r, !0);
+			e._msg = t?.ok ? `Providers synced (${Number(t.count ?? 0)} models).` : `Provider sync skipped: ${String(t?.reason || t?.error || "unknown")}`, await o4(e, r, !0);
 		} catch (t) {
 			e._err = `Provider sync failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12728,7 +12789,7 @@ async function _2(e, t, n = !1) {
 	}
 }
 // panel/src/busy-progress.ts
-var e4, t4 = o`
+var c4, l4 = o`
   @keyframes ha-indeterminate {
     0% { transform: translateX(-100%); }
     100% { transform: translateX(300%); }
@@ -12757,7 +12818,7 @@ var e4, t4 = o`
     .ha-action-bar-fill { width: 100%; animation: none; opacity: 0.65; }
   }
 `;
-function n4(e) {
+function u4(e) {
 	if (!e) return E;
 	let t = e.tone ?? "info", n = typeof e.step == "number" && typeof e.totalSteps == "number" && e.totalSteps > 0;
 	return w`
@@ -12774,10 +12835,10 @@ function n4(e) {
     </div>
   `;
 }
-function r4(e, t, n) {
+function d4(e, t, n) {
 	return e ? w`<span class="ha-btn-busy"><span class="ha-nl-spinner" aria-hidden="true"></span>${n}</span>` : t;
 }
-var i4 = class e {
+var f4 = class e {
 	show(t, n, r = "info") {
 		this.clear();
 		let i = n ?? (r === "warn" || r === "err" ? e.WARN_MS : e.INFO_MS);
@@ -12789,33 +12850,39 @@ var i4 = class e {
 		this._timer !== void 0 && (globalThis.clearTimeout(this._timer), this._timer = void 0);
 	}
 };
-e4 = i4, e4.INFO_MS = 3500, e4.WARN_MS = 6e3;
+c4 = f4, c4.INFO_MS = 3500, c4.WARN_MS = 6e3;
 // panel/src/panel-state-sub.ts
-async function a4(e) {
+async function p4(e) {
 	let t = e.hass?.connection?.subscribeMessage;
-	if (t && !e._stateUnsub) try {
-		e._stateUnsub = await t((t) => {
-			if (t?.type === "state_changed") e._load(!0);
-			else if (t?.type === "account_switched" && t?.data?.to_email) {
-				let n = t.data, r = Number(n.resumed_chats_count || 0);
-				e._showToast?.(`Switched to ${n.to_email}${r > 0 ? ` (${r} chat${r === 1 ? "" : "s"} resumed)` : ""}`, "ok"), e._load(!0);
-			} else if (t?.type === "resume_failed") {
-				let n = Array.isArray(t?.data?.failed_session_ids) ? t.data.failed_session_ids.length : 1;
-				e._showToast?.(`Auto-resume failed for ${n} chat(s).`, "warn");
-			} else if (t?.type === "tos_alert") {
-				let n = t?.data?.email || t?.data?.active_account;
-				n && e._showToast?.(`ToS issue detected on ${n}.`, "err");
-			} else if (t?.type === "account_reactivated") {
-				let n = t?.data?.email || t?.data?.active_account;
-				n && e._showToast?.(`Account recovered: ${n}.`, "ok");
-			}
-		}, { type: "agy_headless/subscribe_state" });
-	} catch {
-		e._stateUnsub = void 0;
+	if (!(!t || e._stateUnsub || e._stateSubscribing || e._disposed)) {
+		e._stateSubscribing = !0;
+		try {
+			let n = await t((t) => {
+				if (t?.type === "state_changed") e._load(!0);
+				else if (t?.type === "account_switched" && t?.data?.to_email) {
+					let n = t.data, r = Number(n.resumed_chats_count || 0);
+					e._showToast?.(`Switched to ${n.to_email}${r > 0 ? ` (${r} chat${r === 1 ? "" : "s"} resumed)` : ""}`, "ok"), e._load(!0);
+				} else if (t?.type === "resume_failed") {
+					let n = Array.isArray(t?.data?.failed_session_ids) ? t.data.failed_session_ids.length : 1;
+					e._showToast?.(`Auto-resume failed for ${n} chat(s).`, "warn");
+				} else if (t?.type === "tos_alert") {
+					let n = t?.data?.email || t?.data?.active_account;
+					n && e._showToast?.(`ToS issue detected on ${n}.`, "err");
+				} else if (t?.type === "account_reactivated") {
+					let n = t?.data?.email || t?.data?.active_account;
+					n && e._showToast?.(`Account recovered: ${n}.`, "ok");
+				}
+			}, { type: "agy_headless/subscribe_state" });
+			e._disposed ? (n?.(), e._stateUnsub = void 0) : e._stateUnsub = n;
+		} catch {
+			e._stateUnsub = void 0;
+		} finally {
+			e._stateSubscribing = !1;
+		}
 	}
 }
 // panel/src/panel-actions.ts
-async function o4(e, t) {
+async function m4(e, t) {
 	if (e.hass) {
 		e._cfg = {
 			...e._cfg,
@@ -12824,7 +12891,7 @@ async function o4(e, t) {
 			savedMsg: ""
 		};
 		try {
-			let n = await r1(e.hass, e2.domain, t);
+			let n = await r1(e.hass, c2.domain, t);
 			e._cfg = {
 				...e._cfg,
 				...n
@@ -12838,7 +12905,7 @@ async function o4(e, t) {
 		}
 	}
 }
-async function s4(e, t) {
+async function h4(e, t) {
 	let n = e._cfg.flow?.flow_id;
 	if (e.hass && n) {
 		e._cfg = {
@@ -12873,13 +12940,14 @@ async function s4(e, t) {
 		}
 	}
 }
-async function c4(e, t) {
-	if (e.hass && e._selectedEntryId) {
+async function g4(e, t) {
+	let n = e._activeInst?.entry_id || e._selectedEntryId;
+	if (e.hass && n) {
 		e._cleanupBusy = !0, e._cleanupResult = t ? "Previewing…" : "Cleaning…";
 		try {
-			let n = await e.hass.callWS({
+			let r = await e.hass.callWS({
 				type: "agy_headless/cleanup_sessions",
-				entry_id: e._selectedEntryId,
+				entry_id: n,
 				dry_run: t,
 				older_than_days: 7,
 				delete_spam: !0,
@@ -12887,8 +12955,8 @@ async function c4(e, t) {
 				include_desktop_store: !0,
 				ingest_to_pgvector: e._cleanupIngestPgvector,
 				require_ingest_success: !0
-			}), r = Number(n?.matched ?? 0), i = Number(n?.deleted ?? 0), a = Number(n?.ingested ?? 0), o = n?.by_reason ?? {};
-			e._cleanupResult = t ? `Preview: ${r} matched (spam=${o.spam ?? 0}, >7d=${o.expired ?? 0}, archived=${o.archived_repo ?? 0})` : `Deleted ${i} (ingested=${a}, spam=${o.spam ?? 0}, >7d=${o.expired ?? 0}, archived=${o.archived_repo ?? 0})`, t || e._loadSessions();
+			}), i = Number(r?.matched ?? 0), a = Number(r?.deleted ?? 0), o = Number(r?.ingested ?? 0), s = r?.by_reason ?? {};
+			e._cleanupResult = t ? `Preview: ${i} matched (spam=${s.spam ?? 0}, >7d=${s.expired ?? 0}, archived=${s.archived_repo ?? 0})` : `Deleted ${a} (ingested=${o}, spam=${s.spam ?? 0}, >7d=${s.expired ?? 0}, archived=${s.archived_repo ?? 0})`, t || e._loadSessions();
 		} catch (t) {
 			e._cleanupResult = `Error: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -12896,7 +12964,7 @@ async function c4(e, t) {
 		}
 	}
 }
-async function l4(e, t) {
+async function _4(e, t) {
 	if (e.hass) {
 		e._cfg = {
 			...e._cfg,
@@ -12918,14 +12986,14 @@ async function l4(e, t) {
 		}
 	}
 }
-async function u4(e) {
+async function e3(e) {
 	e._about = {
 		...e._about,
 		issuesLoading: !0,
 		issuesError: ""
 	};
 	try {
-		let t = await cs(e2.githubRepo);
+		let t = await cs(c2.githubRepo);
 		e._about = {
 			...e._about,
 			issues: t,
@@ -12939,9 +13007,9 @@ async function u4(e) {
 		};
 	}
 }
-async function d4(e, t = !1) {
+async function t3(e, t = !1) {
 	if (e.hass) {
-		t || (e._busy = !0), e._err = "";
+		t || (e._busy = !0, e._err = "");
 		try {
 			e._snap = await e.hass.callWS({ type: "agy_headless/snapshot" }), !e._selectedEntryId && e._snap.instances.length && (e._selectedEntryId = e._snap.instances[0].entry_id), e._tab === "quotapool" && (e._loadQuotaNap("status"), e._loadUsage()), e._tab === "chat" && e._chatSubTab === "builtin" && !e._sessions.length && e._loadSessions();
 		} catch (n) {
@@ -12951,7 +13019,7 @@ async function d4(e, t = !1) {
 		}
 	}
 }
-async function f4(e) {
+async function n3(e) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -12964,7 +13032,7 @@ async function f4(e) {
 		}
 	}
 }
-async function p4(e) {
+async function r3(e) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -12977,7 +13045,7 @@ async function p4(e) {
 		}
 	}
 }
-async function m4(e, t) {
+async function i3(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -12990,25 +13058,25 @@ async function m4(e, t) {
 	}
 }
 // panel/src/os-updates-card.ts
-var h4 = {
+var a3 = {
 	apt: "APT",
 	pip: "pip",
 	npm: "npm",
 	tool: "CLI"
-}, g4 = [
+}, o3 = [
 	"apt",
 	"tool",
 	"npm",
 	"pip"
-], _4 = 20;
-function e3(e, t) {
+], s3 = 20;
+function c3(e, t) {
 	let n = (e) => {
 		let t = /v?(\d+)(?:\.\d+)?/.exec(String(e ?? ""));
 		return t ? Number(t[1]) : null;
 	}, r = n(e), i = n(t);
 	return r !== null && i !== null && i > r;
 }
-function t3(e) {
+function l3(e) {
 	if (!e || e <= 0) return "never checked";
 	let t = Math.max(0, Math.round((Date.now() / 1e3 - e) / 60));
 	if (t < 1) return "just now";
@@ -13016,20 +13084,20 @@ function t3(e) {
 	let n = Math.round(t / 60);
 	return n < 48 ? `${n}h ago` : `${Math.round(n / 24)}d ago`;
 }
-function n3(e) {
+function u3(e) {
 	if (!e) return E;
 	let t = e.sources ?? {}, n = e.advisory_sources ?? {}, r = [];
-	for (let e of g4) {
+	for (let e of o3) {
 		let i = Number(t[e] ?? 0);
-		i > 0 && r.push(L(`${h4[e] || e} ${i}`, "warn"));
+		i > 0 && r.push(L(`${a3[e] || e} ${i}`, "warn"));
 		let a = Number(n[e] ?? 0);
-		a > 0 && r.push(L(`${h4[e] || e} ${a} advisory`, "neutral"));
+		a > 0 && r.push(L(`${a3[e] || e} ${a} advisory`, "neutral"));
 	}
 	return r.length ? w`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${r}</div>` : E;
 }
-function r3(e) {
+function d3(e) {
 	let t = [...e].sort((e, t) => {
-		let n = +!e3(e.current, e.latest), r = +!e3(t.current, t.latest);
+		let n = +!c3(e.current, e.latest), r = +!c3(t.current, t.latest);
 		return n === r ? String(e.name).localeCompare(String(t.name)) : n - r;
 	});
 	return w`
@@ -13043,12 +13111,12 @@ function r3(e) {
           </tr>
         </thead>
         <tbody>
-          ${t.slice(0, _4).map((e) => {
-		let t = e3(e.current, e.latest);
+          ${t.slice(0, s3).map((e) => {
+		let t = c3(e.current, e.latest);
 		return w`
               <tr style="border-bottom:1px solid color-mix(in srgb,var(--ha-ui-glass-border) 50%,transparent)">
                 <td style="padding:5px 8px">
-                  ${L(h4[e.source] || e.source, e.advisory ? "neutral" : "warn")}
+                  ${L(a3[e.source] || e.source, e.advisory ? "neutral" : "warn")}
                 </td>
                 <td style="padding:5px 8px;font-family:monospace">
                   ${e.name} ${t ? L("⚠ major", "neg") : E}
@@ -13061,19 +13129,19 @@ function r3(e) {
 	})}
         </tbody>
       </table>
-      ${t.length > _4 ? w`<div class="ha-hero-sub" style="margin-top:6px;font-size:0.76rem">
-            … and ${t.length - _4} more packages (see HA Update entity changelog for full list).
+      ${t.length > s3 ? w`<div class="ha-hero-sub" style="margin-top:6px;font-size:0.76rem">
+            … and ${t.length - s3} more packages (see HA Update entity changelog for full list).
           </div>` : E}
     </div>
   `;
 }
-function i3(e) {
+function f3(e) {
 	if (!e || !e.checked_at) return L("OS Unknown", "neutral");
 	if (e.in_progress) return L("OS Updating…", "accent");
 	let t = Number(e.actionable_count ?? e.pending_count ?? 0);
 	return t <= 0 ? L("OS Up to date", "pos") : e.skipped ? L(`${t} OS Skipped`, "neutral") : L(t === 1 ? "1 OS Update" : `${t} OS Updates`, "warn");
 }
-function a3(e) {
+function p3(e) {
 	let { instance: t, busy: n } = e, r = t.os_updates, i = (r?.updates ?? []).filter((e) => !e.advisory && e.source !== "pip"), a = [...r?.advisory_updates ?? [], ...(r?.updates ?? []).filter((e) => e.advisory || e.source === "pip")], o = i.length || Number(r?.actionable_count ?? 0), s = !!r?.skipped, c = !!r?.in_progress, l = r?.warnings ?? [], u = r?.last_install, d = n || c || !t.healthy;
 	return w`
     <div class="ha-glass-card">
@@ -13084,9 +13152,9 @@ function a3(e) {
             ${c ? L("Updating…", "accent") : o <= 0 ? L("Up to date", "pos") : s ? L(`${o} skipped`, "neutral") : L(`${o} pending`, "warn")}
           </div>
           <div class="ha-hero-sub" style="margin-top:4px">
-            ${r?.os_name || "OS packages"} · Checked ${t3(r?.checked_at)}${r?.fingerprint ? ` · #${r.fingerprint}` : ""}
+            ${r?.os_name || "OS packages"} · Checked ${l3(r?.checked_at)}${r?.fingerprint ? ` · #${r.fingerprint}` : ""}
           </div>
-          ${n3(r)}
+          ${u3(r)}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="ha-ui-btn" ?disabled=${d} @click=${() => e.onCheck(t.entry_id)}>
@@ -13115,7 +13183,7 @@ function a3(e) {
             </div>
           ` : E}
 
-      ${i.length ? r3(i) : w`<div class="ha-hero-sub" style="margin-top:8px;font-size:0.82rem">
+      ${i.length ? d3(i) : w`<div class="ha-hero-sub" style="margin-top:8px;font-size:0.82rem">
             ${r?.checked_at ? "All monitored APT, global npm, and CLI tool packages are up to date." : "No OS update check has completed yet. Click Check Now to scan packages."}
           </div>`}
 
@@ -13124,7 +13192,7 @@ function a3(e) {
               <summary style="cursor:pointer;font-size:0.8rem;opacity:0.85">
                 Python Dev Venv (${a.length} advisory — not auto-installed)
               </summary>
-              ${r3(a.map((e) => ({
+              ${d3(a.map((e) => ({
 		...e,
 		advisory: !0
 	})))}
@@ -13133,7 +13201,7 @@ function a3(e) {
 
       ${u?.at ? w`
             <div class="ha-hero-sub" style="margin-top:8px;font-size:0.74rem;opacity:0.85">
-              Last install ${t3(u.at)}:
+              Last install ${l3(u.at)}:
               ${u.ok ? "succeeded" : `error (${u.error || "unknown"})`}
               ${u.upgraded?.length ? ` · ${u.upgraded.length} upgraded` : ""}
               ${u.services_restarted?.length ? ` · restarted ${u.services_restarted.join(", ")}` : ""}
@@ -13143,7 +13211,7 @@ function a3(e) {
   `;
 }
 // panel/src/admin-tab.ts
-function o3(e) {
+function m3(e) {
 	if (!e.loaded) return rs(3, 100);
 	if (!e.instances.length) return R({
 		title: "No Nodes Available",
@@ -13249,7 +13317,7 @@ function o3(e) {
         </div>
       </div>
 
-      ${e.onOsCheck && e.onOsInstall && e.onOsSkip ? a3({
+      ${e.onOsCheck && e.onOsInstall && e.onOsSkip ? p3({
 		instance: t,
 		busy: o,
 		onCheck: e.onOsCheck,
@@ -13373,7 +13441,7 @@ function o3(e) {
   `;
 }
 // panel/src/session-card.ts
-var s3 = {
+var h3 = {
 	needs_input: "Input",
 	waiting_approval: "Approval",
 	blocked_quota: "Quota",
@@ -13382,17 +13450,17 @@ var s3 = {
 	done: "Done",
 	idle: "Idle",
 	archived: "Archived"
-}, c3 = {
+}, g3 = {
 	agy: "AGY",
 	swarm: "SWARM",
 	paseo: "PASEO",
 	hermes: "HERMES"
 };
-function l3(e) {
+function _3(e) {
 	return e === "needs_input" || e === "waiting_approval" || e === "blocked_quota" || e === "error";
 }
-function u3(e, t, n = !1) {
-	let r = e.session_id, i = e.steps ?? [], a = i.filter((e) => e.status === "done" || e.status === "skipped").length, o = i.find((e) => e.status === "in_progress") ?? i.find((e) => e.status === "pending"), s = i.length > 0 ? Math.round(a / i.length * 100) : 0, c = e.pending_question, l = e.child_session_ids ?? [], u = l.length > 0 || (t.children?.length ?? 0) > 0, d = c3[e.source] ?? e.source.toUpperCase(), f = `cc-state-${e.triage_state}`, p = c?.kind === "plan_approval" || c?.kind === "permission";
+function e6(e, t, n = !1) {
+	let r = e.session_id, i = e.steps ?? [], a = i.filter((e) => e.status === "done" || e.status === "skipped").length, o = i.find((e) => e.status === "in_progress") ?? i.find((e) => e.status === "pending"), s = i.length > 0 ? Math.round(a / i.length * 100) : 0, c = e.pending_question, l = e.child_session_ids ?? [], u = l.length > 0 || (t.children?.length ?? 0) > 0, d = g3[e.source] ?? e.source.toUpperCase(), f = `cc-state-${e.triage_state}`, p = c?.kind === "plan_approval" || c?.kind === "permission";
 	return w`
     <article
       class="cc-card ${f} ${t.selected ? "is-selected" : ""} ${n ? "is-child" : ""}"
@@ -13408,7 +13476,7 @@ function u3(e, t, n = !1) {
         >
           <div class="cc-title-row">
             <span class="cc-title">${e.pinned ? "★ " : ""}${e.title || r.slice(0, 8)}</span>
-            <span class="cc-badge cc-badge-state">${s3[e.triage_state] ?? e.triage_state}</span>
+            <span class="cc-badge cc-badge-state">${h3[e.triage_state] ?? e.triage_state}</span>
           </div>
           <div class="cc-meta-row">
             <span class="cc-badge cc-badge-source">${d}</span>
@@ -13530,7 +13598,7 @@ function u3(e, t, n = !1) {
 
       ${t.expanded && t.children && t.children.length > 0 ? w`
             <div class="cc-children">
-              ${t.children.map((e) => u3(e, {
+              ${t.children.map((e) => e6(e, {
 		...t,
 		children: void 0,
 		expanded: !1,
@@ -13542,17 +13610,17 @@ function u3(e, t, n = !1) {
   `;
 }
 // panel/src/command-center-tab.ts
-function d3(e, t, n, r, i) {
+function t6(e, t, n, r, i) {
 	let a = i.trim().toLowerCase(), o = r.trim().toLowerCase();
 	return e.filter((e) => {
 		if (t === "archived") {
 			if (!e.archived && e.triage_state !== "archived") return !1;
 		} else if (e.archived || e.triage_state === "archived") return !1;
-		return !(t === "needs_attention" && !l3(e.triage_state) || t === "running" && e.triage_state !== "running" || t === "swarms" && e.source !== "swarm" && !e.swarm_role && (e.child_session_ids?.length ?? 0) === 0 || t === "done" && e.triage_state !== "done" || n !== "all" && e.source !== n || o && e.node_name.toLowerCase() !== o && e.project.toLowerCase() !== o || a && !`${e.title} ${e.summary_1l} ${e.project} ${e.node_name} ${e.source}`.toLowerCase().includes(a));
+		return !(t === "needs_attention" && !_3(e.triage_state) || t === "running" && e.triage_state !== "running" || t === "swarms" && e.source !== "swarm" && !e.swarm_role && (e.child_session_ids?.length ?? 0) === 0 || t === "done" && e.triage_state !== "done" || n !== "all" && e.source !== n || o && e.node_name.toLowerCase() !== o && e.project.toLowerCase() !== o || a && !`${e.title} ${e.summary_1l} ${e.project} ${e.node_name} ${e.source}`.toLowerCase().includes(a));
 	});
 }
-function f3(e) {
-	let t = e.counts, n = t.needs_input + t.waiting_approval + t.blocked_quota + t.error, r = e.sessions.filter((e) => e.source === "swarm" || !!e.swarm_role || (e.child_session_ids?.length ?? 0) > 0).length, i = Array.from(new Set(e.sessions.map((e) => e.node_name).filter(Boolean))).sort(), a = d3(e.sessions, e.triageFilter, e.sourceFilter, e.nodeFilter, e.search), o = new Map(e.sessions.map((e) => [e.session_id, e])), s = a.filter((e) => !e.parent_session_id || !o.has(e.parent_session_id)), c = e.sessions.find((t) => t.session_id === e.activeSessionId), l = globalThis.window !== void 0 && ("SpeechRecognition" in globalThis.window || "webkitSpeechRecognition" in globalThis.window);
+function n6(e) {
+	let t = e.counts, n = t.needs_input + t.waiting_approval + t.blocked_quota + t.error, r = e.sessions.filter((e) => e.source === "swarm" || !!e.swarm_role || (e.child_session_ids?.length ?? 0) > 0).length, i = Array.from(new Set(e.sessions.map((e) => e.node_name).filter(Boolean))).sort(), a = t6(e.sessions, e.triageFilter, e.sourceFilter, e.nodeFilter, e.search), o = new Map(e.sessions.map((e) => [e.session_id, e])), s = a.filter((e) => !e.parent_session_id || !o.has(e.parent_session_id)), c = e.sessions.find((t) => t.session_id === e.activeSessionId), l = globalThis.window !== void 0 && ("SpeechRecognition" in globalThis.window || "webkitSpeechRecognition" in globalThis.window);
 	return w`
     <section class="cc-root ha-tab-enter" aria-label="Fleet Command Center">
       <div class="cc-hero-strip" role="tablist" aria-label="Session triage filters">
@@ -13666,7 +13734,7 @@ function f3(e) {
 		subtitle: "Adjust triage filters or start a new agent conversation."
 	}) : s.map((t) => {
 		let n = (t.child_session_ids ?? []).map((e) => o.get(e)).filter((e) => !!e);
-		return u3(t, {
+		return e6(t, {
 			selected: t.session_id === e.activeSessionId,
 			expanded: e.expandedSwarms.has(t.session_id),
 			children: n,
@@ -13688,7 +13756,7 @@ function f3(e) {
               </div>
             </div>
             <div class="cc-meta-row">
-              ${c ? L(c.triage_state.replace("_", " "), l3(c.triage_state) ? "warn" : c.triage_state === "running" ? "accent" : "neutral") : E}
+              ${c ? L(c.triage_state.replace("_", " "), _3(c.triage_state) ? "warn" : c.triage_state === "running" ? "accent" : "neutral") : E}
             </div>
           </div>
 
@@ -13759,8 +13827,8 @@ function f3(e) {
   `;
 }
 // panel/src/remote-chat-tab.ts
-var p3 = "https://antigravity.google.com/", m3 = "https://antigravity.google/download", h3 = "https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity", g3 = "https://antigravity.google/";
-function _3(e) {
+var r6 = "https://antigravity.google.com/", i6 = "https://antigravity.google/download", a6 = "https://play.google.com/store/apps/details?id=com.google.android.apps.antigravity", o6 = "https://antigravity.google/";
+function s6(e) {
 	let t = e.instance;
 	if (!t) return R({
 		title: "No Active Instance",
@@ -13768,7 +13836,7 @@ function _3(e) {
 	});
 	let n = String(t.active_account || "").trim(), r = function(e) {
 		let t = String(e || "").trim();
-		return t ? "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fantigravity.google.com&Email=" + encodeURIComponent(t) : p3;
+		return t ? "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fantigravity.google.com&Email=" + encodeURIComponent(t) : r6;
 	}(n), i = e.cliVersion || t.version;
 	return w`
     <div class="ha-tab-enter ha-stack">
@@ -13824,7 +13892,7 @@ function _3(e) {
             </div>
           </div>
           <div>
-            <a class="ha-ui-btn" href=${m3} target="_blank" rel="noopener noreferrer">
+            <a class="ha-ui-btn" href=${i6} target="_blank" rel="noopener noreferrer">
               Download Page ↗
             </a>
           </div>
@@ -13839,10 +13907,10 @@ function _3(e) {
             </div>
           </div>
           <div class="ha-row-wrap">
-            <a class="ha-ui-btn" href=${h3} target="_blank" rel="noopener noreferrer">
+            <a class="ha-ui-btn" href=${a6} target="_blank" rel="noopener noreferrer">
               Android (Play Store) ↗
             </a>
-            <a class="ha-ui-btn" href=${g3} target="_blank" rel="noopener noreferrer">
+            <a class="ha-ui-btn" href=${o6} target="_blank" rel="noopener noreferrer">
               iOS / iPadOS ↗
             </a>
           </div>
@@ -13852,13 +13920,13 @@ function _3(e) {
   `;
 }
 // panel/src/chat-tab.ts
-function e6(e) {
+function c6(e) {
 	let t = e.instance;
 	if (!t) return R({
 		title: "No Active Instance",
 		subtitle: "Configure Antigravity in Home Assistant Settings first."
 	});
-	let n = e.sessionSearch.trim().toLowerCase(), r = n ? e.sessions.filter((e) => e.title.toLowerCase().includes(n) || (e.subtitle || "").toLowerCase().includes(n) || (e.group || "").toLowerCase().includes(n)) : e.sessions, i = e.sessions.find((t) => t.id === e.activeSessionId), a = e.totalSessions === void 0 ? `${r.length}` : `${r.length} / ${e.totalSessions}`, o = e.onToggleEmpty ? w`
+	let n = e.sessions, r = e.sessions.find((t) => t.id === e.activeSessionId), i = e.totalSessions === void 0 ? `${n.length}` : `${n.length} / ${e.totalSessions}`, a = e.onToggleEmpty ? w`
         <label class="ha-check-label">
           <input
             type="checkbox"
@@ -13903,12 +13971,12 @@ function e6(e) {
 
       ${u_({
 		sidebarTitle: `${t.name} · Projects & Chats`,
-		sessions: r,
+		sessions: n,
 		activeSessionId: e.activeSessionId,
 		searchValue: e.sessionSearch,
 		searchPlaceholder: "Search titles, projects, messages…",
-		searchMeta: a,
-		sidebarFilters: o,
+		searchMeta: i,
+		sidebarFilters: a,
 		groupByProject: !0,
 		collapsedGroups: e.collapsedGroups,
 		onToggleGroup: e.onToggleGroup,
@@ -13922,8 +13990,8 @@ function e6(e) {
 		onRenameSession: e.onRenameSession,
 		onDeleteSession: e.onDeleteSession,
 		urlParamKey: "chat",
-		headerTitle: i?.title ?? `New Chat · ${t.name}`,
-		headerSubtitle: i?.group ? `${i.group}${i.stepCount ? ` · ${i.stepCount} steps` : ""}` : "Direct native Antigravity workspace dispatch",
+		headerTitle: r?.title ?? `New Chat · ${t.name}`,
+		headerSubtitle: r?.group ? `${r.group}${r.stepCount ? ` · ${r.stepCount} steps` : ""}` : "Direct native Antigravity workspace dispatch",
 		headerActions: w`
           <div class="ha-btn-row">
             ${e.activeSessionId && e.onCompactSession ? w`<button class="ha-ui-btn sm" @click=${() => e.onCompactSession?.(e.activeSessionId)}>
@@ -13948,7 +14016,7 @@ function e6(e) {
     </div>
   `;
 }
-function t6(e) {
+function l6(e) {
 	return w`
     <div class="ha-stack">
       <div class="ha-subtabs" role="tablist" aria-label="Chat Workspace Mode">
@@ -13977,53 +14045,16 @@ function t6(e) {
           Built-in Chat
         </button>
       </div>
-      ${e.subTab === "fleet" && e.commandCenter ? f3(e.commandCenter) : e.subTab === "remote" ? _3({
+      ${e.subTab === "fleet" && e.commandCenter ? n6(e.commandCenter) : e.subTab === "remote" ? s6({
 		instance: e.instance,
 		cliVersion: e.cliVersion,
 		onCopyUrl: e.onCopyUrl
-	}) : e6(e)}
+	}) : c6(e)}
     </div>
   `;
 }
-// panel/src/quota-utils.ts
-var n6 = {
-	ultra: 0,
-	pro: 1,
-	plus: 2,
-	pro_trial: 3,
-	free: 4,
-	unknown: 5
-}, r6 = {
-	ultra: "Ultra",
-	pro: "Pro",
-	plus: "Plus",
-	pro_trial: "Pro Trial",
-	free: "Free"
-};
-function i6(e) {
-	return (e.status === "unknown" || e.quota_pct === null || e.quota_pct === void 0) && e.tos_healthy !== !1 && !e.rate_limited;
-}
-function a6(e) {
-	return e.tos_healthy !== !1 && (!!e.rate_limited || e.status === "quota_exhausted" || e.quota_pct !== null && e.quota_pct !== void 0 && Number(e.quota_pct) <= .01);
-}
-function o6(e) {
-	return e.tos_healthy !== !1 && !a6(e) && !i6(e);
-}
-function s6(e) {
-	return r6[e.plan_tier ?? ""] || (e.tier && e.tier !== "Unknown" ? e.tier : "Unknown");
-}
-function c6(e, t, n = Date.now()) {
-	if (!t) return "";
-	let r = Date.parse(t);
-	if (Number.isNaN(r) || r <= n) return "";
-	let i = Math.round((r - n) / 6e4);
-	if (i <= 0) return "";
-	if (i < 60) return `${e} ${i}m`;
-	let a = Math.floor(i / 60);
-	return a < 24 ? `${e} ${a}h ${i % 60}m` : `${e} ${Math.floor(a / 24)}d ${a % 24}h`;
-}
 // panel/src/cluster-tab.ts
-function l6(e) {
+function u6(e) {
 	if (!e || !e.state || e.state === "idle") return {
 		text: "Auto-switch ready",
 		tone: "neutral"
@@ -14067,13 +14098,13 @@ function l6(e) {
 		};
 	}
 }
-function u6(e) {
+function d6(e) {
 	if (!e.loaded) return rs(3, 110);
 	if (!e.instances.length) return R({
 		title: "No Cluster Nodes Configured",
 		subtitle: "Add Antigravity Headless instances in Home Assistant to manage cluster sync & failover."
 	});
-	let t = e.fleet, n = t?.nodes_online ?? e.instances.filter((e) => e.healthy).length, r = t?.nodes_total ?? e.instances.length, i = t?.healthy_accounts ?? 0, a = t?.total_accounts ?? 0, o = Object.entries(t?.shared_accounts ?? {}), s = t?.auth_error_nodes ?? [], c = c6("Next reset in", t?.next_reset_at), l = s.length > 0 || n === 0 ? "neg" : n < r || o.length > 0 ? "warn" : "pos";
+	let t = e.fleet, n = t?.nodes_online ?? e.instances.filter((e) => e.healthy).length, r = t?.nodes_total ?? e.instances.length, i = t?.healthy_accounts ?? 0, a = t?.total_accounts ?? 0, o = Object.entries(t?.shared_accounts ?? {}), s = t?.auth_error_nodes ?? [], c = a2("Next reset in", t?.next_reset_at), l = s.length > 0 || n === 0 ? "neg" : n < r || o.length > 0 ? "warn" : "pos";
 	return w`
     <div class="ha-tab-enter ha-stack">
       ${ns({
@@ -14082,9 +14113,9 @@ function u6(e) {
 		subtitle: `${i}/${a} healthy accounts${t?.expired_tokens ? ` · ${t.expired_tokens} expired token(s)` : ""}${c ? ` · ${c}` : ""}`,
 		badge: L(s.length > 0 ? "Auth Error" : o.length > 0 ? "Sharing Survivor" : n === r ? "Synced" : "Degraded", l),
 		actions: w`
-          ${e.onRefreshAll ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onRefreshAll(!1)}>${r4(e.busy, "Refresh All", "Refreshing…")}</button>` : E}
+          ${e.onRefreshAll ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onRefreshAll(!1)}>${d4(e.busy, "Refresh All", "Refreshing…")}</button>` : E}
           <button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onSyncTokens}>Sync Tokens</button>
-          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRebalance}>${r4(e.busy, "Rebalance Cluster", "Rebalancing…")}</button>
+          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRebalance}>${d4(e.busy, "Rebalance Cluster", "Rebalancing…")}</button>
         `
 	})}
 
@@ -14114,7 +14145,7 @@ function u6(e) {
 
       <div class="pool-grid">
         ${e.instances.map((t) => {
-		let n = t.active_account_quota ?? t.accounts?.find((e) => e.active), r = l6(t.auto_switch_diagnostics), i = t.cluster_summary?.peer_count ?? 0, a = t.cluster_summary?.last_sync_ts ? Math.max(0, Math.round(Date.now() / 1e3 - Number(t.cluster_summary.last_sync_ts))) : null;
+		let n = t.active_account_quota ?? t.accounts?.find((e) => e.active), r = u6(t.auto_switch_diagnostics), i = t.cluster_summary?.peer_count ?? 0, a = t.cluster_summary?.last_sync_ts ? Math.max(0, Math.round(Date.now() / 1e3 - Number(t.cluster_summary.last_sync_ts))) : null;
 		return w`
             <div class="ha-glass-card interactive pool-card ${t.healthy ? "is-active" : "is-banned"}">
               <div class="pool-card-head">
@@ -14138,21 +14169,21 @@ function u6(e) {
 				pct: n?.gemini_5h_pct ?? n?.quota_pct ?? null,
 				blocked: n?.tos_healthy === !1,
 				exhausted: !!t.quota_exhausted,
-				resetText: c6("in", n?.cooldown_until)
+				resetText: a2("in", n?.cooldown_until)
 			},
 			{
 				label: "Gemini 7d",
 				pct: n?.gemini_weekly_pct ?? null,
 				blocked: n?.tos_healthy === !1,
 				exhausted: n?.gemini_weekly_pct === 0,
-				resetText: c6("in", n?.gemini_weekly_reset)
+				resetText: a2("in", n?.gemini_weekly_reset)
 			},
 			...t.active_model_family === "claude" || n?.claude_5h_pct != null ? [{
 				label: "Claude 5h",
 				pct: n?.claude_5h_pct ?? null,
 				blocked: n?.tos_healthy === !1,
 				exhausted: n?.claude_5h_pct === 0,
-				resetText: c6("in", n?.claude_reset)
+				resetText: a2("in", n?.claude_reset)
 			}] : []
 		])}
               <div class="ha-row-between agy-mt-8">
@@ -14173,7 +14204,7 @@ function u6(e) {
                   <button class="ha-ui-btn sm" @click=${() => e.onSelectNode(t.entry_id)}>Pool</button>
                   <button class="ha-ui-btn sm" ?disabled=${e.busy || !t.healthy} @click=${() => e.onSwitchNode(t.entry_id)}>Switch</button>
                   <button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRefreshNode(t.entry_id)}>Refresh</button>
-                  <button class="ha-ui-btn primary sm" ?disabled=${e.busy} @click=${() => e.onForceQuota ? e.onForceQuota(t.entry_id) : e.onRefreshNode(t.entry_id)}>${r4(e.busy, "Force Quota", "Probing…")}</button>
+                  <button class="ha-ui-btn primary sm" ?disabled=${e.busy} @click=${() => e.onForceQuota ? e.onForceQuota(t.entry_id) : e.onRefreshNode(t.entry_id)}>${d4(e.busy, "Force Quota", "Probing…")}</button>
                 </div>
               </div>
             </div>
@@ -14184,15 +14215,15 @@ function u6(e) {
   `;
 }
 // panel/src/overview-tab.ts
-var d6 = /* @__PURE__ */ new Set([
+var f6 = /* @__PURE__ */ new Set([
 	"tos_violation",
 	"family_tos_ban",
 	"verification_required",
 	"validation_required",
 	"account_ineligible",
 	"http_403"
-]), f6 = (e, t) => t?.tos_healthy === !1 || e.tos_healthy === !1 || d6.has(String(e.tos_status || "").toLowerCase());
-function p6(e, t, n) {
+]), p6 = (e, t) => t?.tos_healthy === !1 || e.tos_healthy === !1 || f6.has(String(e.tos_status || "").toLowerCase());
+function m6(e, t, n) {
 	let r = t?.email || e.active_account;
 	if (!r) return w`
       <div class="ha-glass-card">
@@ -14205,7 +14236,7 @@ function p6(e, t, n) {
         </div>
       </div>
     `;
-	let i = f6(e, t), a = t ? a6(t) : !!e.quota_exhausted, o = !t || i6(t), s = t?.gemini_5h_pct ?? t?.quota_pct ?? null, c = t?.gemini_weekly_pct ?? null, l = t?.claude_5h_pct ?? t?.claude_pct ?? null, u = i ? L("ToS Banned", "neg") : a ? L("Exhausted", "warn") : o ? L("Unknown", "neutral") : L("Ready", "pos"), d = t ? s6(t) : "", f = t?.last_checked && t.last_checked > 0 ? Math.max(0, Math.round((Date.now() / 1e3 - Number(t.last_checked)) / 60)) : null;
+	let i = p6(e, t), a = t ? n2(t) : !!e.quota_exhausted, o = !t || t2(t), s = t?.gemini_5h_pct ?? t?.quota_pct ?? null, c = t?.gemini_weekly_pct ?? null, l = t?.claude_5h_pct ?? t?.claude_pct ?? null, u = i ? L("ToS Banned", "neg") : a ? L("Exhausted", "warn") : o ? L("Unknown", "neutral") : L("Ready", "pos"), d = t ? i2(t) : "", f = t?.last_checked && t.last_checked > 0 ? Math.max(0, Math.round((Date.now() / 1e3 - Number(t.last_checked)) / 60)) : null;
 	return w`
     <div class="ha-glass-card">
       <div class="ha-row-between agy-gap-10">
@@ -14233,14 +14264,14 @@ function p6(e, t, n) {
 			pct: s,
 			blocked: i,
 			exhausted: !i && s !== null && s <= .01,
-			resetText: c6("resets in", t?.cooldown_until)
+			resetText: a2("resets in", t?.cooldown_until)
 		},
 		{
 			label: "Gemini 7d Weekly",
 			pct: c,
 			blocked: i,
 			exhausted: !i && c !== null && c <= .01,
-			resetText: c6("resets in", t?.gemini_weekly_reset)
+			resetText: a2("resets in", t?.gemini_weekly_reset)
 		},
 		{
 			label: "Claude 5h",
@@ -14252,14 +14283,14 @@ function p6(e, t, n) {
     </div>
   `;
 }
-function m6(e) {
+function h6(e) {
 	let t = e.instance;
 	if (!e.loaded) return rs(3, 96);
 	if (!t) return R({
 		title: "No Antigravity Headless Instance",
 		subtitle: "Configure Antigravity Headless in Home Assistant Settings to view health & quotas."
 	});
-	let n = t.active_account_quota ?? t.accounts?.find((e) => e.active || t.active_account && e.email === t.active_account), r = f6(t, n), i = n ? a6(n) : !!t.quota_exhausted, a = t.healthy ? r ? "ToS Issue" : i ? "Exhausted" : "Healthy" : "Unreachable", o = !t.healthy || r ? "neg" : i ? "warn" : "pos", s = t.healthy_accounts ?? t.accounts?.filter((e) => e.status === "ok").length ?? 0, c = t.total_accounts ?? t.accounts?.length ?? 0;
+	let n = t.active_account_quota ?? t.accounts?.find((e) => e.active || t.active_account && e.email === t.active_account), r = p6(t, n), i = n ? n2(n) : !!t.quota_exhausted, a = t.healthy ? r ? "ToS Issue" : i ? "Exhausted" : "Healthy" : "Unreachable", o = !t.healthy || r ? "neg" : i ? "warn" : "pos", s = t.healthy_accounts ?? t.accounts?.filter((e) => e.status === "ok").length ?? 0, c = t.total_accounts ?? t.accounts?.length ?? 0;
 	return w`
     <div class="ha-tab-enter">
       ${ns({
@@ -14273,15 +14304,15 @@ function m6(e) {
           ${e.onRenameNode ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onRenameNode(t.entry_id)}>Rename</button>` : E}
           <button class="ha-ui-btn" @click=${e.onOpenChat}>Open Remote</button>
           <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onRefreshQuota(t.entry_id)}>
-            ${r4(e.busy, "Refresh", "Refreshing…")}
+            ${d4(e.busy, "Refresh", "Refreshing…")}
           </button>
           <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onForceQuota ? e.onForceQuota(t.entry_id) : e.onRefreshQuota(t.entry_id)}>
-            ${r4(e.busy, "Force Quota", "Probing…")}
+            ${d4(e.busy, "Force Quota", "Probing…")}
           </button>
         `
 	})}
 
-      ${p6(t, n, e.onOpenPool)}
+      ${m6(t, n, e.onOpenPool)}
 
       <div class="ha-kpi-grid">
         <div class="ha-glass-card">
@@ -14345,7 +14376,7 @@ function m6(e) {
               <div class="ha-row-between agy-gap-10 agy-wrap">
                 <div class="ha-row-wrap">
                   <div class="ha-hero-eyebrow">System & Packages</div>
-                  ${i3(t.os_updates)}
+                  ${f3(t.os_updates)}
                 </div>
                 <div class="ha-btn-row">
                   ${e.onOsInstall && Number(t.os_updates.pending_count ?? 0) > 0 && !t.os_updates.skipped && !t.os_updates.in_progress ? w`<button
@@ -14375,881 +14406,10 @@ function m6(e) {
     </div>
   `;
 }
-// panel/src/accounts-tab.ts
-function h6(e) {
-	return typeof e.rank_tier == "number" ? e.rank_tier : e.tos_healthy === !1 ? 4 : i6(e) ? 3 : a6(e) ? 2 : !e.gemini_weekly_reset && !e.weekly_started ? 0 : 1;
-}
-function g6(e) {
-	if (!e.loaded) return rs(4, 96);
-	let t = e.instance?.accounts ?? [];
-	if (!t.length) return R({
-		title: "No Accounts in Pool",
-		subtitle: "Add Google accounts to your Antigravity instance to monitor quotas."
-	});
-	let n = t.filter((e) => e.tos_healthy === !1).length, r = (e) => [
-		"expired_refreshable",
-		"expired_no_refresh",
-		"corrupt"
-	].includes(String(e.token_status || "")), i = t.filter(r).length, a = t.filter(i6).length, o = t.filter(a6).length, s = t.filter((e) => o6(e) && !e.gemini_weekly_reset && !e.weekly_started).length, c = t.filter(o6).length, l = e.query.trim().toLowerCase(), u = e.sort ?? "priority", d = t.filter((t) => l && !t.email.toLowerCase().includes(l) && !(t.family_group || "").toLowerCase().includes(l) && !(t.tier || "").toLowerCase().includes(l) ? !1 : e.filter === "healthy" ? o6(t) : e.filter === "unstarted7d" ? o6(t) && !t.gemini_weekly_reset && !t.weekly_started : e.filter === "tos" ? t.tos_healthy === !1 : e.filter === "expired" ? r(t) : e.filter === "unknown" ? i6(t) : e.filter !== "limited" || a6(t)).slice().sort((e, t) => {
-		if (u === "email") return e.email.localeCompare(t.email);
-		if (u === "quota_desc") return Number(t.quota_pct ?? -1) - Number(e.quota_pct ?? -1);
-		if (u === "tier") return (n6[e.plan_tier ?? "unknown"] ?? 5) - (n6[t.plan_tier ?? "unknown"] ?? 5);
-		if (u === "reset_asc") return (Date.parse(e.available_at || e.gemini_weekly_reset || e.cooldown_until || "") || 2 ** 53 - 1) - (Date.parse(t.available_at || t.gemini_weekly_reset || t.cooldown_until || "") || 2 ** 53 - 1);
-		let n = h6(e), r = h6(t);
-		if (n !== r) return n - r;
-		let i = Date.parse(e.gemini_weekly_reset || e.available_at || "") || 2 ** 53 - 1, a = Date.parse(t.gemini_weekly_reset || t.available_at || "") || 2 ** 53 - 1;
-		return i === a ? e.email.localeCompare(t.email) : i - a;
-	});
+// panel/src/panel-render-modals.ts
+function g6(e, t) {
+	let n = o2(e._oauthUrl);
 	return w`
-    <div class="ha-tab-enter">
-      ${e.embedded ? e.onSortChange ? w`
-              <div class="ha-row-between agy-mb-8">
-                <span class="ha-muted agy-fs-sm3">Showing ${d.length} of ${t.length} accounts</span>
-                <select
-                  aria-label="Sort accounts"
-                  class="ha-ui-btn sm"
-                  .value=${u}
-                  @change=${(t) => e.onSortChange?.(t.target.value)}
-                >
-                  <option value="priority">Sort: Smart 7d Priority</option>
-                  <option value="quota_desc">Sort: Quota (High → Low)</option>
-                  <option value="reset_asc">Sort: Next Reset (Soonest)</option>
-                  <option value="tier">Sort: Subscription Tier</option>
-                  <option value="email">Sort: Email (A → Z)</option>
-                </select>
-              </div>
-            ` : E : w`
-            <div class="ha-glass-card ha-ha-row-between agy-mb-12">
-              <strong class="ha-heading-sm">Account Pool (${c}/${t.length} ready)</strong>
-              <div class="ha-row-wrap">
-                ${e.onSortChange ? w`
-                      <select
-                        aria-label="Sort accounts"
-                        class="ha-ui-btn sm"
-                        .value=${u}
-                        @change=${(t) => e.onSortChange?.(t.target.value)}
-                      >
-                        <option value="priority">Sort: Smart 7d Priority</option>
-                        <option value="quota_desc">Sort: Quota (High → Low)</option>
-                        <option value="reset_asc">Sort: Next Reset (Soonest)</option>
-                        <option value="tier">Sort: Subscription Tier</option>
-                        <option value="email">Sort: Email (A → Z)</option>
-                      </select>
-                    ` : E}
-                ${e.onAddAccount ? w`<button class="ha-ui-btn sm" @click=${e.onAddAccount}>+ Add</button>` : E}
-                <button class="ha-ui-btn primary sm" ?disabled=${e.busy} @click=${e.onRefresh}>
-                  Refresh
-                </button>
-              </div>
-            </div>
-          `}
-
-      ${g1({
-		query: e.query,
-		placeholder: "Search email, tier, or family group...",
-		onQueryChange: e.onQueryChange,
-		activeChip: e.filter,
-		onChipChange: (t) => e.onFilterChange(t),
-		chips: [
-			{
-				id: "all",
-				label: "All",
-				count: t.length
-			},
-			{
-				id: "healthy",
-				label: "Available",
-				count: c
-			},
-			{
-				id: "unstarted7d",
-				label: "7d Unstarted",
-				count: s
-			},
-			{
-				id: "limited",
-				label: "Exhausted",
-				count: o
-			},
-			{
-				id: "expired",
-				label: "Expired Tok",
-				count: i
-			},
-			{
-				id: "unknown",
-				label: "Unknown",
-				count: a
-			},
-			{
-				id: "tos",
-				label: "ToS Issue",
-				count: n
-			}
-		]
-	})}
-
-      <div class="pool-grid">
-        ${d.map((t) => {
-		let n = t.tos_healthy === !1, r = a6(t), i = i6(t), a = t.gemini_5h_pct ?? t.quota_pct ?? null, o = t.gemini_weekly_pct ?? null, s = t.claude_5h_pct ?? t.claude_pct ?? null, c = s6(t), l = n ? L(t.tos_status === "family_tos_ban" ? "Family ToS Ban" : "ToS Banned", "neg") : r ? L("Exhausted", "warn") : i ? L("Unknown", "neutral") : !t.gemini_weekly_reset && !t.weekly_started ? L("Ready · 7d Unstarted", "pos") : L("Ready", "pos");
-		return w`
-            <div class=${`ha-glass-card interactive pool-card${t.active ? " is-active" : ""}${n ? " is-banned" : ""}`}>
-              <div class="pool-card-head">
-                <strong class="pool-email" title=${t.email}>${t.email}</strong>
-                <div class="pool-pills">
-                  ${t.active ? L("Active", "accent") : E}
-                  ${c === "Unknown" ? E : L(c, "accent")}
-                  ${t.family_group ? L(t.family_group, "neutral") : E}
-                  ${t.token_status === "expiring_soon" ? L("Token Expiring", "warn") : t.token_status === "expired_refreshable" ? L("Token Expired (Refreshable)", "warn") : t.token_status === "expired_no_refresh" || t.token_status === "corrupt" ? L("Token Invalid", "neg") : t.token_status === "valid" ? L("Token OK", "pos") : E}
-                  ${t.stale ? L("Stale", "neutral") : E}
-                  ${t.used_by_nodes && t.used_by_nodes.length > 0 ? L(`On: ${t.used_by_nodes.join(", ")}`, t.used_by_nodes.length > 1 ? "warn" : "neutral") : E}
-                  ${l}
-                </div>
-              </div>
-              ${my([
-			{
-				label: "Gemini 5h",
-				pct: a,
-				blocked: n,
-				exhausted: !n && a !== null && a <= .01,
-				resetText: c6("in", t.cooldown_until)
-			},
-			{
-				label: "Gemini 7d",
-				pct: o,
-				blocked: n,
-				exhausted: !n && o !== null && o <= .01,
-				resetText: c6("in", t.gemini_weekly_reset)
-			},
-			{
-				label: "Claude 5h",
-				pct: s,
-				blocked: n,
-				exhausted: !n && s !== null && s <= .01
-			}
-		])}
-              ${n && (t.tos_source_account || t.tos_appeal_url || t.tos_reason_detail) ? w`<div class="ha-hero-sub agy-fs-xs2">${t.tos_source_account ? w`Via: ${t.tos_source_account} · ` : E}${t.tos_reason_detail || ""}${t.tos_appeal_url ? w` <a href=${t.tos_appeal_url} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : E}</div>` : E}
-              ${e.onSetTier || e.onSwitchAccount || e.onLogoutAccount || n && e.onRecheckTos ? w`
-                    <div class="pool-card-actions">
-                      ${e.onSetTier ? w`
-                            <select
-                              class="ha-ui-select sm"
-                              aria-label="Account subscription tier"
-                              ?disabled=${e.busy}
-                              .value=${t.plan_tier && t.plan_tier !== "unknown" ? t.plan_tier : "auto"}
-                              @change=${(n) => e.onSetTier?.(t.email, n.target.value)}
-                            >
-                              <option value="auto">Tier: Auto</option>
-                              <option value="ultra">Ultra</option>
-                              <option value="pro">Pro</option>
-                              <option value="pro_trial">Pro Trial</option>
-                              <option value="plus">Plus</option>
-                              <option value="free">Free</option>
-                            </select>
-                          ` : E}
-                      ${n && e.onRecheckTos ? w`<button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !1)}>${r4(e.busy, "Check ToS", "Checking…")}</button>
-                            <button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !0)}>Unban</button>` : E}
-                      ${e.onSwitchAccount ? w`
-                            <button
-                              class="ha-ui-btn sm ${t.active ? "" : "primary"}"
-                              ?disabled=${!!(t.active || n || e.switchingEmail === t.email)}
-                              @click=${() => e.onSwitchAccount?.(t.email)}
-                            >
-                              ${e.switchingEmail === t.email ? r4(!0, "Switch", "Switching…") : t.active ? "Active" : "Switch"}
-                            </button>
-                          ` : E}
-                      ${e.onLogoutAccount ? w`
-                            <button
-                              class="ha-ui-btn sm danger"
-                              ?disabled=${e.switchingEmail === t.email}
-                              @click=${() => e.onLogoutAccount?.(t.email)}
-                            >
-                              Remove
-                            </button>
-                          ` : E}
-                    </div>
-                  ` : E}
-            </div>
-          `;
-	})}
-      </div>
-    </div>
-  `;
-}
-// panel/src/quotanap-tab.ts
-function _6(e) {
-	if (!e.instance) return R({
-		title: "No Active Instance",
-		subtitle: "Select an Antigravity instance first."
-	});
-	if (e.loading && !e.status) return rs(4, 96);
-	let t = e.status, n = e.usage, r = t?.traffic_light || "green", i = r === "green" ? "pos" : r === "yellow" ? "warn" : r === "red" ? "neg" : "neutral", a = t?.remaining_5h_pct, o = t?.remaining_weekly_pct, s = (n?.top_models ?? []).map((e) => ({
-		label: String(e.name || e.model || "unknown"),
-		value: Number(e.totalTokens || e.output_tokens || e.turns || 0),
-		valueText: e.totalTokens ? `${Number(e.totalTokens).toLocaleString()} tok` : e.turns ? `${Number(e.turns)} turns` : String(e.output_tokens ?? 0)
-	})), c = (n?.top_projects ?? []).map((e) => ({
-		label: String(e.name || e.project || "CLI Project"),
-		value: Number(e.count || e.totalTokens || 0),
-		valueText: e.count ? `${Number(e.count)} chats` : `${Number(e.totalTokens || 0).toLocaleString()} tok`
-	}));
-	return w`
-    <div class="ha-tab-enter">
-      ${e.embedded ? w`
-            <div class="ha-row-between agy-mb-10">
-              <div class="ha-row-wrap">
-                ${L(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent")}
-                <span class="ha-muted agy-fs-sm3">
-                  ${t?.breaker_reason || "Circuit breakers nominal"}
-                </span>
-              </div>
-              <div class="ha-row-wrap">
-                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
-                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
-              </div>
-            </div>
-          ` : w`
-            ${ns({
-		eyebrow: `QuotaNap Guardrails · ${e.instance.name}`,
-		value: r.toUpperCase(),
-		subtitle: t?.breaker_reason || "All circuit breakers nominal (local-first polling active)",
-		badge: L(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent"),
-		actions: w`
-                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
-                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
-              `
-	})}
-            <div class="ha-glass-card ha-row-around">
-              ${_1(a ?? 0, a == null ? "5h (—)" : "5h Bucket", i, 76)}
-              ${_1(o ?? 0, o == null ? "7d (—)" : "Weekly Pool", (t?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
-              <div class="agy-center">
-                <div class="ha-hero-eyebrow">Burn Velocity</div>
-                <div class="ha-kpi-value lg">${t?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div class="ha-kpi-label">Dynamic Red Floor: ${t?.dynamic_red_floor_pct ?? 10}%</div>
-              </div>
-              <div class="agy-center">
-                <div class="ha-hero-eyebrow">Session Weekly Burn</div>
-                <div class="ha-kpi-value lg">${t?.session_weekly_burned_pct ?? 0}%</div>
-                <div class="ha-kpi-label">Grace turns: ${t?.red_grace_remaining ?? 2}</div>
-              </div>
-            </div>
-          `}
-
-      <div class="ha-glass-card">
-        <div class="ha-row-between agy-mb-12">
-          <div>
-            <div class="ha-hero-eyebrow">Usage & CLI Statistics</div>
-            <div class="ha-row-wrap agy-mt-2">
-              <strong class="agy-fs-md">Local-first telemetry</strong>
-              ${n?.data_source ? L(n.data_source, "accent") : E}
-            </div>
-          </div>
-          <div class="ha-row-wrap">
-            ${e.onRefreshUsage ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onRefreshUsage}>Refresh</button>` : E}
-            ${e.onExportUsage ? w`<button class="ha-ui-btn" @click=${e.onExportUsage}>Export JSON</button>` : E}
-          </div>
-        </div>
-        <div class="ha-kpi-grid agy-mb-10">
-          <div class="ha-glass-card agy-m-0">
-            <div class="ha-hero-eyebrow">Conversations</div>
-            <div class="ha-kpi-value">${n?.total_sessions == null ? "—" : n.total_sessions.toLocaleString()}</div>
-            <div class="ha-kpi-label">${n?.total_conversations == null ? "Local DB" : `${n.total_conversations} total in DB`}</div>
-          </div>
-          <div class="ha-glass-card agy-m-0">
-            <div class="ha-hero-eyebrow">Total Steps</div>
-            <div class="ha-kpi-value">${n?.total_steps == null ? "—" : n.total_steps.toLocaleString()}</div>
-            <div class="ha-kpi-label">${n?.total_projects == null ? "" : `${n.total_projects} projects`}</div>
-          </div>
-          <div class="ha-glass-card agy-m-0">
-            <div class="ha-hero-eyebrow">Active Days</div>
-            <div class="ha-kpi-value">${n?.days_active == null ? "—" : n.days_active}</div>
-            <div class="ha-kpi-label">${n?.longest_streak_days == null ? "" : `Best streak: ${n.longest_streak_days}d`}</div>
-          </div>
-          <div class="ha-glass-card agy-m-0">
-            <div class="ha-hero-eyebrow">Cache Hit</div>
-            <div class="ha-kpi-value">${n?.cache_hit_rate_pct == null ? "—" : `${Number(n.cache_hit_rate_pct).toFixed(1)}%`}</div>
-            <div class="ha-kpi-label">${n?.tps == null ? "Speed n/a" : `${Number(n.tps).toFixed(1)} tok/s`}</div>
-          </div>
-        </div>
-        ${n?.daily_activity?.length ? w`
-              <div class="agy-mt-12">
-                <div class="ha-hero-eyebrow agy-mb-6">Activity (Last 14 Days)</div>
-                ${gy(n.daily_activity)}
-              </div>
-            ` : E}
-      </div>
-
-      <div class="ha-kpi-grid">
-        <div class="ha-glass-card agy-m-0">
-          <div class="ha-hero-eyebrow agy-mb-8">Top Projects</div>
-          ${hy(c, "No project activity recorded yet.")}
-        </div>
-        <div class="ha-glass-card agy-m-0">
-          <div class="ha-hero-eyebrow agy-mb-8">Top Models</div>
-          ${hy(s, "No model token stats recorded yet.")}
-        </div>
-      </div>
-
-      ${t?.handoff ? w`
-            <div class="ha-glass-card">
-              <div class="ha-row-between agy-mb-8">
-                <div>
-                  <div class="ha-hero-eyebrow">Active Handoff (.quotanap/handoff.json)</div>
-                  <strong class="agy-fs-md">${String(t.handoff.goal || "Saved Checkpoint")}</strong>
-                </div>
-                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("resume")}>
-                  Resume Handoff
-                </button>
-              </div>
-              <pre class="ha-code-block">${JSON.stringify(t.handoff, null, 2)}</pre>
-            </div>
-          ` : E}
-    </div>
-  `;
-}
-// panel/src/quota-pool-tab.ts
-function eb(e) {
-	let t = e.instance;
-	if (!e.loaded) return rs(4, 96);
-	if (!t) return R({
-		title: "No Active Instance",
-		subtitle: "Configure Antigravity Headless in Home Assistant Settings first."
-	});
-	let n = t.accounts ?? [], r = n.filter(o6).length, i = e.status, a = i?.traffic_light || (r > 0 ? "green" : "yellow"), o = a === "green" ? "pos" : a === "yellow" ? "warn" : a === "red" ? "neg" : "neutral", s = i?.remaining_5h_pct, c = i?.remaining_weekly_pct, l = t.auto_switch_diagnostics, u = l?.state === "auth_error" || l?.state === "error" ? "neg" : l?.state === "cooldown" || l?.state === "shared_last_survivor" || l?.state === "no_candidate" ? "warn" : l?.state === "switched" || l?.state === "healthy" ? "pos" : "neutral", d = r <= 1 ? c6("Next reset in", e.fleet?.next_reset_at) : "";
-	return w`
-    <div class="ha-tab-enter ha-stack">
-      ${ns({
-		eyebrow: `Quota & Pool · ${t.name}`,
-		value: `${r}/${n.length} ready`,
-		subtitle: i?.breaker_reason || (t.active_account ? `Active: ${t.active_account}` : "Auto-failover pool & QuotaNap guardrails"),
-		badge: L(`Quota ${a.toUpperCase()}`, o),
-		actions: w`
-          ${e.onAddAccount ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onAddAccount}>+ Add Account</button>` : E}
-          <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onQuotaAction("poll")}>Poll</button>
-          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRefreshQuota}>Refresh</button>
-        `
-	})}
-
-      ${l && l.state && l.state !== "idle" && l.state !== "healthy" ? w`
-            <div class="ha-glass-card agy-card-compact">
-              <div class="ha-row-between">
-                <span class="agy-fs-sm2">
-                  <strong>Auto-switch:</strong> ${l.error || l.reason || l.state}${l.target ? ` (${l.target})` : ""}${l.cooldown_remaining_sec ? ` · ${l.cooldown_remaining_sec}s cooldown` : ""}
-                </span>
-                ${L(l.state.replace(/_/g, " "), u)}
-              </div>
-            </div>
-          ` : E}
-
-      ${d ? w`
-            <div class="ha-glass-card ha-card-warn agy-card-compact">
-              <div class="ha-row-between">
-                <span class="agy-fs-sm2">
-                  <strong>Low Pool Reserve:</strong> ${d}${e.fleet?.next_reset_email ? ` (${e.fleet.next_reset_email})` : ""}
-                </span>
-                ${L("Monitor", "warn")}
-              </div>
-            </div>
-          ` : E}
-
-      ${s != null || c != null ? w`
-            <div class="ha-glass-card ha-row-around agy-card-stats">
-              ${_1(s ?? 0, s == null ? "5h (—)" : "5h Bucket", o, 68)}
-              ${_1(c ?? 0, c == null ? "7d (—)" : "Weekly Pool", (i?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 68)}
-              <div class="agy-center">
-                <div class="ha-hero-eyebrow">Burn Rate</div>
-                <div class="ha-kpi-value sm agy-mt-2">${i?.burn_rate_pct_per_hr ?? 0}%/hr</div>
-                <div class="ha-kpi-label">Floor ${i?.dynamic_red_floor_pct ?? 10}%</div>
-              </div>
-              <div class="agy-center">
-                <div class="ha-hero-eyebrow">Weekly Burn</div>
-                <div class="ha-kpi-value sm agy-mt-2">${i?.session_weekly_burned_pct ?? 0}%</div>
-                <div class="ha-kpi-label">Grace ${i?.red_grace_remaining ?? 2}</div>
-              </div>
-            </div>
-          ` : E}
-
-      <div class="ha-subtabs" role="tablist" aria-label="Quota and Pool sections">
-        <button
-          class="ha-subtab ${e.subTab === "pool" ? "active" : ""}"
-          role="tab"
-          aria-selected=${e.subTab === "pool" ? "true" : "false"}
-          @click=${() => e.onSubTabChange("pool")}
-        >
-          Pool & Accounts (${r}/${n.length})
-        </button>
-        <button
-          class="ha-subtab ${e.subTab === "usage" ? "active" : ""}"
-          role="tab"
-          aria-selected=${e.subTab === "usage" ? "true" : "false"}
-          @click=${() => e.onSubTabChange("usage")}
-        >
-          Guardrails & Usage
-        </button>
-      </div>
-
-      ${e.subTab === "pool" ? g6({
-		instance: t,
-		loaded: e.loaded,
-		embedded: !0,
-		filter: e.filter,
-		sort: e.sort,
-		query: e.query,
-		busy: e.busy,
-		switchingEmail: e.switchingEmail,
-		onFilterChange: e.onFilterChange,
-		onSortChange: e.onSortChange,
-		onQueryChange: e.onQueryChange,
-		onRefresh: e.onRefreshQuota,
-		onAddAccount: e.onAddAccount,
-		onSwitchAccount: e.onSwitchAccount,
-		onLogoutAccount: e.onLogoutAccount,
-		onRecheckTos: e.onRecheckTos,
-		onSetTier: e.onSetTier
-	}) : _6({
-		instance: t,
-		embedded: !0,
-		status: e.status,
-		usage: e.usage,
-		loading: e.quotanapLoading,
-		busy: e.busy || e.quotanapLoading,
-		onAction: e.onQuotaAction,
-		onRefreshUsage: e.onRefreshUsage,
-		onExportUsage: e.onExportUsage
-	})}
-    </div>
-  `;
-}
-function tb(e) {
-	return m6({
-		loaded: !!e._snap,
-		instance: e._activeInst,
-		busy: e._busy,
-		modelsInfo: e._modelsInfo,
-		nodeCount: e._snap?.instances.length ?? 0,
-		onOpenChat: () => e._tab = "chat",
-		onOpenPool: () => {
-			e._tab = "quotapool", e._quotaSubTab = "pool", e._loadQuotaNap("status");
-		},
-		onOpenCluster: () => e._tab = "cluster",
-		onOpenAdmin: (t) => {
-			t && (e._selectedEntryId = t), e._tab = "admin", e._loadAdminSettings(t);
-		},
-		onRenameNode: (t) => {
-			let n = e._snap?.instances.find((e) => e.entry_id === t)?.name || "", r = globalThis.prompt?.("Rename node", n)?.trim();
-			r && r !== n && e._renameNode(t, r);
-		},
-		onForceQuota: (t) => void e._forceQuotaProbe(t),
-		onRefreshQuota: (t) => void e._refreshNode(t),
-		onSyncModels: () => void e._loadSessions(),
-		onForceUpdate: () => void e._forceUpdateAgy(),
-		onModeChange: (t) => void e._updateRuntimeSetting({ mode: t }),
-		onOsInstall: (t) => void e._installOsUpdates(t)
-	});
-}
-function nb(e) {
-	let t = e._activeInst;
-	return e._snap ? t ? w`
-    <div class="ha-tab-enter">
-      <div class="ha-glass-card">
-        <div class="ha-row-between">
-          <div>
-            <h3 class="ha-heading-sm">Instance Controls</h3>
-            <div class="ha-hero-sub">Trigger manual diagnostics or restart the headless runtime.</div>
-          </div>
-          <button class="ha-ui-btn" ?disabled=${e._busy} @click=${() => e._restartInstance(t.entry_id)}>
-            Restart Instance
-          </button>
-        </div>
-      </div>
-      ${t.last_diagnosis ? w`
-            <div class="ha-glass-card">
-              <div class="ha-row-between">
-                <h3 class="ha-heading-sm">Latest Failure Diagnosis</h3>
-                ${L(t.last_diagnosis.diag_id || "Diagnosed", "warn")}
-              </div>
-              <p class="agy-fs-sm agy-mt-8">${t.last_diagnosis.summary || t.last_diagnosis.root_cause || "No details."}</p>
-            </div>
-          ` : R({
-		title: "No Recent Failure Diagnoses",
-		subtitle: "All recent Antigravity Headless tasks completed without recorded anomalies."
-	})}
-    </div>
-  ` : E : rs(2, 96);
-}
-function rb(e) {
-	let t = e._activeInst, n = e._snap?.fleet, r = (n?.auth_error_nodes?.length ?? 0) + Math.max(0, (n?.nodes_total ?? 0) - (n?.nodes_online ?? 0)), i = e._fleetCounts, a = (i?.needs_input ?? 0) + (i?.waiting_approval ?? 0) + (i?.blocked_quota ?? 0) + (i?.error ?? 0), o = [
-		{
-			id: "overview",
-			label: "Overview",
-			shortLabel: "Home",
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>`
-		},
-		{
-			id: "cluster",
-			label: "Cluster",
-			shortLabel: "Fleet",
-			badge: r > 0 ? r : void 0,
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v-3h2v3h2v2h-2v2h-2v-2h-2v-2z"/></svg>`
-		},
-		{
-			id: "chat",
-			label: "Hub",
-			shortLabel: "Hub",
-			badge: a > 0 ? a : void 0,
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`
-		},
-		{
-			id: "quotapool",
-			label: "Quota & Pool",
-			shortLabel: "Quota",
-			badge: t?.healthy_accounts ?? void 0,
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`
-		},
-		{
-			id: "scrum",
-			label: "Scrum",
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>`
-		},
-		{
-			id: "admin",
-			label: "Admin",
-			shortLabel: "Admin",
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.14 7.14 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.03.31-.05.63-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`
-		},
-		{
-			id: "diagnostics",
-			label: "Logs",
-			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>`
-		}
-	];
-	return w`
-    ${oo({
-		host: e,
-		title: "Antigravity",
-		icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`,
-		actions: w`
-    ${t ? w`<span class="pulse-wrap">${function(e, t) {
-			return w`
-    <span class="ha-pulse">
-      <span class="ha-pulse-dot ${e ? "" : "off"}" aria-hidden="true"></span>
-      <span>${t ?? (e ? "Connected" : "Offline")}</span>
-    </span>
-  `;
-		}(t.healthy, t.healthy ? "Online" : "Offline")}</span>` : E}
-    <button class="ha-icon-btn" title="Quick Search (Ctrl+K)" aria-label="Command Palette" @click=${() => {
-			e._cmdOpen = !0, e._cmdQuery = "";
-		}}>
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    </button>
-    <span class="desktop-theme-wrap">${function(e, t) {
-			let n = er(e);
-			return w`
-    <faserf-theme-switch
-      .theme=${n.theme}
-      .oled=${n.oled}
-      @change=${(t) => {
-				tr(t.detail.theme, t.detail.oled, {
-					root: e,
-					persist: !0
-				}), e.requestUpdate?.();
-			}}
-    ></faserf-theme-switch>
-  `;
-		}(e)}</span>
-    <button class="ha-icon-btn mobile-theme-btn" title="Switch Theme" aria-label="Switch Theme" @click=${() => e._cycleTheme()}>
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-    </button>
-    <button class="ha-icon-btn" ?disabled=${e._busy} title="Refresh" aria-label="Refresh" @click=${() => e._load()}>
-      <svg class=${e._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
-      </svg>
-    </button>
-  `,
-		showBack: e._tab !== "overview",
-		onBack: () => e._tab = "overview"
-	})}
-    <div class="ha-content">
-      ${function(e) {
-		let t = e._snap?.instances ?? [];
-		return t.length <= 1 ? E : w`
-    <div class="instance-bar" role="tablist" aria-label="Fleet Instances">
-      ${t.map((t) => w`
-          <button
-            class="ha-chip ${e._activeInst?.entry_id === t.entry_id ? "active" : ""}"
-            @click=${() => {
-			e._selectedEntryId = t.entry_id, e._tab === "quotapool" ? e._loadQuotaNap("status") : e._tab === "admin" && e._loadAdminSettings(t.entry_id);
-		}}
-          >
-            ${t.healthy ? "●" : "○"} ${t.name}
-          </button>
-        `)}
-    </div>
-  `;
-	}(e)}${n4(e._busyAction)}
-      ${e._tab === "overview" ? tb(e) : e._tab === "cluster" ? u6({
-		loaded: !!e._snap,
-		instances: e._snap?.instances ?? [],
-		fleet: e._snap?.fleet,
-		busy: e._busy,
-		onSyncTokens: () => void e._clusterSyncTokens(),
-		onRebalance: () => void e._clusterRebalance(),
-		onRefreshAll: (t) => void e._refreshAllNodes(t),
-		onRefreshNode: (t) => void e._refreshNode(t),
-		onForceQuota: (t) => void e._forceQuotaProbe(t),
-		onSetPriority: (t, n) => void e._setNodePriority(t, n),
-		onRenameNode: (t) => {
-			let n = e._snap?.instances.find((e) => e.entry_id === t)?.name || "", r = globalThis.prompt?.("Rename node", n)?.trim();
-			r && r !== n && e._renameNode(t, r);
-		},
-		onSwitchNode: (t) => void e._clusterSwitchNode(t),
-		onSelectNode: (t) => {
-			e._selectedEntryId = t, e._tab = "quotapool", e._quotaSubTab = "pool", e._loadQuotaNap("status");
-		}
-	}) : e._tab === "chat" ? t6({
-		subTab: e._chatSubTab,
-		onSubTabChange: (t) => {
-			e._chatSubTab = t, t === "builtin" && !e._sessions.length && e._loadSessions(), t === "fleet" && e._loadFleetSessions();
-		},
-		commandCenter: {
-			sessions: e._fleetSessions,
-			counts: e._fleetCounts,
-			triageFilter: e._fleetTriageFilter,
-			sourceFilter: e._fleetSourceFilter,
-			nodeFilter: e._fleetNodeFilter,
-			search: e._sessionSearch,
-			activeSessionId: e._activeSessionId,
-			expandedSwarms: e._expandedSwarms,
-			messages: e._messages,
-			draft: e._chatDraft,
-			sending: e._chatSending,
-			loading: e._fleetLoading,
-			loadingHistory: e._historyLoading,
-			dictating: e._dictating,
-			onTriageFilter: (t) => e._fleetTriageFilter = t,
-			onSourceFilter: (t) => e._fleetSourceFilter = t,
-			onNodeFilter: (t) => e._fleetNodeFilter = t,
-			onSearch: (t) => e._sessionSearch = t,
-			onSelectSession: (t) => {
-				t.node_entry_id && (e._selectedEntryId = t.node_entry_id), e._selectSession(t.session_id, t.source);
-			},
-			onToggleSwarm: (t) => e._toggleSwarm(t),
-			onAnswerOption: (t, n, r) => void e._answerFleet(t, {
-				option_indices: [n],
-				text: r
-			}),
-			onApprove: (t, n) => void e._answerFleet(t, { approve: n }),
-			onLifecycle: (t, n) => void e._fleetLifecycle(t, n),
-			onDraftChange: (t) => e._chatDraft = t,
-			onSend: () => void e._sendPrompt(),
-			onVoiceDictate: () => e._voiceDictate(),
-			onNewSession: () => {
-				e._activeSessionId = "", e._messages = [];
-			},
-			onRefresh: () => void e._loadFleetSessions()
-		},
-		onCopyUrl: (t) => {
-			navigator.clipboard?.writeText(t), e._msg = "Remote link copied.";
-		},
-		instance: t,
-		sessions: e._sessions,
-		activeSessionId: e._activeSessionId,
-		sessionSearch: e._sessionSearch,
-		totalSessions: e._sessionsTotal,
-		emptyCount: e._sessionsEmptyCount,
-		showEmpty: e._showEmptySessions,
-		collapsedGroups: e._collapsedGroups,
-		loadingSessions: e._sessionsLoading,
-		loadingHistory: e._historyLoading,
-		readOnlyActive: e._readOnlyActive,
-		onToggleEmpty: (t) => {
-			e._showEmptySessions = t, e._loadSessions();
-		},
-		onToggleGroup: (t) => e._toggleGroup(t),
-		onSearchChange: (t) => e._onSessionSearchChange(t),
-		onSelectSession: (t) => void e._selectSession(t),
-		onNewSession: () => {
-			e._activeSessionId = "", e._readOnlyActive = !1, e._messages = [];
-		},
-		onMobileBack: () => e._activeSessionId = "",
-		onPinSession: (t, n) => void e._sessionAction("pin", t, { pinned: n }),
-		onRenameSession: (t, n) => {
-			let r = globalThis.prompt?.("Rename conversation", n)?.trim();
-			r && r !== n && e._sessionAction("rename", t, { title: r });
-		},
-		onDeleteSession: (t) => void e._sessionAction("delete", t),
-		onCompactSession: (t) => void e._compactSession(t),
-		messages: e._messages,
-		draft: e._chatDraft,
-		sending: e._chatSending,
-		onDraftChange: (t) => e._chatDraft = t,
-		onSend: () => void e._sendPrompt(),
-		cleanupOpen: e._cleanupOpen,
-		cleanupBusy: e._cleanupBusy,
-		cleanupIngestPgvector: e._cleanupIngestPgvector,
-		cleanupResult: e._cleanupResult,
-		onToggleCleanup: () => e._cleanupOpen = !e._cleanupOpen,
-		onToggleCleanupIngest: (t) => e._cleanupIngestPgvector = t,
-		onRunCleanup: (t) => void e._runCleanup(t),
-		cliVersion: t?.version
-	}) : e._tab === "quotapool" ? eb({
-		instance: t,
-		fleet: e._snap?.fleet,
-		loaded: !!e._snap,
-		subTab: e._quotaSubTab,
-		onSubTabChange: (t) => {
-			e._quotaSubTab = t, t === "usage" && (e._loadQuotaNap("status"), e._loadUsage());
-		},
-		status: e._quotanap,
-		usage: e._usage,
-		quotanapLoading: e._quotanapLoading,
-		busy: e._busy,
-		filter: e._poolFilter,
-		sort: e._poolSort,
-		query: e._poolQuery,
-		switchingEmail: e._switchingEmail,
-		onFilterChange: (t) => e._poolFilter = t,
-		onSortChange: (t) => e._poolSort = t,
-		onQueryChange: (t) => e._poolQuery = t,
-		onRefreshQuota: () => void e._refreshQuota(t?.entry_id),
-		onAddAccount: () => void e._openOAuthModal(),
-		onSwitchAccount: (t) => void e._switchAccount(t),
-		onLogoutAccount: (t) => void e._logoutAccount(t),
-		onRecheckTos: (t, n) => void e._recheckTos(t, n),
-		onSetTier: (t, n) => void e._setAccountTier(t, n),
-		onQuotaAction: (t) => void e._loadQuotaNap(t),
-		onRefreshUsage: () => void e._loadUsage(),
-		onExportUsage: () => e._exportUsage()
-	}) : e._tab === "scrum" ? w`<agy-scrum-tab .hass=${e.hass}></agy-scrum-tab>` : e._tab === "admin" ? o3({
-		loaded: !!e._snap,
-		instances: e._snap?.instances ?? [],
-		selected: t,
-		settings: e._adminSettings,
-		loading: e._adminLoading,
-		saving: e._adminSaving,
-		busy: e._busy,
-		error: e._adminError,
-		renameDraft: e._adminRenameDraft,
-		cliJson: e._adminCliJson,
-		mcpName: e._adminMcpName,
-		mcpType: e._adminMcpType,
-		mcpTarget: e._adminMcpTarget,
-		onSelectNode: (t) => void e._loadAdminSettings(t),
-		onReload: () => void e._loadAdminSettings(t?.entry_id),
-		onRenameDraft: (t) => e._adminRenameDraft = t,
-		onRenameSave: () => void e._renameNode(t?.entry_id),
-		onToggleCluster: (n) => void e._saveAdminSettings({ cluster_enabled: n }, t?.entry_id),
-		onTogglePrimary: (n) => void e._saveAdminSettings({ is_primary_node: n }, t?.entry_id),
-		onForceQuota: (t) => void e._forceQuotaProbe(t),
-		onSwitchAccount: (t) => void e._switchAccount(t),
-		onSyncCluster: () => void e._clusterSyncTokens(),
-		onRebalanceCluster: () => void e._clusterRebalance(),
-		onCliJsonChange: (t) => e._adminCliJson = t,
-		onSaveCliField: (n) => void e._saveAdminSettings({ agy_settings: n }, t?.entry_id),
-		onSaveCliJson: () => {
-			try {
-				let n = JSON.parse(e._adminCliJson || "{}");
-				e._saveAdminSettings({ agy_settings: n }, t?.entry_id);
-			} catch {
-				e._err = "Invalid CLI settings JSON.";
-			}
-		},
-		onAction: (n, r) => void e._runAdminAction(n, r, t?.entry_id),
-		onMcpField: (t, n) => {
-			t === "name" ? e._adminMcpName = n : t === "type" ? e._adminMcpType = n === "stdio" ? "stdio" : "http" : e._adminMcpTarget = n;
-		},
-		onAddMcp: () => {
-			let n = e._adminMcpTarget.trim();
-			e._runAdminAction("mcp_add", {
-				name: e._adminMcpName.trim(),
-				type: e._adminMcpType,
-				target: n
-			}, t?.entry_id), e._adminMcpName = "", e._adminMcpTarget = "";
-		},
-		onOsCheck: (t) => void e._checkOsUpdates(t),
-		onOsInstall: (t) => void e._installOsUpdates(t),
-		onOsSkip: (t, n) => void e._skipOsUpdates(t, n),
-		providersStatus: e._providersStatus,
-		onSyncProviders: (t) => void e._syncProviders(t)
-	}) : e._tab === "diagnostics" ? nb(e) : w`
-                      <div class="ha-subtabs">
-                        <button class="ha-subtab ${e._sysTab === "config" ? "active" : ""}" @click=${() => e._openSystem("config")}>
-                          Integration Config
-                        </button>
-                        <button class="ha-subtab ${e._sysTab === "about" ? "active" : ""}" @click=${() => e._openSystem("about")}>
-                          About & Credits
-                        </button>
-                      </div>
-                      ${e._sysTab === "config" ? m1(e2.domain, e._cfg, (t, n) => {
-		let r = {
-			...e._cfg.values,
-			[t]: n
-		};
-		e._cfg = {
-			...e._cfg,
-			values: r,
-			dirty: p_(e._cfg.initialValues, r)
-		};
-	}, () => void e._saveConfig(), (t) => void e._loadConfig(t), e, {
-		meta: e2,
-		hass: e.hass,
-		locale: e.hass?.locale?.language?.toLowerCase().startsWith("de") || e.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
-		onToggleInfo: (t) => e._cfg = {
-			...e._cfg,
-			openInfoKeys: {
-				...e._cfg.openInfoKeys,
-				[t]: !e._cfg.openInfoKeys?.[t]
-			}
-		},
-		onToggleSecret: (t) => e._cfg = {
-			...e._cfg,
-			revealedSecrets: {
-				...e._cfg.revealedSecrets,
-				[t]: !e._cfg.revealedSecrets?.[t]
-			}
-		},
-		onSelectMenu: (t) => void e._saveConfig({ next_step_id: t }),
-		onBackStep: () => void e._loadConfig(e._cfg.selectedEntryId),
-		onOpenReadme: (t) => {
-			e._about = {
-				...e._about,
-				subTab: "readme",
-				readmeSectionId: t
-			}, e._openSystem("about");
-		},
-		onReloadEntry: (t) => void e._reloadEntry(t),
-		onNavigateHa: (e) => ro(e),
-		onCopyDeepLink: (e) => {
-			navigator.clipboard?.writeText(e);
-		}
-	}) : ls(e2, e._about, (t) => {
-		e._about = {
-			...e._about,
-			...t
-		}, uo({
-			tab: "system",
-			sysTab: "about",
-			aboutSubTab: e._about.subTab,
-			readmeSectionId: e._about.readmeSectionId
-		}), t.subTab === "issues" && !e._about.issues && !e._about.issuesLoading && e._loadIssues();
-	}, () => void e._loadIssues(), {
-		locale: e.hass?.locale?.language?.toLowerCase().startsWith("de") || e.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
-		onNavigateHa: (e) => ro(e),
-		onCopyText: (e) => {
-			navigator.clipboard?.writeText(e);
-		},
-		onOpenSettings: () => e._openSystem("config")
-	})}
-                    `}
-    </div>
-    ${so(o, e._tab === "system" ? "overview" : e._tab, (t) => {
-		e._tab = t, e._scrollChrome?.reveal(), t === "quotapool" && (e._loadQuotaNap("status"), e._loadUsage()), t === "admin" && e._loadAdminSettings(), t === "chat" && e._chatSubTab === "builtin" && e._loadSessions();
-	}, "Antigravity sections", {
-		active: e._tab === "system",
-		label: "Config & About",
-		onClick: () => {
-			e._scrollChrome?.reveal(), e._openSystem(e._sysTab);
-		}
-	})}
     ${e._oauthOpen ? as({
 		open: !0,
 		title: "Sign in with Google",
@@ -15265,7 +14425,7 @@ function rb(e) {
                       </button>
                     </div>
                   ` : E}
-              ${e._oauthUrl ? w`<a class="ha-ui-btn primary" href=${e._oauthUrl} target="_blank" rel="noopener noreferrer">Open Google Sign-In ↗</a>` : E}
+              ${n ? w`<a class="ha-ui-btn primary" href=${n} target="_blank" rel="noopener noreferrer">Open Google Sign-In ↗</a>` : E}
               <input
                 type="text"
                 class="ha-input full"
@@ -15387,8 +14547,991 @@ function rb(e) {
 	})}
   `;
 }
+// panel/src/accounts-tab.ts
+function _6(e) {
+	return typeof e.rank_tier == "number" ? e.rank_tier : e.tos_healthy === !1 ? 4 : t2(e) ? 3 : n2(e) ? 2 : !e.gemini_weekly_reset && !e.weekly_started ? 0 : 1;
+}
+function eb(e) {
+	if (!e.loaded) return rs(4, 96);
+	let t = e.instance?.accounts ?? [];
+	if (!t.length) return R({
+		title: "No Accounts in Pool",
+		subtitle: "Add Google accounts to your Antigravity instance to monitor quotas."
+	});
+	let n = t.filter((e) => e.tos_healthy === !1).length, r = (e) => [
+		"expired_refreshable",
+		"expired_no_refresh",
+		"corrupt"
+	].includes(String(e.token_status || "")), i = t.filter(r).length, a = t.filter(t2).length, o = t.filter(n2).length, s = t.filter((e) => r2(e) && !e.gemini_weekly_reset && !e.weekly_started).length, c = t.filter(r2).length, l = e.query.trim().toLowerCase(), u = e.sort ?? "priority", d = t.filter((t) => l && !t.email.toLowerCase().includes(l) && !(t.family_group || "").toLowerCase().includes(l) && !(t.tier || "").toLowerCase().includes(l) ? !1 : e.filter === "healthy" ? r2(t) : e.filter === "unstarted7d" ? r2(t) && !t.gemini_weekly_reset && !t.weekly_started : e.filter === "tos" ? t.tos_healthy === !1 : e.filter === "expired" ? r(t) : e.filter === "unknown" ? t2(t) : e.filter !== "limited" || n2(t)).slice().sort((e, t) => {
+		if (u === "email") return e.email.localeCompare(t.email);
+		if (u === "quota_desc") return Number(t.quota_pct ?? -1) - Number(e.quota_pct ?? -1);
+		if (u === "tier") return (_y[e.plan_tier ?? "unknown"] ?? 5) - (_y[t.plan_tier ?? "unknown"] ?? 5);
+		if (u === "reset_asc") return (Date.parse(e.available_at || e.gemini_weekly_reset || e.cooldown_until || "") || 2 ** 53 - 1) - (Date.parse(t.available_at || t.gemini_weekly_reset || t.cooldown_until || "") || 2 ** 53 - 1);
+		let n = _6(e), r = _6(t);
+		if (n !== r) return n - r;
+		let i = Date.parse(e.gemini_weekly_reset || e.available_at || "") || 2 ** 53 - 1, a = Date.parse(t.gemini_weekly_reset || t.available_at || "") || 2 ** 53 - 1;
+		return i === a ? e.email.localeCompare(t.email) : i - a;
+	});
+	return w`
+    <div class="ha-tab-enter">
+      ${e.embedded ? e.onSortChange ? w`
+              <div class="ha-row-between agy-mb-8">
+                <span class="ha-muted agy-fs-sm3">Showing ${d.length} of ${t.length} accounts</span>
+                <select
+                  aria-label="Sort accounts"
+                  class="ha-ui-btn sm"
+                  .value=${u}
+                  @change=${(t) => e.onSortChange?.(t.target.value)}
+                >
+                  <option value="priority">Sort: Smart 7d Priority</option>
+                  <option value="quota_desc">Sort: Quota (High → Low)</option>
+                  <option value="reset_asc">Sort: Next Reset (Soonest)</option>
+                  <option value="tier">Sort: Subscription Tier</option>
+                  <option value="email">Sort: Email (A → Z)</option>
+                </select>
+              </div>
+            ` : E : w`
+            <div class="ha-glass-card ha-ha-row-between agy-mb-12">
+              <strong class="ha-heading-sm">Account Pool (${c}/${t.length} ready)</strong>
+              <div class="ha-row-wrap">
+                ${e.onSortChange ? w`
+                      <select
+                        aria-label="Sort accounts"
+                        class="ha-ui-btn sm"
+                        .value=${u}
+                        @change=${(t) => e.onSortChange?.(t.target.value)}
+                      >
+                        <option value="priority">Sort: Smart 7d Priority</option>
+                        <option value="quota_desc">Sort: Quota (High → Low)</option>
+                        <option value="reset_asc">Sort: Next Reset (Soonest)</option>
+                        <option value="tier">Sort: Subscription Tier</option>
+                        <option value="email">Sort: Email (A → Z)</option>
+                      </select>
+                    ` : E}
+                ${e.onAddAccount ? w`<button class="ha-ui-btn sm" @click=${e.onAddAccount}>+ Add</button>` : E}
+                <button class="ha-ui-btn primary sm" ?disabled=${e.busy} @click=${e.onRefresh}>
+                  Refresh
+                </button>
+              </div>
+            </div>
+          `}
+
+      ${g1({
+		query: e.query,
+		placeholder: "Search email, tier, or family group...",
+		onQueryChange: e.onQueryChange,
+		activeChip: e.filter,
+		onChipChange: (t) => e.onFilterChange(t),
+		chips: [
+			{
+				id: "all",
+				label: "All",
+				count: t.length
+			},
+			{
+				id: "healthy",
+				label: "Available",
+				count: c
+			},
+			{
+				id: "unstarted7d",
+				label: "7d Unstarted",
+				count: s
+			},
+			{
+				id: "limited",
+				label: "Exhausted",
+				count: o
+			},
+			{
+				id: "expired",
+				label: "Expired Tok",
+				count: i
+			},
+			{
+				id: "unknown",
+				label: "Unknown",
+				count: a
+			},
+			{
+				id: "tos",
+				label: "ToS Issue",
+				count: n
+			}
+		]
+	})}
+
+      <div class="pool-grid">
+        ${d.map((t) => {
+		let n = t.tos_healthy === !1, r = n2(t), i = t2(t), a = t.gemini_5h_pct ?? t.quota_pct ?? null, o = t.gemini_weekly_pct ?? null, s = t.claude_5h_pct ?? t.claude_pct ?? null, c = i2(t), l = n ? L(t.tos_status === "family_tos_ban" ? "Family ToS Ban" : "ToS Banned", "neg") : r ? L("Exhausted", "warn") : i ? L("Unknown", "neutral") : !t.gemini_weekly_reset && !t.weekly_started ? L("Ready · 7d Unstarted", "pos") : L("Ready", "pos");
+		return w`
+            <div class=${`ha-glass-card interactive pool-card${t.active ? " is-active" : ""}${n ? " is-banned" : ""}`}>
+              <div class="pool-card-head">
+                <strong class="pool-email" title=${t.email}>${t.email}</strong>
+                <div class="pool-pills">
+                  ${t.active ? L("Active", "accent") : E}
+                  ${c === "Unknown" ? E : L(c, "accent")}
+                  ${t.family_group ? L(t.family_group, "neutral") : E}
+                  ${t.token_status === "expiring_soon" ? L("Token Expiring", "warn") : t.token_status === "expired_refreshable" ? L("Token Expired (Refreshable)", "warn") : t.token_status === "expired_no_refresh" || t.token_status === "corrupt" ? L("Token Invalid", "neg") : t.token_status === "valid" ? L("Token OK", "pos") : E}
+                  ${t.stale ? L("Stale", "neutral") : E}
+                  ${t.used_by_nodes && t.used_by_nodes.length > 0 ? L(`On: ${t.used_by_nodes.join(", ")}`, t.used_by_nodes.length > 1 ? "warn" : "neutral") : E}
+                  ${l}
+                </div>
+              </div>
+              ${my([
+			{
+				label: "Gemini 5h",
+				pct: a,
+				blocked: n,
+				exhausted: !n && a !== null && a <= .01,
+				resetText: a2("in", t.cooldown_until)
+			},
+			{
+				label: "Gemini 7d",
+				pct: o,
+				blocked: n,
+				exhausted: !n && o !== null && o <= .01,
+				resetText: a2("in", t.gemini_weekly_reset)
+			},
+			{
+				label: "Claude 5h",
+				pct: s,
+				blocked: n,
+				exhausted: !n && s !== null && s <= .01
+			}
+		])}
+              ${n && (t.tos_source_account || t.tos_appeal_url || t.tos_reason_detail) ? w`<div class="ha-hero-sub agy-fs-xs2">${t.tos_source_account ? w`Via: ${t.tos_source_account} · ` : E}${t.tos_reason_detail || ""}${t.tos_appeal_url ? w` <a href=${t.tos_appeal_url} target="_blank" rel="noopener noreferrer">Appeal / Verify</a>` : E}</div>` : E}
+              ${e.onSetTier || e.onSwitchAccount || e.onLogoutAccount || n && e.onRecheckTos ? w`
+                    <div class="pool-card-actions">
+                      ${e.onSetTier ? w`
+                            <select
+                              class="ha-ui-select sm"
+                              aria-label="Account subscription tier"
+                              ?disabled=${e.busy}
+                              .value=${t.plan_tier && t.plan_tier !== "unknown" ? t.plan_tier : "auto"}
+                              @change=${(n) => e.onSetTier?.(t.email, n.target.value)}
+                            >
+                              <option value="auto">Tier: Auto</option>
+                              <option value="ultra">Ultra</option>
+                              <option value="pro">Pro</option>
+                              <option value="pro_trial">Pro Trial</option>
+                              <option value="plus">Plus</option>
+                              <option value="free">Free</option>
+                            </select>
+                          ` : E}
+                      ${n && e.onRecheckTos ? w`<button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !1)}>${d4(e.busy, "Check ToS", "Checking…")}</button>
+                            <button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !0)}>Unban</button>` : E}
+                      ${e.onSwitchAccount ? w`
+                            <button
+                              class="ha-ui-btn sm ${t.active ? "" : "primary"}"
+                              ?disabled=${!!(t.active || n || e.switchingEmail === t.email)}
+                              @click=${() => e.onSwitchAccount?.(t.email)}
+                            >
+                              ${e.switchingEmail === t.email ? d4(!0, "Switch", "Switching…") : t.active ? "Active" : "Switch"}
+                            </button>
+                          ` : E}
+                      ${e.onLogoutAccount ? w`
+                            <button
+                              class="ha-ui-btn sm danger"
+                              ?disabled=${e.switchingEmail === t.email}
+                              @click=${() => e.onLogoutAccount?.(t.email)}
+                            >
+                              Remove
+                            </button>
+                          ` : E}
+                    </div>
+                  ` : E}
+            </div>
+          `;
+	})}
+      </div>
+    </div>
+  `;
+}
+// panel/src/quotanap-tab.ts
+function tb(e) {
+	if (!e.instance) return R({
+		title: "No Active Instance",
+		subtitle: "Select an Antigravity instance first."
+	});
+	if (e.loading && !e.status) return rs(4, 96);
+	let t = e.status, n = e.usage, r = !!(!t || t.offline || t.error), i = r ? "offline" : t?.traffic_light || "green", a = r ? "neg" : i === "green" ? "pos" : i === "yellow" ? "warn" : i === "red" ? "neg" : "neutral", o = r ? `QuotaNap unavailable: ${t?.error || "offline"}` : t?.breaker_reason || "Circuit breakers nominal", s = t?.remaining_5h_pct, c = t?.remaining_weekly_pct, l = (n?.top_models ?? []).map((e) => ({
+		label: String(e.name || e.model || "unknown"),
+		value: Number(e.totalTokens || e.output_tokens || e.turns || 0),
+		valueText: e.totalTokens ? `${Number(e.totalTokens).toLocaleString()} tok` : e.turns ? `${Number(e.turns)} turns` : String(e.output_tokens ?? 0)
+	})), u = (n?.top_projects ?? []).map((e) => ({
+		label: String(e.name || e.project || "CLI Project"),
+		value: Number(e.count || e.totalTokens || 0),
+		valueText: e.count ? `${Number(e.count)} chats` : `${Number(e.totalTokens || 0).toLocaleString()} tok`
+	}));
+	return w`
+    <div class="ha-tab-enter">
+      ${e.embedded ? w`
+            <div class="ha-row-between agy-mb-10">
+              <div class="ha-row-wrap">
+                ${L(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent")}
+                <span class="ha-muted agy-fs-sm3">
+                  ${o}
+                </span>
+              </div>
+              <div class="ha-row-wrap">
+                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
+              </div>
+            </div>
+          ` : w`
+            ${ns({
+		eyebrow: `QuotaNap Guardrails · ${e.instance.name}`,
+		value: i.toUpperCase(),
+		subtitle: o,
+		badge: L(t?.is_carbon_model ? "Carbon Model Cap" : "Standard Model", t?.is_carbon_model ? "warn" : "accent"),
+		actions: w`
+                <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onAction("poll")}>Poll Now</button>
+                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("checkpoint")}>Checkpoint Now</button>
+              `
+	})}
+            <div class="ha-glass-card ha-row-around">
+              ${_1(s ?? 0, s == null ? "5h (—)" : "5h Bucket", a, 76)}
+              ${_1(c ?? 0, c == null ? "7d (—)" : "Weekly Pool", (t?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 76)}
+              <div class="agy-center">
+                <div class="ha-hero-eyebrow">Burn Velocity</div>
+                <div class="ha-kpi-value lg">${t?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="ha-kpi-label">Dynamic Red Floor: ${t?.dynamic_red_floor_pct ?? 10}%</div>
+              </div>
+              <div class="agy-center">
+                <div class="ha-hero-eyebrow">Session Weekly Burn</div>
+                <div class="ha-kpi-value lg">${t?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="ha-kpi-label">Grace turns: ${t?.red_grace_remaining ?? 2}</div>
+              </div>
+            </div>
+          `}
+
+      <div class="ha-glass-card">
+        <div class="ha-row-between agy-mb-12">
+          <div>
+            <div class="ha-hero-eyebrow">Usage & CLI Statistics</div>
+            <div class="ha-row-wrap agy-mt-2">
+              <strong class="agy-fs-md">Local-first telemetry</strong>
+              ${n?.data_source ? L(n.data_source, "accent") : E}
+            </div>
+          </div>
+          <div class="ha-row-wrap">
+            ${e.onRefreshUsage ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onRefreshUsage}>Refresh</button>` : E}
+            ${e.onExportUsage ? w`<button class="ha-ui-btn" @click=${e.onExportUsage}>Export JSON</button>` : E}
+          </div>
+        </div>
+        <div class="ha-kpi-grid agy-mb-10">
+          <div class="ha-glass-card agy-m-0">
+            <div class="ha-hero-eyebrow">Conversations</div>
+            <div class="ha-kpi-value">${n?.total_sessions == null ? "—" : n.total_sessions.toLocaleString()}</div>
+            <div class="ha-kpi-label">${n?.total_conversations == null ? "Local DB" : `${n.total_conversations} total in DB`}</div>
+          </div>
+          <div class="ha-glass-card agy-m-0">
+            <div class="ha-hero-eyebrow">Total Steps</div>
+            <div class="ha-kpi-value">${n?.total_steps == null ? "—" : n.total_steps.toLocaleString()}</div>
+            <div class="ha-kpi-label">${n?.total_projects == null ? "" : `${n.total_projects} projects`}</div>
+          </div>
+          <div class="ha-glass-card agy-m-0">
+            <div class="ha-hero-eyebrow">Active Days</div>
+            <div class="ha-kpi-value">${n?.days_active == null ? "—" : n.days_active}</div>
+            <div class="ha-kpi-label">${n?.longest_streak_days == null ? "" : `Best streak: ${n.longest_streak_days}d`}</div>
+          </div>
+          <div class="ha-glass-card agy-m-0">
+            <div class="ha-hero-eyebrow">Cache Hit</div>
+            <div class="ha-kpi-value">${n?.cache_hit_rate_pct == null ? "—" : `${Number(n.cache_hit_rate_pct).toFixed(1)}%`}</div>
+            <div class="ha-kpi-label">${n?.tps == null ? "Speed n/a" : `${Number(n.tps).toFixed(1)} tok/s`}</div>
+          </div>
+        </div>
+        ${n?.daily_activity?.length ? w`
+              <div class="agy-mt-12">
+                <div class="ha-hero-eyebrow agy-mb-6">Activity (Last 14 Days)</div>
+                ${gy(n.daily_activity)}
+              </div>
+            ` : E}
+      </div>
+
+      <div class="ha-kpi-grid">
+        <div class="ha-glass-card agy-m-0">
+          <div class="ha-hero-eyebrow agy-mb-8">Top Projects</div>
+          ${hy(u, "No project activity recorded yet.")}
+        </div>
+        <div class="ha-glass-card agy-m-0">
+          <div class="ha-hero-eyebrow agy-mb-8">Top Models</div>
+          ${hy(l, "No model token stats recorded yet.")}
+        </div>
+      </div>
+
+      ${t?.handoff ? w`
+            <div class="ha-glass-card">
+              <div class="ha-row-between agy-mb-8">
+                <div>
+                  <div class="ha-hero-eyebrow">Active Handoff (.quotanap/handoff.json)</div>
+                  <strong class="agy-fs-md">${String(t.handoff.goal || "Saved Checkpoint")}</strong>
+                </div>
+                <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${() => e.onAction("resume")}>
+                  Resume Handoff
+                </button>
+              </div>
+              <pre class="ha-code-block">${JSON.stringify(t.handoff, null, 2)}</pre>
+            </div>
+          ` : E}
+    </div>
+  `;
+}
+// panel/src/quota-pool-tab.ts
+function nb(e) {
+	let t = e.instance;
+	if (!e.loaded) return rs(4, 96);
+	if (!t) return R({
+		title: "No Active Instance",
+		subtitle: "Configure Antigravity Headless in Home Assistant Settings first."
+	});
+	let n = t.accounts ?? [], r = n.filter(r2).length, i = e.status, a = !!(i && (i.offline || i.error)), o = a ? "offline" : i?.traffic_light || (r > 0 ? "green" : "yellow"), s = a ? "neg" : o === "green" ? "pos" : o === "yellow" ? "warn" : o === "red" ? "neg" : "neutral", c = i?.remaining_5h_pct, l = i?.remaining_weekly_pct, u = t.auto_switch_diagnostics, d = u?.state === "auth_error" || u?.state === "error" ? "neg" : u?.state === "cooldown" || u?.state === "shared_last_survivor" || u?.state === "no_candidate" ? "warn" : u?.state === "switched" || u?.state === "healthy" ? "pos" : "neutral", f = r <= 1 ? a2("Next reset in", e.fleet?.next_reset_at) : "";
+	return w`
+    <div class="ha-tab-enter ha-stack">
+      ${ns({
+		eyebrow: `Quota & Pool · ${t.name}`,
+		value: `${r}/${n.length} ready`,
+		subtitle: a ? `QuotaNap unavailable: ${i?.error || "offline"}` : i?.breaker_reason || (t.active_account ? `Active: ${t.active_account}` : "Auto-failover pool & QuotaNap guardrails"),
+		badge: L(`Quota ${o.toUpperCase()}`, s),
+		actions: w`
+          ${e.onAddAccount ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onAddAccount}>+ Add Account</button>` : E}
+          <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onQuotaAction("poll")}>Poll</button>
+          <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRefreshQuota}>Refresh</button>
+        `
+	})}
+
+      ${u && u.state && u.state !== "idle" && u.state !== "healthy" ? w`
+            <div class="ha-glass-card agy-card-compact">
+              <div class="ha-row-between">
+                <span class="agy-fs-sm2">
+                  <strong>Auto-switch:</strong> ${u.error || u.reason || u.state}${u.target ? ` (${u.target})` : ""}${u.cooldown_remaining_sec ? ` · ${u.cooldown_remaining_sec}s cooldown` : ""}
+                </span>
+                ${L(u.state.replace(/_/g, " "), d)}
+              </div>
+            </div>
+          ` : E}
+
+      ${f ? w`
+            <div class="ha-glass-card ha-card-warn agy-card-compact">
+              <div class="ha-row-between">
+                <span class="agy-fs-sm2">
+                  <strong>Low Pool Reserve:</strong> ${f}${e.fleet?.next_reset_email ? ` (${e.fleet.next_reset_email})` : ""}
+                </span>
+                ${L("Monitor", "warn")}
+              </div>
+            </div>
+          ` : E}
+
+      ${c != null || l != null ? w`
+            <div class="ha-glass-card ha-row-around agy-card-stats">
+              ${_1(c ?? 0, c == null ? "5h (—)" : "5h Bucket", s, 68)}
+              ${_1(l ?? 0, l == null ? "7d (—)" : "Weekly Pool", (i?.session_weekly_burned_pct ?? 0) >= 15 ? "neg" : "pos", 68)}
+              <div class="agy-center">
+                <div class="ha-hero-eyebrow">Burn Rate</div>
+                <div class="ha-kpi-value sm agy-mt-2">${i?.burn_rate_pct_per_hr ?? 0}%/hr</div>
+                <div class="ha-kpi-label">Floor ${i?.dynamic_red_floor_pct ?? 10}%</div>
+              </div>
+              <div class="agy-center">
+                <div class="ha-hero-eyebrow">Weekly Burn</div>
+                <div class="ha-kpi-value sm agy-mt-2">${i?.session_weekly_burned_pct ?? 0}%</div>
+                <div class="ha-kpi-label">Grace ${i?.red_grace_remaining ?? 2}</div>
+              </div>
+            </div>
+          ` : E}
+
+      <div class="ha-subtabs" role="tablist" aria-label="Quota and Pool sections">
+        <button
+          class="ha-subtab ${e.subTab === "pool" ? "active" : ""}"
+          role="tab"
+          aria-selected=${e.subTab === "pool" ? "true" : "false"}
+          @click=${() => e.onSubTabChange("pool")}
+        >
+          Pool & Accounts (${r}/${n.length})
+        </button>
+        <button
+          class="ha-subtab ${e.subTab === "usage" ? "active" : ""}"
+          role="tab"
+          aria-selected=${e.subTab === "usage" ? "true" : "false"}
+          @click=${() => e.onSubTabChange("usage")}
+        >
+          Guardrails & Usage
+        </button>
+      </div>
+
+      ${e.subTab === "pool" ? eb({
+		instance: t,
+		loaded: e.loaded,
+		embedded: !0,
+		filter: e.filter,
+		sort: e.sort,
+		query: e.query,
+		busy: e.busy,
+		switchingEmail: e.switchingEmail,
+		onFilterChange: e.onFilterChange,
+		onSortChange: e.onSortChange,
+		onQueryChange: e.onQueryChange,
+		onRefresh: e.onRefreshQuota,
+		onAddAccount: e.onAddAccount,
+		onSwitchAccount: e.onSwitchAccount,
+		onLogoutAccount: e.onLogoutAccount,
+		onRecheckTos: e.onRecheckTos,
+		onSetTier: e.onSetTier
+	}) : tb({
+		instance: t,
+		embedded: !0,
+		status: e.status,
+		usage: e.usage,
+		loading: e.quotanapLoading,
+		busy: e.busy || e.quotanapLoading,
+		onAction: e.onQuotaAction,
+		onRefreshUsage: e.onRefreshUsage,
+		onExportUsage: e.onExportUsage
+	})}
+    </div>
+  `;
+}
+// panel/src/panel-render.ts
+function rb(e) {
+	let t = e._snap?.instances ?? [];
+	return t.length <= 1 ? E : w`
+    <div class="instance-bar" role="tablist" aria-label="Fleet Instances">
+      ${t.map((t) => w`
+          <button
+            class="ha-chip ${e._activeInst?.entry_id === t.entry_id ? "active" : ""}"
+            @click=${() => {
+		e._selectedEntryId = t.entry_id, e._tab === "quotapool" ? (e._loadQuotaNap("status"), e._loadUsage()) : e._tab === "admin" ? e._loadAdminSettings(t.entry_id) : e._tab === "chat" && e._chatSubTab === "builtin" && (e._activeSessionId = "", e._messages = [], e._readOnlyActive = !1, e._loadSessions());
+	}}
+          >
+            ${t.healthy ? "●" : "○"} ${t.name}
+          </button>
+        `)}
+    </div>
+  `;
+}
+function ib(e) {
+	return h6({
+		loaded: !!e._snap,
+		instance: e._activeInst,
+		busy: e._busy,
+		modelsInfo: e._modelsInfo,
+		nodeCount: e._snap?.instances.length ?? 0,
+		onOpenChat: () => e._tab = "chat",
+		onOpenPool: () => {
+			e._tab = "quotapool", e._quotaSubTab = "pool", e._loadQuotaNap("status");
+		},
+		onOpenCluster: () => e._tab = "cluster",
+		onOpenAdmin: (t) => {
+			t && (e._selectedEntryId = t), e._tab = "admin", e._loadAdminSettings(t);
+		},
+		onRenameNode: (t) => {
+			let n = e._snap?.instances.find((e) => e.entry_id === t)?.name || "", r = globalThis.prompt?.("Rename node", n)?.trim();
+			r && r !== n && e._renameNode(t, r);
+		},
+		onForceQuota: (t) => void e._forceQuotaProbe(t),
+		onRefreshQuota: (t) => void e._refreshNode(t),
+		onSyncModels: () => void e._loadSessions(),
+		onForceUpdate: () => void e._forceUpdateAgy(),
+		onModeChange: (t) => void e._updateRuntimeSetting({ mode: t }),
+		onOsInstall: (t) => void e._installOsUpdates(t)
+	});
+}
+function ab(e) {
+	let t = e._activeInst;
+	return e._snap ? t ? w`
+    <div class="ha-tab-enter">
+      <div class="ha-glass-card">
+        <div class="ha-row-between">
+          <div>
+            <h3 class="ha-heading-sm">Instance Controls</h3>
+            <div class="ha-hero-sub">Trigger manual diagnostics or restart the headless runtime.</div>
+          </div>
+          <button class="ha-ui-btn" ?disabled=${e._busy} @click=${() => e._restartInstance(t.entry_id)}>
+            Restart Instance
+          </button>
+        </div>
+      </div>
+      ${t.last_diagnosis ? w`
+            <div class="ha-glass-card">
+              <div class="ha-row-between">
+                <h3 class="ha-heading-sm">Latest Failure Diagnosis</h3>
+                ${L(t.last_diagnosis.diag_id || "Diagnosed", "warn")}
+              </div>
+              <p class="agy-fs-sm agy-mt-8">${t.last_diagnosis.summary || t.last_diagnosis.root_cause || "No details."}</p>
+            </div>
+          ` : R({
+		title: "No Recent Failure Diagnoses",
+		subtitle: "All recent Antigravity Headless tasks completed without recorded anomalies."
+	})}
+    </div>
+  ` : E : rs(2, 96);
+}
+function ob(e) {
+	let t = e._activeInst, n = e._snap?.fleet, r = (n?.auth_error_nodes?.length ?? 0) + Math.max(0, (n?.nodes_total ?? 0) - (n?.nodes_online ?? 0)), i = e._fleetCounts, a = (i?.needs_input ?? 0) + (i?.waiting_approval ?? 0) + (i?.blocked_quota ?? 0) + (i?.error ?? 0), o = [
+		{
+			id: "overview",
+			label: "Overview",
+			shortLabel: "Home",
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>`
+		},
+		{
+			id: "cluster",
+			label: "Cluster",
+			shortLabel: "Fleet",
+			badge: r > 0 ? r : void 0,
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v-3h2v3h2v2h-2v2h-2v-2h-2v-2z"/></svg>`
+		},
+		{
+			id: "chat",
+			label: "Hub",
+			shortLabel: "Hub",
+			badge: a > 0 ? a : void 0,
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`
+		},
+		{
+			id: "quotapool",
+			label: "Quota & Pool",
+			shortLabel: "Quota",
+			badge: t?.healthy_accounts ?? void 0,
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`
+		},
+		{
+			id: "scrum",
+			label: "Scrum",
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4V4zm6 0h4v11h-4V4zm6 0h4v13h-4V4z"/></svg>`
+		},
+		{
+			id: "admin",
+			label: "Admin",
+			shortLabel: "Admin",
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.14 7.14 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.03.31-.05.63-.05.94s.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`
+		},
+		{
+			id: "diagnostics",
+			label: "Logs",
+			icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>`
+		}
+	];
+	return w`
+    ${oo({
+		host: e,
+		title: "Antigravity",
+		icon: T`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/></svg>`,
+		actions: w`
+    ${t ? w`<span class="pulse-wrap">${function(e, t) {
+			return w`
+    <span class="ha-pulse">
+      <span class="ha-pulse-dot ${e ? "" : "off"}" aria-hidden="true"></span>
+      <span>${t ?? (e ? "Connected" : "Offline")}</span>
+    </span>
+  `;
+		}(t.healthy, t.healthy ? "Online" : "Offline")}</span>` : E}
+    <button class="ha-icon-btn" title="Quick Search (Ctrl+K)" aria-label="Command Palette" @click=${() => {
+			e._cmdOpen = !0, e._cmdQuery = "";
+		}}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <span class="desktop-theme-wrap">${function(e, t) {
+			let n = er(e);
+			return w`
+    <faserf-theme-switch
+      .theme=${n.theme}
+      .oled=${n.oled}
+      @change=${(t) => {
+				tr(t.detail.theme, t.detail.oled, {
+					root: e,
+					persist: !0
+				}), e.requestUpdate?.();
+			}}
+    ></faserf-theme-switch>
+  `;
+		}(e)}</span>
+    <button class="ha-icon-btn mobile-theme-btn" title="Switch Theme" aria-label="Switch Theme" @click=${() => e._cycleTheme()}>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+    <button class="ha-icon-btn" ?disabled=${e._busy} title="Refresh" aria-label="Refresh" @click=${() => e._load()}>
+      <svg class=${e._busy ? "ha-spin" : ""} width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+      </svg>
+    </button>
+  `,
+		showBack: e._tab !== "overview",
+		onBack: () => e._tab = "overview"
+	})}
+    <div class="ha-content">
+      ${rb(e)}${u4(e._busyAction)}
+      ${e._tab === "overview" ? ib(e) : e._tab === "cluster" ? d6({
+		loaded: !!e._snap,
+		instances: e._snap?.instances ?? [],
+		fleet: e._snap?.fleet,
+		busy: e._busy,
+		onSyncTokens: () => void e._clusterSyncTokens(),
+		onRebalance: () => void e._clusterRebalance(),
+		onRefreshAll: (t) => void e._refreshAllNodes(t),
+		onRefreshNode: (t) => void e._refreshNode(t),
+		onForceQuota: (t) => void e._forceQuotaProbe(t),
+		onSetPriority: (t, n) => void e._setNodePriority(t, n),
+		onRenameNode: (t) => {
+			let n = e._snap?.instances.find((e) => e.entry_id === t)?.name || "", r = globalThis.prompt?.("Rename node", n)?.trim();
+			r && r !== n && e._renameNode(t, r);
+		},
+		onSwitchNode: (t) => void e._clusterSwitchNode(t),
+		onSelectNode: (t) => {
+			e._selectedEntryId = t, e._tab = "quotapool", e._quotaSubTab = "pool", e._loadQuotaNap("status");
+		}
+	}) : e._tab === "chat" ? l6({
+		subTab: e._chatSubTab,
+		onSubTabChange: (t) => {
+			e._chatSubTab = t, t === "builtin" && !e._sessions.length && e._loadSessions(), t === "fleet" && e._loadFleetSessions();
+		},
+		commandCenter: {
+			sessions: e._fleetSessions,
+			counts: e._fleetCounts,
+			triageFilter: e._fleetTriageFilter,
+			sourceFilter: e._fleetSourceFilter,
+			nodeFilter: e._fleetNodeFilter,
+			search: e._sessionSearch,
+			activeSessionId: e._activeSessionId,
+			expandedSwarms: e._expandedSwarms,
+			messages: e._messages,
+			draft: e._chatDraft,
+			sending: e._chatSending,
+			loading: e._fleetLoading,
+			loadingHistory: e._historyLoading,
+			dictating: e._dictating,
+			onTriageFilter: (t) => e._fleetTriageFilter = t,
+			onSourceFilter: (t) => e._fleetSourceFilter = t,
+			onNodeFilter: (t) => e._fleetNodeFilter = t,
+			onSearch: (t) => e._sessionSearch = t,
+			onSelectSession: (t) => {
+				t.node_entry_id && (e._snap?.instances ?? []).some((e) => e.entry_id === t.node_entry_id) && (e._selectedEntryId = t.node_entry_id), e._selectSession(t.session_id, t.source);
+			},
+			onToggleSwarm: (t) => e._toggleSwarm(t),
+			onAnswerOption: (t, n, r) => void e._answerFleet(t, {
+				option_indices: [n],
+				text: r
+			}),
+			onApprove: (t, n) => void e._answerFleet(t, { approve: n }),
+			onLifecycle: (t, n) => void e._fleetLifecycle(t, n),
+			onDraftChange: (t) => e._chatDraft = t,
+			onSend: () => void e._sendPrompt(),
+			onVoiceDictate: () => e._voiceDictate(),
+			onNewSession: () => {
+				e._activeSessionId = "", e._messages = [];
+			},
+			onRefresh: () => void e._loadFleetSessions()
+		},
+		onCopyUrl: (t) => {
+			navigator.clipboard?.writeText(t), e._msg = "Remote link copied.";
+		},
+		instance: t,
+		sessions: e._sessions,
+		activeSessionId: e._activeSessionId,
+		sessionSearch: e._sessionSearch,
+		totalSessions: e._sessionsTotal,
+		emptyCount: e._sessionsEmptyCount,
+		showEmpty: e._showEmptySessions,
+		collapsedGroups: e._collapsedGroups,
+		loadingSessions: e._sessionsLoading,
+		loadingHistory: e._historyLoading,
+		readOnlyActive: e._readOnlyActive,
+		onToggleEmpty: (t) => {
+			e._showEmptySessions = t, e._loadSessions();
+		},
+		onToggleGroup: (t) => e._toggleGroup(t),
+		onSearchChange: (t) => e._onSessionSearchChange(t),
+		onSelectSession: (t) => void e._selectSession(t),
+		onNewSession: () => {
+			e._activeSessionId = "", e._readOnlyActive = !1, e._messages = [];
+		},
+		onMobileBack: () => e._activeSessionId = "",
+		onPinSession: (t, n) => void e._sessionAction("pin", t, { pinned: n }),
+		onRenameSession: (t, n) => {
+			let r = globalThis.prompt?.("Rename conversation", n)?.trim();
+			r && r !== n && e._sessionAction("rename", t, { title: r });
+		},
+		onDeleteSession: (t) => void e._sessionAction("delete", t),
+		onCompactSession: (t) => void e._compactSession(t),
+		messages: e._messages,
+		draft: e._chatDraft,
+		sending: e._chatSending,
+		onDraftChange: (t) => e._chatDraft = t,
+		onSend: () => void e._sendPrompt(),
+		cleanupOpen: e._cleanupOpen,
+		cleanupBusy: e._cleanupBusy,
+		cleanupIngestPgvector: e._cleanupIngestPgvector,
+		cleanupResult: e._cleanupResult,
+		onToggleCleanup: () => e._cleanupOpen = !e._cleanupOpen,
+		onToggleCleanupIngest: (t) => e._cleanupIngestPgvector = t,
+		onRunCleanup: (t) => void e._runCleanup(t),
+		cliVersion: t?.version
+	}) : e._tab === "quotapool" ? nb({
+		instance: t,
+		fleet: e._snap?.fleet,
+		loaded: !!e._snap,
+		subTab: e._quotaSubTab,
+		onSubTabChange: (t) => {
+			e._quotaSubTab = t, t === "usage" && (e._loadQuotaNap("status"), e._loadUsage());
+		},
+		status: e._quotanap,
+		usage: e._usage,
+		quotanapLoading: e._quotanapLoading,
+		busy: e._busy,
+		filter: e._poolFilter,
+		sort: e._poolSort,
+		query: e._poolQuery,
+		switchingEmail: e._switchingEmail,
+		onFilterChange: (t) => e._poolFilter = t,
+		onSortChange: (t) => e._poolSort = t,
+		onQueryChange: (t) => e._poolQuery = t,
+		onRefreshQuota: () => void e._refreshQuota(t?.entry_id),
+		onAddAccount: () => void e._openOAuthModal(),
+		onSwitchAccount: (t) => void e._switchAccount(t),
+		onLogoutAccount: (t) => void e._logoutAccount(t),
+		onRecheckTos: (t, n) => void e._recheckTos(t, n),
+		onSetTier: (t, n) => void e._setAccountTier(t, n),
+		onQuotaAction: (t) => void e._loadQuotaNap(t),
+		onRefreshUsage: () => void e._loadUsage(),
+		onExportUsage: () => e._exportUsage()
+	}) : e._tab === "scrum" ? w`<agy-scrum-tab .hass=${e.hass}></agy-scrum-tab>` : e._tab === "admin" ? m3({
+		loaded: !!e._snap,
+		instances: e._snap?.instances ?? [],
+		selected: t,
+		settings: e._adminSettings,
+		loading: e._adminLoading,
+		saving: e._adminSaving,
+		busy: e._busy,
+		error: e._adminError,
+		renameDraft: e._adminRenameDraft,
+		cliJson: e._adminCliJson,
+		mcpName: e._adminMcpName,
+		mcpType: e._adminMcpType,
+		mcpTarget: e._adminMcpTarget,
+		onSelectNode: (t) => void e._loadAdminSettings(t),
+		onReload: () => void e._loadAdminSettings(t?.entry_id),
+		onRenameDraft: (t) => e._adminRenameDraft = t,
+		onRenameSave: () => void e._renameNode(t?.entry_id),
+		onToggleCluster: (n) => void e._saveAdminSettings({ cluster_enabled: n }, t?.entry_id),
+		onTogglePrimary: (n) => void e._saveAdminSettings({ is_primary_node: n }, t?.entry_id),
+		onForceQuota: (t) => void e._forceQuotaProbe(t),
+		onSwitchAccount: (t) => void e._switchAccount(t),
+		onSyncCluster: () => void e._clusterSyncTokens(),
+		onRebalanceCluster: () => void e._clusterRebalance(),
+		onCliJsonChange: (t) => e._adminCliJson = t,
+		onSaveCliField: (n) => void e._saveAdminSettings({ agy_settings: n }, t?.entry_id),
+		onSaveCliJson: () => {
+			try {
+				let n = JSON.parse(e._adminCliJson || "{}");
+				e._saveAdminSettings({ agy_settings: n }, t?.entry_id);
+			} catch {
+				e._err = "Invalid CLI settings JSON.";
+			}
+		},
+		onAction: (n, r) => void e._runAdminAction(n, r, t?.entry_id),
+		onMcpField: (t, n) => {
+			t === "name" ? e._adminMcpName = n : t === "type" ? e._adminMcpType = n === "stdio" ? "stdio" : "http" : e._adminMcpTarget = n;
+		},
+		onAddMcp: () => {
+			let n = e._adminMcpTarget.trim();
+			e._runAdminAction("mcp_add", {
+				name: e._adminMcpName.trim(),
+				type: e._adminMcpType,
+				target: n
+			}, t?.entry_id), e._adminMcpName = "", e._adminMcpTarget = "";
+		},
+		onOsCheck: (t) => void e._checkOsUpdates(t),
+		onOsInstall: (t) => void e._installOsUpdates(t),
+		onOsSkip: (t, n) => void e._skipOsUpdates(t, n),
+		providersStatus: e._providersStatus,
+		onSyncProviders: (t) => void e._syncProviders(t)
+	}) : e._tab === "diagnostics" ? ab(e) : w`
+                      <div class="ha-subtabs">
+                        <button class="ha-subtab ${e._sysTab === "config" ? "active" : ""}" @click=${() => e._openSystem("config")}>
+                          Integration Config
+                        </button>
+                        <button class="ha-subtab ${e._sysTab === "about" ? "active" : ""}" @click=${() => e._openSystem("about")}>
+                          About & Credits
+                        </button>
+                      </div>
+                      ${e._sysTab === "config" ? m1(c2.domain, e._cfg, (t, n) => {
+		let r = {
+			...e._cfg.values,
+			[t]: n
+		};
+		e._cfg = {
+			...e._cfg,
+			values: r,
+			dirty: p_(e._cfg.initialValues, r)
+		};
+	}, () => void e._saveConfig(), (t) => void e._loadConfig(t), e, {
+		meta: c2,
+		hass: e.hass,
+		locale: e.hass?.locale?.language?.toLowerCase().startsWith("de") || e.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
+		onToggleInfo: (t) => e._cfg = {
+			...e._cfg,
+			openInfoKeys: {
+				...e._cfg.openInfoKeys,
+				[t]: !e._cfg.openInfoKeys?.[t]
+			}
+		},
+		onToggleSecret: (t) => e._cfg = {
+			...e._cfg,
+			revealedSecrets: {
+				...e._cfg.revealedSecrets,
+				[t]: !e._cfg.revealedSecrets?.[t]
+			}
+		},
+		onSelectMenu: (t) => void e._saveConfig({ next_step_id: t }),
+		onBackStep: () => void e._loadConfig(e._cfg.selectedEntryId),
+		onOpenReadme: (t) => {
+			e._about = {
+				...e._about,
+				subTab: "readme",
+				readmeSectionId: t
+			}, e._openSystem("about");
+		},
+		onReloadEntry: (t) => void e._reloadEntry(t),
+		onNavigateHa: (e) => ro(e),
+		onCopyDeepLink: (e) => {
+			navigator.clipboard?.writeText(e);
+		}
+	}) : ls(c2, e._about, (t) => {
+		e._about = {
+			...e._about,
+			...t
+		}, uo({
+			tab: "system",
+			sysTab: "about",
+			aboutSubTab: e._about.subTab,
+			readmeSectionId: e._about.readmeSectionId
+		}), t.subTab === "issues" && !e._about.issues && !e._about.issuesLoading && e._loadIssues();
+	}, () => void e._loadIssues(), {
+		locale: e.hass?.locale?.language?.toLowerCase().startsWith("de") || e.hass?.language?.toLowerCase().startsWith("de") ? "de" : "en",
+		onNavigateHa: (e) => ro(e),
+		onCopyText: (e) => {
+			navigator.clipboard?.writeText(e);
+		},
+		onOpenSettings: () => e._openSystem("config")
+	})}
+                    `}
+    </div>
+    ${so(o, e._tab === "system" ? "overview" : e._tab, (t) => {
+		e._tab = t, e._scrollChrome?.reveal(), t === "quotapool" && (e._loadQuotaNap("status"), e._loadUsage()), t === "admin" && e._loadAdminSettings(), t === "chat" && e._chatSubTab === "builtin" && e._loadSessions();
+	}, "Antigravity sections", {
+		active: e._tab === "system",
+		label: "Config & About",
+		onClick: () => {
+			e._scrollChrome?.reveal(), e._openSystem(e._sysTab);
+		}
+	})}
+    ${g6(e, t)}
+  `;
+}
+// panel/src/panel-fleet-actions.ts
+function sb() {
+	return {
+		needs_input: 0,
+		waiting_approval: 0,
+		blocked_quota: 0,
+		error: 0,
+		running: 0,
+		done: 0,
+		idle: 0,
+		archived: 0,
+		total: 0
+	};
+}
+function cb(e) {
+	let t = sb();
+	for (let n of e) n.archived || n.triage_state === "archived" ? t.archived += 1 : t.total += 1, n.triage_state in t && n.triage_state !== "archived" && (t[n.triage_state] += 1);
+	return t;
+}
+async function lb(e, t) {
+	if (e.hass) {
+		e._fleetLoading = !0;
+		try {
+			let t = await e.hass.callWS({
+				type: "agy_headless/fleet_sessions",
+				include_archived: !0,
+				limit: 200
+			}), n = Array.isArray(t?.sessions) ? t.sessions : [];
+			e._fleetSessions = n, e._fleetCounts = t?.counts ?? cb(n);
+		} catch {
+			await t(e);
+			let n = (e._sessions || []).map((t) => ({
+				session_id: t.id,
+				id: t.id,
+				source: "agy",
+				node_entry_id: e._activeInst?.entry_id ?? "",
+				node_name: e._activeInst?.name ?? "",
+				project: t.group ?? "",
+				title: t.title,
+				triage_state: "idle",
+				summary_1l: t.subtitle ?? "",
+				summary_source: "local_heuristic",
+				pinned: t.pinned,
+				child_session_ids: []
+			}));
+			e._fleetSessions = n, e._fleetCounts = cb(n);
+		} finally {
+			e._fleetLoading = !1;
+		}
+	}
+}
+async function ub(e) {
+	let t = e.hass?.connection?.subscribeMessage;
+	if (!(!t || e._fleetUnsub || e._fleetSubscribing || e._disposed)) {
+		e._fleetSubscribing = !0;
+		try {
+			let n = await t((t) => {
+				if (t?.type === "fleet_sessions_delta" && t?.session?.session_id) {
+					let n = t.session, r = e._fleetSessions ?? [], i = r.findIndex((e) => e.session_id === n.session_id && (!n.node_entry_id || e.node_entry_id === n.node_entry_id)), a = i >= 0 ? [
+						...r.slice(0, i),
+						n,
+						...r.slice(i + 1)
+					] : [n, ...r];
+					e._fleetSessions = a, e._fleetCounts = t.counts ?? cb(a);
+				}
+			}, { type: "agy_headless/subscribe_fleet" });
+			e._disposed ? (n?.(), e._fleetUnsub = void 0) : e._fleetUnsub = n;
+		} catch {
+			e._fleetUnsub = void 0;
+		} finally {
+			e._fleetSubscribing = !1;
+		}
+	}
+}
+async function db(e, t, n, r) {
+	if (e.hass) try {
+		let i = await e.hass.callWS({
+			type: "agy_headless/answer_session",
+			session_id: t.session_id,
+			entry_id: t.node_entry_id || e._activeInst?.entry_id,
+			source: t.source,
+			...n
+		});
+		i?.ok === !1 ? e._err = i.error || "Answer failed." : await r(e);
+	} catch (t) {
+		e._err = t instanceof Error ? t.message : String(t);
+	}
+}
+async function fb(e, t, n, r, i) {
+	if (e.hass && (n !== "delete" || globalThis.confirm?.("Delete this session?"))) try {
+		let a = await e.hass.callWS({
+			type: "agy_headless/session_lifecycle",
+			session_id: t.session_id,
+			action: n,
+			entry_id: t.node_entry_id || e._activeInst?.entry_id,
+			source: t.source,
+			...r
+		});
+		a?.ok === !1 ? e._err = a.error || `Action ${n} failed.` : await i(e);
+	} catch (t) {
+		e._err = t instanceof Error ? t.message : String(t);
+	}
+}
 // panel/src/panel-chat-actions.ts
-async function ib(e) {
+async function pb(e) {
 	let t = e._activeInst, n = e._chatDraft.trim();
 	if (!e.hass || !t || !n || e._chatSending) return;
 	let r = (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
@@ -15415,7 +15558,7 @@ async function ib(e) {
 			});
 			if (r?.ok === !1) throw Error(r.error || "Answer failed");
 			s = String(r?.output || r?.response || "");
-		} else if (a && (!o || o.source === "agy")) {
+		} else if (a && !e._readOnlyActive && (!o || o.source === "agy")) {
 			let r = await e.hass.callWS({
 				type: "agy_headless/send_prompt",
 				entry_id: o?.node_entry_id || t.entry_id,
@@ -15451,7 +15594,7 @@ async function ib(e) {
 	}
 }
 // panel/src/panel-session-actions.ts
-async function ab(e, t) {
+async function mb(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) {
 		e._sessionsLoading = !0;
@@ -15481,110 +15624,23 @@ async function ab(e, t) {
 		}
 	}
 }
-function ob() {
-	return {
-		needs_input: 0,
-		waiting_approval: 0,
-		blocked_quota: 0,
-		error: 0,
-		running: 0,
-		done: 0,
-		idle: 0,
-		archived: 0,
-		total: 0
-	};
+function hb(e) {
+	return lb(e, mb);
 }
-function sb(e) {
-	let t = ob();
-	for (let n of e) n.archived || n.triage_state === "archived" ? t.archived += 1 : t.total += 1, n.triage_state in t && n.triage_state !== "archived" && (t[n.triage_state] += 1);
-	return t;
+function gb(e, t, n) {
+	return db(e, t, n, hb);
 }
-async function cb(e) {
-	if (e.hass) {
-		e._fleetLoading = !0;
-		try {
-			let t = await e.hass.callWS({
-				type: "agy_headless/fleet_sessions",
-				include_archived: !0,
-				limit: 200
-			}), n = Array.isArray(t?.sessions) ? t.sessions : [];
-			e._fleetSessions = n, e._fleetCounts = t?.counts ?? sb(n);
-		} catch {
-			await ab(e);
-			let t = (e._sessions || []).map((t) => ({
-				session_id: t.id,
-				id: t.id,
-				source: "agy",
-				node_entry_id: e._activeInst?.entry_id ?? "",
-				node_name: e._activeInst?.name ?? "",
-				project: t.group ?? "",
-				title: t.title,
-				triage_state: "idle",
-				summary_1l: t.subtitle ?? "",
-				summary_source: "local_heuristic",
-				pinned: t.pinned,
-				child_session_ids: []
-			}));
-			e._fleetSessions = t, e._fleetCounts = sb(t);
-		} finally {
-			e._fleetLoading = !1;
-		}
-	}
+function _b(e, t, n, r) {
+	return fb(e, t, n, r, hb);
 }
-async function lb(e) {
-	let t = e.hass?.connection?.subscribeMessage;
-	if (t && !e._fleetUnsub) try {
-		e._fleetUnsub = await t((t) => {
-			if (t?.type === "fleet_sessions_delta" && t?.session?.session_id) {
-				let n = t.session, r = e._fleetSessions ?? [], i = r.findIndex((e) => e.session_id === n.session_id), a = i >= 0 ? [
-					...r.slice(0, i),
-					n,
-					...r.slice(i + 1)
-				] : [n, ...r];
-				e._fleetSessions = a, e._fleetCounts = t.counts ?? sb(a);
-			}
-		}, { type: "agy_headless/subscribe_fleet" });
-	} catch {
-		e._fleetUnsub = void 0;
-	}
-}
-async function ub(e, t, n) {
-	if (e.hass) try {
-		let r = await e.hass.callWS({
-			type: "agy_headless/answer_session",
-			session_id: t.session_id,
-			entry_id: t.node_entry_id || e._activeInst?.entry_id,
-			source: t.source,
-			...n
-		});
-		r?.ok === !1 ? e._err = r.error || "Answer failed." : await cb(e);
-	} catch (t) {
-		e._err = t instanceof Error ? t.message : String(t);
-	}
-}
-async function db(e, t, n, r) {
-	if (e.hass) try {
-		let i = await e.hass.callWS({
-			type: "agy_headless/session_lifecycle",
-			session_id: t.session_id,
-			action: n,
-			entry_id: t.node_entry_id || e._activeInst?.entry_id,
-			source: t.source,
-			...r
-		});
-		i?.ok === !1 ? e._err = i.error || `Action ${n} failed.` : await cb(e);
-	} catch (t) {
-		e._err = t instanceof Error ? t.message : String(t);
-	}
-}
-async function fb(e, t, n) {
+async function e8(e, t, n) {
 	if (e._activeSessionId = t, n && n !== "agy") {
 		let r = (e._fleetSessions ?? []).find((e) => e.session_id === t);
-		e._readOnlyActive = !0, e._historyLoading = !1, e._messages = r?.summary ? [{
+		e._readOnlyActive = !0, e._historyLoading = !1, e._messages = r?.summary_1l ? [{
 			id: `f-${t}`,
 			role: "assistant",
 			author: n,
-			text: r.summary,
+			text: r.summary_1l,
 			timestamp: ""
 		}] : [];
 		return;
@@ -15610,7 +15666,7 @@ async function fb(e, t, n) {
 		e._historyLoading = !1;
 	}
 }
-async function pb(e, t, n, r) {
+async function t8(e, t, n, r) {
 	let i = e._activeInst;
 	if (e.hass && i && (t !== "delete" || globalThis.confirm?.("Delete this conversation?"))) try {
 		let a = await e.hass.callWS({
@@ -15625,7 +15681,7 @@ async function pb(e, t, n, r) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function mb(e, t) {
+async function n8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t && !e._switchingEmail) {
 		e._switchingEmail = t, e._err = "", e._setBusyAction?.({
@@ -15656,7 +15712,7 @@ async function mb(e, t) {
 		}
 	}
 }
-async function hb(e, t) {
+async function r8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t && globalThis.confirm?.(`Remove Google account ${t} from ${n.name}?`)) {
 		e._switchingEmail = t, e._err = "";
@@ -15674,7 +15730,7 @@ async function hb(e, t) {
 		}
 	}
 }
-async function gb(e) {
+async function i8(e) {
 	let t = e._activeInst;
 	if (e.hass && t) {
 		e._busy = !0;
@@ -15692,7 +15748,7 @@ async function gb(e) {
 		}
 	}
 }
-async function _b(e, t) {
+async function a8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) try {
 		let r = await e.hass.callWS({
@@ -15705,7 +15761,7 @@ async function _b(e, t) {
 		e._err = t instanceof Error ? t.message : String(t);
 	}
 }
-async function e8(e) {
+async function o8(e) {
 	let t = e._activeInst;
 	if (e.hass && t) try {
 		let n = await e.hass.callWS({
@@ -15715,11 +15771,11 @@ async function e8(e) {
 		n?.summary && (e._usage = n.summary);
 	} catch {}
 }
-function t8(e) {
+function s8(e) {
 	let t = new Blob([JSON.stringify(e._usage ?? {}, null, 2)], { type: "application/json" }), n = URL.createObjectURL(t), r = document.createElement("a");
 	r.href = n, r.download = `antigravity-usage-${e._activeInst?.name || "node"}.json`, r.click(), URL.revokeObjectURL(n);
 }
-async function n8(e) {
+async function c8(e) {
 	let t = e._activeInst;
 	if (e.hass && t) {
 		e._oauthOpen = !0, e._oauthError = "", e._oauthUrl = "", e._oauthCode = "", e._oauthStatus = "Generating Google OAuth sign-in link…", e._oauthBusy = !0;
@@ -15737,7 +15793,7 @@ async function n8(e) {
 		}
 	}
 }
-async function r8(e) {
+async function l8(e) {
 	let t = e._activeInst, n = e._oauthCode.trim();
 	if (e.hass && t && n) {
 		e._oauthBusy = !0, e._oauthError = "";
@@ -15756,7 +15812,7 @@ async function r8(e) {
 		}
 	}
 }
-async function i8(e, t) {
+async function u8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n) {
 		e._quotanapLoading = !0;
@@ -15770,7 +15826,7 @@ async function i8(e, t) {
 				...r.status,
 				offline: r.offline,
 				error: r.error
-			} : r, t === "checkpoint" && (e._msg = "QuotaNap checkpoint saved."), t === "poll" && (e._msg = "QuotaNap poll completed.");
+			} : r, r?.ok === !1 || r?.error || r?.offline ? e._err = `QuotaNap ${t} failed: ${r?.error || "offline"}` : (t === "checkpoint" && (e._msg = "QuotaNap checkpoint saved."), t === "poll" && (e._msg = "QuotaNap poll completed."));
 		} catch (t) {
 			e._err = t instanceof Error ? t.message : String(t);
 		} finally {
@@ -15778,7 +15834,7 @@ async function i8(e, t) {
 		}
 	}
 }
-async function a8(e, t) {
+async function d8(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -15793,7 +15849,7 @@ async function a8(e, t) {
 		}
 	}
 }
-async function o8(e, t) {
+async function f8(e, t) {
 	if (e.hass) {
 		e._busy = !0, e._err = "";
 		try {
@@ -15805,7 +15861,7 @@ async function o8(e, t) {
 		}
 	}
 }
-async function s8(e, t) {
+async function p8(e, t) {
 	let n = e._activeInst;
 	if (e.hass && n && t) {
 		e._busy = !0, e._err = "";
@@ -15824,7 +15880,7 @@ async function s8(e, t) {
 	}
 }
 // panel/src/panel-styles.ts
-var c8 = [
+var m8 = [
 	uv,
 	no,
 	ts,
@@ -15834,7 +15890,7 @@ var c8 = [
 	f_,
 	py,
 	...o_,
-	t4,
+	l4,
 	o`
     .agy-badge-dim { opacity: 0.7; margin-left: 4px; }
     .agy-dim { opacity: 0.8; }
@@ -16102,13 +16158,13 @@ var c8 = [
     .cc-input { flex: 1; resize: vertical; }
     .cc-icon-btn.is-recording { border-color: var(--error-color, #ef4444); color: var(--error-color, #ef4444); }
   `
-], l8 = class extends k {
+], h8 = class extends k {
 	constructor(...e) {
-		super(...e), this._tab = "overview", this._chatSubTab = "fleet", this._fleetSessions = [], this._fleetCounts = ob(), this._fleetLoading = !1, this._fleetTriageFilter = "all", this._fleetSourceFilter = "all", this._fleetNodeFilter = "", this._expandedSwarms = /* @__PURE__ */ new Set(), this._dictating = !1, this._toastTimer = new i4(), this._busyAction = null, this._quotaSubTab = "pool", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
+		super(...e), this._tab = "overview", this._chatSubTab = "fleet", this._fleetSessions = [], this._fleetCounts = sb(), this._fleetLoading = !1, this._fleetTriageFilter = "all", this._fleetSourceFilter = "all", this._fleetNodeFilter = "", this._expandedSwarms = /* @__PURE__ */ new Set(), this._dictating = !1, this._fleetSubscribing = !1, this._stateSubscribing = !1, this._initialLoadAttempted = !1, this._disposed = !1, this._toastTimer = new f4(), this._busyAction = null, this._quotaSubTab = "pool", this._sysTab = "config", this._selectedEntryId = "", this._sessions = [], this._activeSessionId = "", this._sessionSearch = "", this._sessionsLoading = !1, this._sessionsTotal = 0, this._sessionsEmptyCount = 0, this._showEmptySessions = !1, this._collapsedGroups = /* @__PURE__ */ new Set(), this._historyLoading = !1, this._readOnlyActive = !1, this._cleanupOpen = !1, this._cleanupBusy = !1, this._cleanupIngestPgvector = !1, this._cleanupResult = "", this._usage = null, this._switchingEmail = "", this._modelsInfo = {}, this._settingsInfo = {}, this._cmdOpen = !1, this._cmdQuery = "", this._oauthOpen = !1, this._oauthStatus = "", this._oauthUrl = "", this._oauthCode = "", this._oauthError = "", this._oauthBusy = !1, this._onKeyDown = (e) => {
 			(e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && (e.preventDefault(), this._cmdOpen = !this._cmdOpen, this._cmdQuery = "");
 		}, this._about = {
 			subTab: "overview",
-			readmeSectionId: e2.readmeSections[0]?.id ?? "overview"
+			readmeSectionId: c2.readmeSections[0]?.id ?? "overview"
 		}, this._cfg = { values: {} }, this._quotanapLoading = !1, this._chatDraft = "", this._chatSending = !1, this._messages = [], this._busy = !1, this._msg = "", this._err = "", this._poolFilter = "all", this._poolSort = "priority", this._poolQuery = "", this._adminSettings = null, this._providersStatus = null, this._adminLoading = !1, this._adminSaving = !1, this._adminError = "", this._adminRenameDraft = "", this._adminCliJson = "{}", this._adminMcpName = "", this._adminMcpType = "http", this._adminMcpTarget = "";
 	}
 	get _activeInst() {
@@ -16119,23 +16175,23 @@ var c8 = [
 		this._tab = "system", this._sysTab = e, e === "config" && this.hass && !this._cfg.entries && !this._cfg.loading && this._loadConfig(), e === "about" && this._about.subTab === "issues" && !this._about.issues && !this._about.issuesLoading && this._loadIssues();
 	}
 	_loadConfig(e) {
-		return o4(this, e);
+		return m4(this, e);
 	}
 	_saveConfig(e) {
-		return s4(this, e);
+		return h4(this, e);
 	}
 	_runCleanup(e) {
-		return c4(this, e);
+		return g4(this, e);
 	}
 	_reloadEntry(e) {
-		return l4(this, e);
+		return _4(this, e);
 	}
 	_loadIssues() {
-		return u4(this);
+		return e3(this);
 	}
 	connectedCallback() {
-		super.connectedCallback(), this.setAttribute("data-faserf-eco", "ha"), globalThis.window?.addEventListener("keydown", this._onKeyDown);
-		let e = co(e2.panelConfig);
+		super.connectedCallback(), this._disposed = !1, this.setAttribute("data-faserf-eco", "ha"), globalThis.window?.addEventListener("keydown", this._onKeyDown);
+		let e = co(c2.panelConfig);
 		e.tab === "system" && (this._tab = "system", this._sysTab = e.sysTab, this._preferredEntryId = e.entryId), this._scrollChrome = new fo(this), this._scrollChrome.attach(), this._silentRefresh = new dv({
 			intervalMs: 6e4,
 			load: async (e) => {
@@ -16145,10 +16201,10 @@ var c8 = [
 		}), this._silentRefresh.start();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), globalThis.window?.removeEventListener("keydown", this._onKeyDown), this._searchTimer &&= (globalThis.clearTimeout(this._searchTimer), void 0), this._scrollChrome?.detach(), this._silentRefresh?.stop(), this._fleetUnsub?.(), this._fleetUnsub = void 0, this._stateUnsub?.(), this._stateUnsub = void 0, this._toastTimer.clear(), o2(this, null);
+		super.disconnectedCallback(), this._disposed = !0, globalThis.window?.removeEventListener("keydown", this._onKeyDown), this._searchTimer &&= (globalThis.clearTimeout(this._searchTimer), void 0), this._scrollChrome?.detach(), this._silentRefresh?.stop(), this._fleetUnsub?.(), this._fleetUnsub = void 0, this._stateUnsub?.(), this._stateUnsub = void 0, this._toastTimer.clear(), m2(this, null);
 	}
 	willUpdate(e) {
-		e.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading && this._loadConfig(this._preferredEntryId), e.has("hass") && this.hass && !this._snap && !this._busy && (this._load(!1), this._loadFleetSessions(), lb(this), a4(this));
+		e.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading && this._loadConfig(this._preferredEntryId), e.has("hass") && this.hass && !this._initialLoadAttempted && !this._snap && !this._busy && (this._initialLoadAttempted = !0, this._load(!1), this._loadFleetSessions(), ub(this), p4(this));
 	}
 	_showToast(e, t = "ok") {
 		t === "err" ? (this._err = e, this._msg = "") : (this._msg = e, this._err = ""), this._toastTimer.show(() => {
@@ -16156,19 +16212,19 @@ var c8 = [
 		}, void 0, t);
 	}
 	_setBusyAction(e) {
-		o2(this, e);
+		m2(this, e);
 	}
 	_load(e = !1) {
-		return d4(this, e);
+		return t3(this, e);
 	}
 	_loadFleetSessions() {
-		return cb(this);
+		return hb(this);
 	}
 	_answerFleet(e, t) {
-		return ub(this, e, t);
+		return gb(this, e, t);
 	}
 	_fleetLifecycle(e, t) {
-		return db(this, e, t);
+		return _b(this, e, t);
 	}
 	_toggleSwarm(e) {
 		let t = new Set(this._expandedSwarms);
@@ -16184,10 +16240,10 @@ var c8 = [
 		}, t.onend = () => this._dictating = !1, t.onerror = () => this._dictating = !1, t.start();
 	}
 	_loadSessions(e) {
-		return ab(this, e);
+		return mb(this, e);
 	}
 	_selectSession(e, t) {
-		return fb(this, e, t);
+		return e8(this, e, t);
 	}
 	_onSessionSearchChange(e) {
 		this._sessionSearch = e, this._searchTimer && globalThis.clearTimeout(this._searchTimer), this._searchTimer = globalThis.setTimeout(() => void this._loadSessions(e), 250);
@@ -16197,108 +16253,108 @@ var c8 = [
 		t.has(e) ? t.delete(e) : t.add(e), this._collapsedGroups = t;
 	}
 	_sessionAction(e, t, n) {
-		return pb(this, e, t, n);
+		return t8(this, e, t, n);
 	}
 	_switchAccount(e) {
-		return mb(this, e);
+		return n8(this, e);
 	}
 	_logoutAccount(e) {
-		return hb(this, e);
+		return r8(this, e);
 	}
 	_forceUpdateAgy() {
-		return gb(this);
+		return i8(this);
 	}
 	_updateRuntimeSetting(e) {
-		return _b(this, e);
-	}
-	_loadUsage() {
-		return e8(this);
-	}
-	_exportUsage() {
-		t8(this);
-	}
-	_openOAuthModal() {
-		return n8(this);
-	}
-	_submitOAuthCode() {
-		return r8(this);
-	}
-	_loadQuotaNap(e) {
-		return i8(this, e);
-	}
-	_refreshQuota(e) {
 		return a8(this, e);
 	}
+	_loadUsage() {
+		return o8(this);
+	}
+	_exportUsage() {
+		s8(this);
+	}
+	_openOAuthModal() {
+		return c8(this);
+	}
+	_submitOAuthCode() {
+		return l8(this);
+	}
+	_loadQuotaNap(e) {
+		return u8(this, e);
+	}
+	_refreshQuota(e) {
+		return d8(this, e);
+	}
 	_restartInstance(e) {
-		return o8(this, e);
+		return f8(this, e);
 	}
 	_compactSession(e) {
-		return s8(this, e);
+		return p8(this, e);
 	}
 	_sendPrompt() {
-		return ib(this);
+		return pb(this);
 	}
 	_cycleTheme() {
 		let e = cv(), t = av[(av.findIndex((t) => t.id === e) + 1) % av.length];
 		t && (lv(t.id, this), this.requestUpdate());
 	}
 	_clusterSyncTokens() {
-		return f4(this);
+		return n3(this);
 	}
 	_clusterRebalance() {
-		return p4(this);
+		return r3(this);
 	}
 	_clusterSwitchNode(e) {
-		return m4(this, e);
+		return i3(this, e);
 	}
 	_loadAdminSettings(e) {
-		return n2(this, e);
+		return u2(this, e);
 	}
 	_renameNode(e, t) {
-		return r2(this, e, t);
-	}
-	_saveAdminSettings(e, t) {
-		return i2(this, e, t);
-	}
-	_runAdminAction(e, t = {}, n) {
-		return a2(this, e, t, n);
-	}
-	_forceQuotaProbe(e) {
-		return f2(this, e);
-	}
-	_refreshNode(e) {
-		return s2(this, e);
-	}
-	_refreshAllNodes(e = !1) {
-		return c2(this, e);
-	}
-	_setNodePriority(e, t) {
-		return l2(this, e, t);
-	}
-	_setAccountTier(e, t) {
-		return u2(this, e, t);
-	}
-	_recheckTos(e, t = !1) {
 		return d2(this, e, t);
 	}
-	_checkOsUpdates(e) {
-		return p2(this, e);
+	_saveAdminSettings(e, t) {
+		return f2(this, e, t);
 	}
-	_installOsUpdates(e) {
-		return m2(this, e);
+	_runAdminAction(e, t = {}, n) {
+		return p2(this, e, t, n);
 	}
-	_skipOsUpdates(e, t = !1) {
-		return h2(this, e, t);
+	_forceQuotaProbe(e) {
+		return n4(this, e);
 	}
-	_loadProvidersStatus(e, t = !1) {
-		return g2(this, e, t);
+	_refreshNode(e) {
+		return h2(this, e);
 	}
-	_syncProviders(e, t = !1) {
+	_refreshAllNodes(e = !1) {
+		return g2(this, e);
+	}
+	_setNodePriority(e, t) {
 		return _2(this, e, t);
 	}
-	render() {
-		return rb(this);
+	_setAccountTier(e, t) {
+		return e4(this, e, t);
 	}
-}, $ = (l8.styles = c8, l8);
+	_recheckTos(e, t = !1) {
+		return t4(this, e, t);
+	}
+	_checkOsUpdates(e) {
+		return r4(this, e);
+	}
+	_installOsUpdates(e) {
+		return i4(this, e);
+	}
+	_skipOsUpdates(e, t = !1) {
+		return a4(this, e, t);
+	}
+	_loadProvidersStatus(e, t = !1) {
+		return o4(this, e, t);
+	}
+	_syncProviders(e, t = !1) {
+		return s4(this, e, t);
+	}
+	render() {
+		return ob(this);
+	}
+}, $ = (h8.styles = m8, h8);
 Z([A({ attribute: !1 })], $.prototype, "hass", void 0), Z([j()], $.prototype, "_tab", void 0), Z([j()], $.prototype, "_chatSubTab", void 0), Z([j()], $.prototype, "_fleetSessions", void 0), Z([j()], $.prototype, "_fleetCounts", void 0), Z([j()], $.prototype, "_fleetLoading", void 0), Z([j()], $.prototype, "_fleetTriageFilter", void 0), Z([j()], $.prototype, "_fleetSourceFilter", void 0), Z([j()], $.prototype, "_fleetNodeFilter", void 0), Z([j()], $.prototype, "_expandedSwarms", void 0), Z([j()], $.prototype, "_dictating", void 0), Z([j()], $.prototype, "_busyAction", void 0), Z([j()], $.prototype, "_quotaSubTab", void 0), Z([j()], $.prototype, "_sysTab", void 0), Z([j()], $.prototype, "_selectedEntryId", void 0), Z([j()], $.prototype, "_sessions", void 0), Z([j()], $.prototype, "_activeSessionId", void 0), Z([j()], $.prototype, "_sessionSearch", void 0), Z([j()], $.prototype, "_sessionsLoading", void 0), Z([j()], $.prototype, "_sessionsTotal", void 0), Z([j()], $.prototype, "_sessionsEmptyCount", void 0), Z([j()], $.prototype, "_showEmptySessions", void 0), Z([j()], $.prototype, "_collapsedGroups", void 0), Z([j()], $.prototype, "_historyLoading", void 0), Z([j()], $.prototype, "_readOnlyActive", void 0), Z([j()], $.prototype, "_cleanupOpen", void 0), Z([j()], $.prototype, "_cleanupBusy", void 0), Z([j()], $.prototype, "_cleanupIngestPgvector", void 0), Z([j()], $.prototype, "_cleanupResult", void 0), Z([j()], $.prototype, "_usage", void 0), Z([j()], $.prototype, "_switchingEmail", void 0), Z([j()], $.prototype, "_modelsInfo", void 0), Z([j()], $.prototype, "_settingsInfo", void 0), Z([j()], $.prototype, "_cmdOpen", void 0), Z([j()], $.prototype, "_cmdQuery", void 0), Z([j()], $.prototype, "_oauthOpen", void 0), Z([j()], $.prototype, "_oauthStatus", void 0), Z([j()], $.prototype, "_oauthUrl", void 0), Z([j()], $.prototype, "_oauthCode", void 0), Z([j()], $.prototype, "_oauthError", void 0), Z([j()], $.prototype, "_oauthBusy", void 0), Z([j()], $.prototype, "_about", void 0), Z([j()], $.prototype, "_cfg", void 0), Z([j()], $.prototype, "_preferredEntryId", void 0), Z([j()], $.prototype, "_snap", void 0), Z([j()], $.prototype, "_quotanap", void 0), Z([j()], $.prototype, "_quotanapLoading", void 0), Z([j()], $.prototype, "_chatDraft", void 0), Z([j()], $.prototype, "_chatSending", void 0), Z([j()], $.prototype, "_messages", void 0), Z([j()], $.prototype, "_busy", void 0), Z([j()], $.prototype, "_msg", void 0), Z([j()], $.prototype, "_err", void 0), Z([j()], $.prototype, "_poolFilter", void 0), Z([j()], $.prototype, "_poolSort", void 0), Z([j()], $.prototype, "_poolQuery", void 0), Z([j()], $.prototype, "_adminSettings", void 0), Z([j()], $.prototype, "_providersStatus", void 0), Z([j()], $.prototype, "_adminLoading", void 0), Z([j()], $.prototype, "_adminSaving", void 0), Z([j()], $.prototype, "_adminError", void 0), Z([j()], $.prototype, "_adminRenameDraft", void 0), Z([j()], $.prototype, "_adminCliJson", void 0), Z([j()], $.prototype, "_adminMcpName", void 0), Z([j()], $.prototype, "_adminMcpType", void 0), Z([j()], $.prototype, "_adminMcpTarget", void 0), $ = Z([en("agy-headless-panel")], $);
 export { $ as AgyHeadlessPanel };

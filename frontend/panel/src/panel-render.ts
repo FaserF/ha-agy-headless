@@ -5,20 +5,15 @@ import {
   isFlowDirty,
   navigateToHaPath,
   renderAboutView,
-  renderCommandPalette,
   renderConfigView,
   renderConnectionPulse,
   renderEmptyState,
-  renderGlassModal,
   renderHaNav,
   renderHaTopBar,
-  renderHeroCard,
   renderSkeletonCards,
   renderStatusPill,
   renderThemeSwitcher,
-  renderToast,
   syncPanelUrl,
-  type CommandPaletteItem,
   type HaNavItem,
 } from "@faserf/ha-ui";
 import { renderActionBanner } from "./busy-progress";
@@ -26,6 +21,7 @@ import { renderAdminTab } from "./admin-tab";
 import { renderUnifiedChatTab } from "./chat-tab";
 import { renderClusterTab } from "./cluster-tab";
 import { renderOverviewTab } from "./overview-tab";
+import { renderPanelModals } from "./panel-render-modals";
 import { renderQuotaPoolTab } from "./quota-pool-tab";
 
 export function renderInstanceSwitcher(host: any) {
@@ -39,8 +35,17 @@ export function renderInstanceSwitcher(host: any) {
             class="ha-chip ${host._activeInst?.entry_id === i.entry_id ?"active" : ""}"
             @click=${() => {
               host._selectedEntryId = i.entry_id;
-              if (host._tab === "quotapool") void host._loadQuotaNap("status");
-              else if (host._tab === "admin") void host._loadAdminSettings(i.entry_id);
+              if (host._tab === "quotapool") {
+                void host._loadQuotaNap("status");
+                void host._loadUsage();
+              } else if (host._tab === "admin") {
+                void host._loadAdminSettings(i.entry_id);
+              } else if (host._tab === "chat" && host._chatSubTab === "builtin") {
+                host._activeSessionId = "";
+                host._messages = [];
+                host._readOnlyActive = false;
+                void host._loadSessions();
+              }
             }}
           >
             ${i.healthy ? "●" : "○"} ${i.name}
@@ -190,7 +195,12 @@ export function renderPanel(host: any) {
                 draft: host._chatDraft, sending: host._chatSending, loading: host._fleetLoading, loadingHistory: host._historyLoading, dictating: host._dictating,
                 onTriageFilter: (f) => (host._fleetTriageFilter = f), onSourceFilter: (s) => (host._fleetSourceFilter = s),
                 onNodeFilter: (n) => (host._fleetNodeFilter = n), onSearch: (q) => (host._sessionSearch = q),
-                onSelectSession: (s) => { if (s.node_entry_id) host._selectedEntryId = s.node_entry_id; void host._selectSession(s.session_id, s.source); },
+                onSelectSession: (s) => {
+                  if (s.node_entry_id && (host._snap?.instances ?? []).some((i: any) => i.entry_id === s.node_entry_id)) {
+                    host._selectedEntryId = s.node_entry_id;
+                  }
+                  void host._selectSession(s.session_id, s.source);
+                },
                 onToggleSwarm: (id) => host._toggleSwarm(id),
                 onAnswerOption: (s, idx, label) => void host._answerFleet(s, { option_indices: [idx], text: label }),
                 onApprove: (s, ok) => void host._answerFleet(s, { approve: ok }),
@@ -424,67 +434,6 @@ export function renderPanel(host: any) {
         },
       },
     )}
-    ${host._oauthOpen
-      ? renderGlassModal({
-          open: true,
-          title: "Sign in with Google",
-          onClose: () => (host._oauthOpen = false),
-          body: html`
-            <div class="ha-stack">
-              ${host._oauthStatus ? html`<div class="ha-muted">${host._oauthStatus}</div>` : nothing}
-              ${host._oauthError
-                ? html`
-                    <div class="ha-text-neg agy-fs-sm">${host._oauthError}</div>
-                    <div>
-                      <button class="ha-ui-btn" ?disabled=${host._oauthBusy} @click=${() => void host._openOAuthModal()}>
-                        Retry
-                      </button>
-                    </div>
-                  `
-                : nothing}
-              ${host._oauthUrl
-                ? html`<a class="ha-ui-btn primary" href=${host._oauthUrl} target="_blank" rel="noopener noreferrer">Open Google Sign-In ↗</a>`
-                : nothing}
-              <input
-                type="text"
-                class="ha-input full"
-                placeholder="Paste authorization code or callback URL…"
-                .value=${host._oauthCode}
-                @input=${(e: Event) => (host._oauthCode = (e.target as HTMLInputElement).value)}
-              />
-              <div class="ha-btn-row end">
-                <button class="ha-ui-btn" @click=${() => (host._oauthOpen = false)}>Cancel</button>
-                <button class="ha-ui-btn primary" ?disabled=${host._oauthBusy || !host._oauthCode.trim()} @click=${() => void host._submitOAuthCode()}>Verify & Link</button>
-              </div>
-            </div>
-          `,
-        })
-      : nothing}
-    ${renderCommandPalette({
-      open: host._cmdOpen,
-      query: host._cmdQuery,
-      onQuery: (q) => (host._cmdQuery = q),
-      onClose: () => (host._cmdOpen = false),
-      items: [
-        { id: "tab-overview", title: "Overview", group: "Navigate", run: () => (host._tab = "overview") },
-        { id: "tab-cluster", title: "Cluster Fleet Overview", group: "Navigate", run: () => (host._tab = "cluster") },
-        { id: "tab-chat", title: "Remote Workspace", group: "Navigate", run: () => { host._tab = "chat"; host._chatSubTab = "remote"; } },
-        { id: "tab-chat-builtin", title: "Built-in Chat & Sessions", group: "Navigate", run: () => { host._tab = "chat"; host._chatSubTab = "builtin"; void host._loadSessions(); } },
-        { id: "tab-accounts", title: "Quota & Pool — Accounts", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "pool"; void host._loadQuotaNap("status"); } },
-        { id: "tab-quotanap", title: "Quota & Pool — Guardrails & Usage", group: "Navigate", run: () => { host._tab = "quotapool"; host._quotaSubTab = "usage"; void host._loadQuotaNap("status"); void host._loadUsage(); } },
-        { id: "tab-scrum", title: "Scrum Board", group: "Navigate", run: () => (host._tab = "scrum") },
-        { id: "tab-admin", title: "Admin Control Center", group: "Navigate", run: () => { host._tab = "admin"; void host._loadAdminSettings(); } },
-        { id: "act-sync-tokens", title: "Sync Cluster Tokens", group: "Action", run: () => void host._clusterSyncTokens() },
-        { id: "act-rebalance", title: "Rebalance Cluster Accounts", group: "Action", run: () => void host._clusterRebalance() },
-        { id: "act-refresh", title: "Refresh Account Pool", group: "Action", run: () => void host._refreshQuota(inst?.entry_id) },
-        { id: "act-oauth", title: "Add Google Account (OAuth)", group: "Action", run: () => void host._openOAuthModal() },
-        { id: "act-poll", title: "Poll QuotaNap Now", group: "Action", run: () => void host._loadQuotaNap("poll") },
-        { id: "act-update", title: "Force Update agy CLI", group: "Action", run: () => void host._forceUpdateAgy() },
-      ] satisfies CommandPaletteItem[],
-    })}
-    ${renderToast(host._err || host._msg, host._err ? "err" : "ok", undefined, undefined, () => {
-      host._err = "";
-      host._msg = "";
-    })}
+    ${renderPanelModals(host, inst)}
   `;
 }

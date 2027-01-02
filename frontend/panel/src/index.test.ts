@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { loadSnapshot } from "./panel-actions";
+import { safeHttpUrl } from "./quota-utils";
 import "./index";
 import type { AgyHeadlessPanel } from "./index";
 import { fmtFutureCountdown, formatAccountReset } from "./quota-utils";
@@ -202,5 +204,25 @@ describe("agy-headless-panel", () => {
     expect(root.textContent).toContain("Cleanup & Archive");
 
     el.remove();
+  });
+
+  it("safeHttpUrl allows only http/https schemes", () => {
+    expect(safeHttpUrl("https://example.com/a")).toBe("https://example.com/a");
+    expect(safeHttpUrl("http://localhost:8123")).toBe("http://localhost:8123");
+    expect(safeHttpUrl("javascript:alert(1)")).toBe("");
+    expect(safeHttpUrl("data:text/html,hi")).toBe("");
+    expect(safeHttpUrl("")).toBe("");
+  });
+
+  it("loadSnapshot(silent=true) preserves existing error banner", async () => {
+    const host: any = {
+      hass: { callWS: vi.fn().mockResolvedValue({ instances: [] }) },
+      _err: "Previous error",
+      _selectedEntryId: "",
+      _tab: "overview",
+      _sessions: [],
+    };
+    await loadSnapshot(host, true);
+    expect(host._err).toBe("Previous error");
   });
 });

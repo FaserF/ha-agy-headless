@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { haUiPrimitiveStyles, haUiTokens, renderStatusPill } from "@faserf/ha-ui";
+import { safeHttpUrl } from "./quota-utils";
 import type { FleetLinks, GitHubSyncStatus, HassLike, RepoItem, ScrumTask } from "./scrum-types";
 
 @customElement("agy-scrum-tab")
@@ -46,6 +47,12 @@ export class AgyScrumTab extends LitElement {
     void this._refresh();
   }
 
+  protected updated(changed: Map<string, unknown>) {
+    if (changed.has("hass") && this.hass && !changed.get("hass") && this._tasks.length === 0 && !this._busy) {
+      void this._refresh();
+    }
+  }
+
   private async _refresh() {
     if (!this.hass) return;
     this._busy = true;
@@ -53,6 +60,7 @@ export class AgyScrumTab extends LitElement {
     try {
       const res = await this.hass.callWS<{
         offline?: boolean;
+        error?: string;
         tasks?: ScrumTask[];
         repos?: RepoItem[];
         dbBackend?: { backend?: string; db_mode?: string };
@@ -63,6 +71,7 @@ export class AgyScrumTab extends LitElement {
         pendingPermissions?: Array<{ agentId?: string; requestId?: string; task_id?: string; task_title?: string; toolName?: string }>;
       }>({ type: "agy_headless/scrum_state" });
       this._offline = Boolean(res.offline);
+      if (res.offline && res.error) this._err = String(res.error);
       this._tasks = res.tasks || [];
       this._repos = res.repos || [];
       this._dbMode = res.dbBackend?.db_mode || res.dbBackend?.backend || "sqlite";
@@ -79,15 +88,21 @@ export class AgyScrumTab extends LitElement {
     }
   }
 
-  private async _action(method: string, path: string, payload?: Record<string, unknown>) {
-    if (!this.hass) return;
+  private async _action(method: string, path: string, payload?: Record<string, unknown>): Promise<boolean> {
+    if (!this.hass) return false;
     this._busy = true;
     this._err = "";
     try {
-      await this.hass.callWS({ type: "agy_headless/scrum_action", method, path, payload });
+      const res = await this.hass.callWS<{ ok?: boolean; error?: string }>({ type: "agy_headless/scrum_action", method, path, payload });
+      if (res?.ok === false) {
+        this._err = String(res.error || "Action failed");
+        return false;
+      }
       await this._refresh();
+      return true;
     } catch (err) {
       this._err = String(err);
+      return false;
     } finally {
       this._busy = false;
     }
@@ -96,12 +111,12 @@ export class AgyScrumTab extends LitElement {
   private async _captureIdea() {
     const text = this._ideaInput.trim();
     if (!text) return;
-    this._ideaInput = "";
-    await this._action("POST", "api/scrum/ideas", { title: text.slice(0, 80), text, source: "ha_panel" });
+    const ok = await this._action("POST", "api/scrum/ideas", { title: text.slice(0, 80), text, source: "ha_panel" });
+    if (ok) this._ideaInput = "";
   }
 
   render() {
-    const cevlonBase = (this._fleetLinks.cevlon_board_url || "").replace(/\/$/, "");
+    const cevlonBase = safeHttpUrl(this._fleetLinks.cevlon_board_url).replace(/\/$/, "");
     const boardHref = cevlonBase ? `${cevlonBase}/#/scrum` : "";
     const active = this._tasks.filter((t) => ["running", "queued", "planned", "failed", "paused_quota", "in_review", "idea", "triage"].includes(t.status));
     const qTone = this._quotanapLight === "red" ? "neg" : this._quotanapLight === "yellow" ? "warn" : "pos";
@@ -127,8 +142,8 @@ export class AgyScrumTab extends LitElement {
           <div class="scrum-perm">
             <span><strong>Permission Required</strong> · ${p.task_title || p.task_id || p.agentId} (${p.toolName || "tool"})</span>
             <div class="scrum-row">
-              <button class="ha-ui-btn primary" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(p.task_id || "")}/permission`, { agent_id: p.agentId, request_id: p.requestId, allow: true })}>Approve</button>
-              <button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(p.task_id || "")}/permission`, { agent_id: p.agentId, request_id: p.requestId, allow: false })}>Deny</button>
+              <button class="ha-ui-btn primary" ?disabled=${this._busy || !p.task_id} @click=${() => p.task_id && void this._action("POST", `api/scrum/tasks/${encodeURIComponent(p.task_id)}/permission`, { agent_id: p.agentId, request_id: p.requestId, allow: true })}>Approve</button>
+              <button class="ha-ui-btn" ?disabled=${this._busy || !p.task_id} @click=${() => p.task_id && void this._action("POST", `api/scrum/tasks/${encodeURIComponent(p.task_id)}/permission`, { agent_id: p.agentId, request_id: p.requestId, allow: false })}>Deny</button>
             </div>
           </div>
         `)}
@@ -166,13 +181,13 @@ export class AgyScrumTab extends LitElement {
                   <span class="scrum-badge">${key}</span>
                   <span class="scrum-badge">${exec}</span>
                   ${t.sandbox_status ? html`<span class="scrum-badge">sbx:${t.sandbox_status}</span>` : ""}
-                  ${t.pr_url ? html`<a class="scrum-link" href=${t.pr_url} target="_blank" rel="noreferrer">PR #${t.pr_number || ""}</a>` : ""}
+                  ${safeHttpUrl(t.pr_url) ? html`<a class="scrum-link" href=${safeHttpUrl(t.pr_url)} target="_blank" rel="noreferrer">PR #${t.pr_number || ""}</a>` : ""}
                   ${boardHref ? html`<a class="scrum-link" href=${`${boardHref}/${encodeURIComponent(key)}`} target="_blank" rel="noreferrer">Open ↗</a>` : ""}
                 </div>
                 <div class="scrum-row">
-                  ${(t.status === "idea" || t.status === "triage") ? html`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(t.task_id)}/promote`, { target_status: "planned" })}>Promote</button>` : ""}
-                  ${t.status !== "running" ? html`<button class="ha-ui-btn" @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(t.task_id)}/dispatch`)}>Run</button>` : ""}
-                  ${t.status !== "done" ? html`<button class="ha-ui-btn" @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(t.task_id)}`, { status: "done" })}>Done</button>` : ""}
+                  ${(t.status === "idea" || t.status === "triage") ? html`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(t.task_id)}/promote`, { target_status: "planned" })}>Promote</button>` : ""}
+                  ${t.status !== "running" ? html`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("POST", `api/scrum/tasks/${encodeURIComponent(t.task_id)}/dispatch`)}>Run</button>` : ""}
+                  ${t.status !== "done" ? html`<button class="ha-ui-btn" ?disabled=${this._busy} @click=${() => void this._action("PUT", `api/scrum/tasks/${encodeURIComponent(t.task_id)}`, { status: "done" })}>Done</button>` : ""}
                 </div>
               </div>
             `;

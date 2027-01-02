@@ -32,8 +32,12 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
   const s = opts.status;
   const u = opts.usage;
 
-  const light = s?.traffic_light || "green";
-  const tone = light === "green" ? "pos" : light === "yellow" ? "warn" : light === "red" ? "neg" : "neutral";
+  const isOffline = Boolean(!s || s.offline || s.error);
+  const light = isOffline ? "offline" : (s?.traffic_light || "green");
+  const tone = isOffline ? "neg" : light === "green" ? "pos" : light === "yellow" ? "warn" : light === "red" ? "neg" : "neutral";
+  const statusSubtitle = isOffline
+    ? `QuotaNap unavailable: ${s?.error || "offline"}`
+    : (s?.breaker_reason || "Circuit breakers nominal");
   const rem5 = s?.remaining_5h_pct;
   const remW = s?.remaining_weekly_pct;
 
@@ -64,7 +68,7 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
                   s?.is_carbon_model ? "warn" : "accent",
                 )}
                 <span class="ha-muted agy-fs-sm3">
-                  ${s?.breaker_reason || "Circuit breakers nominal"}
+                  ${statusSubtitle}
                 </span>
               </div>
               <div class="ha-row-wrap">
@@ -77,7 +81,7 @@ export function renderQuotaNapTab(opts: QuotaNapTabOptions): TemplateResult {
             ${renderHeroCard({
               eyebrow: `QuotaNap Guardrails · ${opts.instance.name}`,
               value: light.toUpperCase(),
-              subtitle: s?.breaker_reason || "All circuit breakers nominal (local-first polling active)",
+              subtitle: statusSubtitle,
               badge: renderStatusPill(
                 s?.is_carbon_model ? "Carbon Model Cap" : "Standard Model",
                 s?.is_carbon_model ? "warn" : "accent",

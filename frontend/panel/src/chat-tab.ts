@@ -57,15 +57,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
       subtitle: "Configure Antigravity in Home Assistant Settings first.",
     });
   }
-  const q = opts.sessionSearch.trim().toLowerCase();
-  const filteredSessions = q
-    ? opts.sessions.filter(
-        (s) =>
-          s.title.toLowerCase().includes(q) ||
-          (s.subtitle || "").toLowerCase().includes(q) ||
-          (s.group || "").toLowerCase().includes(q),
-      )
-    : opts.sessions;
+  const filteredSessions = opts.sessions;
 
   const activeSession = opts.sessions.find((s) => s.id === opts.activeSessionId);
   const searchMeta =

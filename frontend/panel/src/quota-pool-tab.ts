@@ -54,8 +54,9 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
   const accounts = inst.accounts ?? [];
   const okCount = accounts.filter(isHealthyAccount).length;
   const s = opts.status;
-  const light = s?.traffic_light || (okCount > 0 ? "green" : "yellow");
-  const tone = light === "green" ? "pos" : light === "yellow" ? "warn" : light === "red" ? "neg" : "neutral";
+  const qnOffline = Boolean(s && (s.offline || s.error));
+  const light = qnOffline ? "offline" : (s?.traffic_light || (okCount > 0 ? "green" : "yellow"));
+  const tone = qnOffline ? "neg" : light === "green" ? "pos" : light === "yellow" ? "warn" : light === "red" ? "neg" : "neutral";
   const rem5 = s?.remaining_5h_pct;
   const remW = s?.remaining_weekly_pct;
 
@@ -75,7 +76,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
       ${renderHeroCard({
         eyebrow: `Quota & Pool · ${inst.name}`,
         value: `${okCount}/${accounts.length} ready`,
-        subtitle: s?.breaker_reason || (inst.active_account ? `Active: ${inst.active_account}` : "Auto-failover pool & QuotaNap guardrails"),
+        subtitle: qnOffline ? `QuotaNap unavailable: ${s?.error || "offline"}` : (s?.breaker_reason || (inst.active_account ? `Active: ${inst.active_account}` : "Auto-failover pool & QuotaNap guardrails")),
         badge: renderStatusPill(`Quota ${light.toUpperCase()}`, tone),
         actions: html`
           ${opts.onAddAccount

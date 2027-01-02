@@ -57,6 +57,17 @@ export function fmtFutureCountdown(prefix: string, iso?: string | null, nowMs = 
   return `${prefix} ${Math.floor(hrs / 24)}d ${hrs % 24}h`;
 }
 
+export function safeHttpUrl(raw?: string | null): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  try {
+    const parsed = new URL(s);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? s : "";
+  } catch {
+    return "";
+  }
+}
+
 export function formatAccountReset(acc: AccountQuota, nowMs = Date.now()): string {
   if (acc.tos_healthy === false) {
     return acc.tos_source_account ? `Via: ${acc.tos_source_account}` : "";

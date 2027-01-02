@@ -47,13 +47,14 @@ export async function saveConfig(host: { hass?: HassLike; [key: string]: any }, 
 }
 
 export async function runCleanup(host: { hass?: HassLike; [key: string]: any }, dryRun: boolean): Promise<void> {
-  if (!host.hass || !host._selectedEntryId) return;
+  const entryId = host._activeInst?.entry_id || host._selectedEntryId;
+  if (!host.hass || !entryId) return;
   host._cleanupBusy = true;
   host._cleanupResult = dryRun ? "Previewing…" : "Cleaning…";
   try {
     const res = await host.hass.callWS<Record<string, unknown>>({
       type: "agy_headless/cleanup_sessions",
-      entry_id: host._selectedEntryId,
+      entry_id: entryId,
       dry_run: dryRun,
       older_than_days: 7,
       delete_spam: true,
@@ -102,8 +103,10 @@ export async function loadIssues(host: { hass?: HassLike; [key: string]: any }):
 
 export async function loadSnapshot(host: { hass?: HassLike; [key: string]: any }, silent = false): Promise<void> {
   if (!host.hass) return;
-  if (!silent) host._busy = true;
-  host._err = "";
+  if (!silent) {
+    host._busy = true;
+    host._err = "";
+  }
   try {
     host._snap = await host.hass.callWS<AgySnapshot>({ type: "agy_headless/snapshot" });
     if (!host._selectedEntryId && host._snap.instances.length) {
