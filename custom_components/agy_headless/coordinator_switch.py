@@ -309,6 +309,10 @@ class AutoSwitchMixin:
                 "Auto-switch failed for %s -> %s: %s", self._entry_id, candidate, err
             )
             return
+        except Exception:
+            if hasattr(self._account_pool, "release_claim"):
+                self._account_pool.release_claim(self._entry_id)
+            raise
         ir.async_delete_issue(self.hass, DOMAIN, f"reauth_{self._entry_id}")
         actual_to = (
             str((res or {}).get("active_account") or candidate).strip() or candidate

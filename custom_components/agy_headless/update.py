@@ -179,7 +179,7 @@ class AgyCliUpdateEntity(
         manifest = await self._runtime.client.async_get_latest_cli_version(url)
         if not manifest and url != AGY_CLI_MANIFEST_URL:
             manifest = await self._runtime.client.async_get_latest_cli_version(AGY_CLI_MANIFEST_URL)
-        ver = manifest.get("version")
+        ver = manifest.get("version") if isinstance(manifest, dict) else None
         return ver.strip() if isinstance(ver, str) and ver.strip() else None
 
     def _sync_installed_to_cache(self, ver: str) -> bool:
@@ -275,7 +275,7 @@ class AgyCliUpdateEntity(
         old_ver = self.installed_version
         target_ver = version or self.latest_version
         self._attr_in_progress = True
-        if getattr(self, "hass", None) is not None:
+        if _can_write_state(self):
             self.async_write_ha_state()
         try:
             resp = await self._runtime.client.async_update_cli()

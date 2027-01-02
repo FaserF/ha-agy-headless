@@ -155,13 +155,19 @@ class AgyHeadlessUpdateEntity(
             self.async_write_ha_state()
         try:
             res = await self._runtime.client.async_update_headless()
+            if isinstance(res, dict) and res.get("ok") is False:
+                raise HomeAssistantError(str(res.get("error") or "update_failed"))
             new_ver = str(
                 (res or {}).get("installed_version") or (res or {}).get("version") or ""
             ).strip()
             if new_ver:
                 self._last_installed_version = new_ver
                 if isinstance(self.coordinator.data, dict):
-                    updated = {**self.coordinator.data, "version": new_ver}
+                    updated = {
+                        **self.coordinator.data,
+                        "version": new_ver,
+                        "app_version": new_ver,
+                    }
                     if hasattr(self.coordinator, "async_set_updated_data"):
                         self.coordinator.async_set_updated_data(updated)
                     self.coordinator.data = updated

@@ -118,23 +118,39 @@ async def async_register_ai_services(
         for eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
             pool = getattr(rt.quota_coordinator, "_account_pool", None)
             if not target and pool is not None:
+                from .cluster_ops import collect_peer_usage
+
+                usage = collect_peer_usage(hass, eid, pool)
                 active = str((rt.quota_coordinator.data or {}).get("active_account") or "").strip()
-                claimed = pool.claimed_by_others(eid) if hasattr(pool, "claimed_by_others") else set()
-                excl = ({active} if active else set()) | set(claimed)
+                excl = (
+                    ({active} if active else set())
+                    | usage["claimed_others"]
+                    | usage["manual_excluded"]
+                    | usage["peer_busy"]
+                    | usage["peer_active"]
+                    | usage["busy_family"]
+                    | usage["active_family"]
+                )
                 if active and hasattr(pool, "family_siblings"):
                     excl |= pool.family_siblings(active)
+                paid_only = not bool(getattr(rt.quota_coordinator, "_allow_free_accounts", True))
                 if hasattr(pool, "best_switch_candidate"):
                     target = str(
                         pool.best_switch_candidate(
                             exclude_emails=excl,
-                            paid_only=not bool(getattr(rt.quota_coordinator, "_allow_free_accounts", True)),
+                            paid_only=paid_only,
+                            node_priority=usage["node_priority"],
+                        )
+                        or pool.best_switch_candidate(
+                            exclude_emails=({active} if active else set()) | usage["manual_excluded"] | usage["claimed_others"],
+                            paid_only=paid_only,
+                            node_priority=usage["node_priority"],
                         )
                         or ""
                     )
                 else:
                     from .cache_pool_scoring import is_free_tier, is_token_dead
 
-                    paid_only = not bool(getattr(rt.quota_coordinator, "_allow_free_accounts", True))
                     accts = getattr(pool, "accounts", None) or {}
                     excl_l = {e.lower() for e in excl}
                     target = next(
@@ -155,9 +171,10 @@ async def async_register_ai_services(
                 if pool is not None and hasattr(pool, "claim_account"):
                     pool.claim_account(target, eid, ttl=300.0)
                 try:
-                    res = await rt.client.async_switch_account(target, reason="service_rotate")
-                except TypeError:
-                    res = await rt.client.async_switch_account(target)
+                    try:
+                        res = await rt.client.async_switch_account(target, reason="service_rotate")
+                    except TypeError:
+                        res = await rt.client.async_switch_account(target)
                 except Exception:
                     if pool is not None and hasattr(pool, "release_claim"):
                         pool.release_claim(eid)

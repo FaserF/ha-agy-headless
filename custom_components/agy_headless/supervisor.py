@@ -246,6 +246,11 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 sw_res = await rt.client.async_switch_account(
                                     target, auto_resume=can_resume
                                 )
+                        except Exception as err:  # noqa: BLE001
+                            if pool is not None and hasattr(pool, "release_claim"):
+                                pool.release_claim(eid)
+                            act["error"] = str(err)
+                        else:
                             if isinstance(sw_res, dict) and sw_res.get("ok") is False:
                                 if pool is not None and hasattr(pool, "release_claim"):
                                     pool.release_claim(eid)
@@ -265,12 +270,17 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     and isinstance(ctx_pct, (int, float))
                                     and ctx_pct >= threshold
                                 ):
-                                    await rt.client.async_compact_session(sid)
-                                    act["compacted"] = True
-                        except Exception as err:  # noqa: BLE001
-                            if pool is not None and hasattr(pool, "release_claim"):
-                                pool.release_claim(eid)
-                            act["error"] = str(err)
+                                    try:
+                                        await rt.client.async_compact_session(sid)
+                                        act["compacted"] = True
+                                    except Exception as c_err:  # noqa: BLE001
+                                        _LOGGER.warning(
+                                            "Supervisor post-switch compact failed for %s (%s): %s",
+                                            eid,
+                                            sid,
+                                            c_err,
+                                        )
+                                        act["compact_error"] = str(c_err)
                     out.append(act)
         idle_min = float(
             h.get("unfinished_task_age_minutes") or h.get("idle_minutes") or 0.0

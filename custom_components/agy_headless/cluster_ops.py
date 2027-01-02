@@ -357,6 +357,15 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 res = await rt.client.async_switch_account(
                     target, auto_resume=qc.auto_resume_enabled
                 )
+            if isinstance(res, dict) and res.get("ok") is False:
+                claimed_accounts = prev_claimed_accounts
+                claimed_families = prev_claimed_families
+                if hasattr(pool, "release_claim"):
+                    pool.release_claim(entry_id)
+                err_msg = str(res.get("error") or "switch_failed")
+                errors[entry_id] = err_msg
+                results[entry_id] = {"ok": False, "node": node_name, "error": err_msg}
+                continue
             actual = str((res or {}).get("active_account") or target).strip() or target
             if isinstance(res, dict):
                 for key in (
@@ -408,6 +417,12 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
                 target,
                 err,
             )
+        except Exception:
+            claimed_accounts = prev_claimed_accounts
+            claimed_families = prev_claimed_families
+            if hasattr(pool, "release_claim"):
+                pool.release_claim(entry_id)
+            raise
 
     return {
         "ok": len(errors) == 0,
