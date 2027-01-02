@@ -29,7 +29,7 @@ Universal Home Assistant integration for Antigravity Headless add-on and remote 
 
 > Explore the documentation at **[https://faserf.github.io/ha-agy-headless/](https://faserf.github.io/ha-agy-headless/)** — configuration guides, usage examples, and troubleshooting.
 
-[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/) · [📄 Mcp](https://faserf.github.io/ha-agy-headless/mcp/) · [📄 Quota And Autoswitch](https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/)
+[🛡️ Security](https://faserf.github.io/ha-agy-headless/security/) · [📄 Android17 Avf](https://faserf.github.io/ha-agy-headless/android17-avf/) · [📄 Auto-Resume & Compact](https://faserf.github.io/ha-agy-headless/auto-resume-and-compact/) · [📄 Live Refresh & UI](https://faserf.github.io/ha-agy-headless/live-refresh-and-ui/) · [📄 MCP](https://faserf.github.io/ha-agy-headless/mcp/) · [📄 Quota & Autoswitch](https://faserf.github.io/ha-agy-headless/quota-and-autoswitch/) · [📄 Smart Switching & Priorities](https://faserf.github.io/ha-agy-headless/smart-switching-and-priorities/) · [📄 ToS Lifecycle & Recovery](https://faserf.github.io/ha-agy-headless/tos-lifecycle-and-recovery/)
 <!-- readme:docs-end -->
 
 <!-- readme:auto-start -->

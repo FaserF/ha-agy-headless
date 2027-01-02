@@ -34,8 +34,11 @@ def register_scrum_fleet_mcp_tools(
         if not runtimes:
             return {"ok": False, "error": "no_instance", "tasks": []}
         eid, rt = runtimes[0]
-        res = await rt.client.async_scrum_request("GET", "api/scrum/state")
-        return {"entry_id": eid, **(res if isinstance(res, dict) else {"data": res})}
+        try:
+            res = await rt.client.async_scrum_request("GET", "api/scrum/state")
+        except Exception as err:  # noqa: BLE001
+            return {"ok": False, "entry_id": eid, "error": str(err), "tasks": []}
+        return {**(res if isinstance(res, dict) else {"data": res}), "entry_id": eid}
 
     @core.tool(
         "fleet_scrum_create",
@@ -67,8 +70,11 @@ def register_scrum_fleet_mcp_tools(
         eid, rt = runtimes[0]
         payload = {k: v for k, v in args.items() if k != "entry_id" and v is not None}
         payload.setdefault("title", str(args["prompt"])[:80])
-        res = await rt.client.async_scrum_request("POST", "api/scrum/tasks", payload=payload)
-        return {"entry_id": eid, **(res if isinstance(res, dict) else {"data": res})}
+        try:
+            res = await rt.client.async_scrum_request("POST", "api/scrum/tasks", payload=payload)
+        except Exception as err:  # noqa: BLE001
+            return {"ok": False, "entry_id": eid, "error": str(err)}
+        return {**(res if isinstance(res, dict) else {"data": res}), "entry_id": eid}
 
     @core.tool(
         "fleet_scrum_comment",
@@ -93,15 +99,24 @@ def register_scrum_fleet_mcp_tools(
         if not runtimes:
             return {"ok": False, "error": "no_instance"}
         eid, rt = runtimes[0]
+        from urllib.parse import quote
+
         tid = str(args["task_id"]).strip()
+        if not tid:
+            return {"ok": False, "entry_id": eid, "error": "missing_task_id"}
         payload = {
             "body": args["body"],
             "visibility": args.get("visibility", "internal"),
             "kind": args.get("kind", "note"),
             "author": args.get("author", "fleet_mcp"),
         }
-        res = await rt.client.async_scrum_request("POST", f"api/scrum/tasks/{tid}/comments", payload=payload)
-        return {"entry_id": eid, **(res if isinstance(res, dict) else {"data": res})}
+        try:
+            res = await rt.client.async_scrum_request(
+                "POST", f"api/scrum/tasks/{quote(tid, safe='')}/comments", payload=payload
+            )
+        except Exception as err:  # noqa: BLE001
+            return {"ok": False, "entry_id": eid, "error": str(err)}
+        return {**(res if isinstance(res, dict) else {"data": res}), "entry_id": eid}
 
     @core.tool(
         "fleet_scrum_sync_github",
@@ -115,5 +130,8 @@ def register_scrum_fleet_mcp_tools(
         if not runtimes:
             return {"ok": False, "error": "no_instance"}
         eid, rt = runtimes[0]
-        res = await rt.client.async_scrum_request("POST", "api/scrum/github/sync")
-        return {"entry_id": eid, **(res if isinstance(res, dict) else {"data": res})}
+        try:
+            res = await rt.client.async_scrum_request("POST", "api/scrum/github/sync")
+        except Exception as err:  # noqa: BLE001
+            return {"ok": False, "entry_id": eid, "error": str(err)}
+        return {**(res if isinstance(res, dict) else {"data": res}), "entry_id": eid}

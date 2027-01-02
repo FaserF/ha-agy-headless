@@ -14,10 +14,11 @@ Open **Settings → Devices & Services → Antigravity Headless → Configure �
 
 ## Tools
 
-- **Fleet & Health**: `agy_fleet_status`, `agy_fleet_list_agents_and_tasks`, `agy_fleet_wake_node`, `agy_fleet_restart_instance`
+- **Fleet & Health**: `agy_fleet_status`, `agy_fleet_list_agents_and_tasks`, `agy_fleet_wake_node`, `agy_fleet_restart_instance`, `agy_fleet_list_sessions`, `agy_fleet_session_history`
 - **Quota & ETAs**: `agy_fleet_quota_summary` (includes `ready_at_iso` & `ready_in_minutes`), `agy_fleet_refresh_quota`
 - **Accounts & Cluster**: `agy_fleet_switch_account` (`node` or `"all"`), `agy_fleet_sync_cluster`
-- **Agent Orchestration**: `agy_fleet_resume_task`, `agy_fleet_dispatch_thread`, `agy_fleet_handoff_to_paseo`, `agy_fleet_schedule_routine`
+- **Agent Orchestration**: `agy_fleet_resume_task`, `agy_fleet_dispatch_thread`, `agy_fleet_handoff_to_paseo`, `agy_fleet_schedule_routine`, `agy_fleet_chat`
+- **Scrum Board**: `fleet_scrum_list`, `fleet_scrum_create`, `fleet_scrum_comment`, `fleet_scrum_sync_github`
 
 ## MCPHub `$smart` Setup
 

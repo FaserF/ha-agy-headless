@@ -156,11 +156,12 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
                         auto_resume=bool(auto_resume) if auto_resume is not None else None,
                     )
                 await rt.quota_coordinator.async_force_refresh()
+                res_ok = not (isinstance(res, dict) and res.get("ok") is False)
                 results.append(
                     {
                         "entry_id": eid,
                         "node": _device_name(rt.device_info),
-                        "ok": True,
+                        "ok": res_ok,
                         "result": res,
                     }
                 )
@@ -188,7 +189,8 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         for eid, rt in _iter_runtimes(hass, args.get("node")):
             try:
                 res = await rt.client.async_cluster_sync()
-                results.append({"entry_id": eid, "ok": True, "result": res})
+                res_ok = not (isinstance(res, dict) and res.get("ok") is False)
+                results.append({"entry_id": eid, "ok": res_ok, "result": res})
             except Exception as err:  # noqa: BLE001
                 results.append({"entry_id": eid, "ok": False, "error": str(err)})
         return {"ok": any(r["ok"] for r in results), "results": results}
@@ -206,10 +208,12 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
     )
     async def _wake_node(args: dict[str, Any]) -> dict[str, Any]:
         node_id = str(args.get("node_id") or "").strip()
-        await hass.services.async_call(
-            DOMAIN, "wake_node", {"node_id": node_id}, blocking=True
+        if not node_id:
+            return {"ok": False, "error": "missing_node_id"}
+        res = await hass.services.async_call(
+            DOMAIN, "wake_node", {"node_id": node_id}, blocking=True, return_response=True
         )
-        return {"ok": True, "node_id": node_id}
+        return {"ok": not (isinstance(res, dict) and res.get("ok") is False), "node_id": node_id, **(res if isinstance(res, dict) else {})}
 
     @core.tool(
         "agy_fleet_restart_instance",
@@ -223,11 +227,21 @@ def build_agy_fleet_mcp_core(hass: HomeAssistant) -> McpServerCore:
         category="fleet",
     )
     async def _restart_instance(args: dict[str, Any]) -> dict[str, Any]:
+        node = str(args.get("node") or "").strip()
+        if not node:
+            return {"ok": False, "error": "missing_node"}
+        rts = _iter_runtimes(hass, node)
+        if not rts:
+            return {"ok": False, "error": f"node_not_found:{node}", "restarted": []}
         restarted: list[str] = []
-        for eid, rt in _iter_runtimes(hass, args.get("node")):
-            await rt.client.async_restart()
-            restarted.append(str(_device_name(rt.device_info) or eid))
-        return {"ok": bool(restarted), "restarted": restarted}
+        errors: dict[str, str] = {}
+        for eid, rt in rts:
+            try:
+                await rt.client.async_restart()
+                restarted.append(str(_device_name(rt.device_info) or eid))
+            except Exception as err:  # noqa: BLE001
+                errors[eid] = str(err)
+        return {"ok": bool(restarted) and not errors, "restarted": restarted, "errors": errors}
 
     @core.tool(
         "agy_fleet_list_agents_and_tasks",

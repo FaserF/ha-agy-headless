@@ -72,7 +72,8 @@ def _parse_epoch(val: Any) -> float | None:
         s = str(val).strip()
         if s.endswith("Z"):
             s = s[:-1] + "+00:00"
-        return datetime.fromisoformat(s).timestamp()
+        dt = datetime.fromisoformat(s)
+        return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).timestamp()
     except ValueError:
         return None
 

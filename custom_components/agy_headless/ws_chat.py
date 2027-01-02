@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any, cast
 from urllib.parse import urlencode
 
@@ -11,6 +13,8 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .scrum_cache import async_cached_scrum_get
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
@@ -69,12 +73,11 @@ async def ws_sessions(
         params["project"] = str(msg["project"]).strip()
     qs = urlencode(params)
 
-    sessions_payload: dict[str, Any] = {}
     try:
-        res = await rt.client.async_scrum_request("GET", f"api/sessions?{qs}")
-        if isinstance(res, dict):
-            sessions_payload = res
-    except Exception:
+        sessions_r = await rt.client.async_scrum_request("GET", f"api/sessions?{qs}")
+        sessions_payload: dict[str, Any] = sessions_r if isinstance(sessions_r, dict) else {}
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("ws_sessions api/sessions failed: %s", err)
         sessions_payload = {}
 
     raw_sessions_val = (
@@ -92,28 +95,38 @@ async def ws_sessions(
                 raw_sessions = threads.get("threads") or threads.get("sessions") or []
             elif isinstance(threads, list):
                 raw_sessions = threads
-        except Exception:
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("ws_sessions api/threads fallback failed: %s", err)
             raw_sessions = []
 
-    projects: list[Any] = []
-    try:
-        proj_res = await rt.client.async_scrum_request(
+    proj_r, models_r, settings_r = await asyncio.gather(
+        rt.client.async_scrum_request(
             "GET",
             f"api/projects?include_empty={'true' if msg.get('include_empty') else 'false'}",
-        )
-        if isinstance(proj_res, dict) and isinstance(proj_res.get("projects"), list):
-            projects = proj_res["projects"]
-    except Exception:
+        ),
+        async_cached_scrum_get(rt.client, "api/models"),
+        rt.client.async_scrum_request("GET", "api/settings"),
+        return_exceptions=True,
+    )
+
+    if isinstance(proj_r, BaseException):
+        _LOGGER.debug("ws_sessions api/projects failed: %s", proj_r)
+        projects: list[Any] = []
+    elif isinstance(proj_r, dict) and isinstance(proj_r.get("projects"), list):
+        projects = proj_r["projects"]
+    else:
         projects = []
 
-    try:
-        models = await async_cached_scrum_get(rt.client, "api/models")
-    except Exception:
-        models = {}
-    try:
-        settings = await rt.client.async_scrum_request("GET", "api/settings")
-    except Exception:
-        settings = {}
+    if isinstance(models_r, BaseException):
+        _LOGGER.debug("ws_sessions api/models failed: %s", models_r)
+        models: Any = {}
+    else:
+        models = models_r
+    if isinstance(settings_r, BaseException):
+        _LOGGER.debug("ws_sessions api/settings failed: %s", settings_r)
+        settings: Any = {}
+    else:
+        settings = settings_r
 
     connection.send_result(
         msg["id"],
