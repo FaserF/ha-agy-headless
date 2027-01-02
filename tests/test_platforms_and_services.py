@@ -375,10 +375,14 @@ async def test_services_and_ai_services_matrix() -> None:
             rt2.client.async_sync_providers = AsyncMock(return_value={"ok": True})
             await _inv(hass, "sync_providers")
             hass.data[DOMAIN].pop("stale_non_runtime", None)
+            fake_cm = MagicMock()
+            fake_cm.__aenter__ = AsyncMock(return_value=SimpleNamespace(status=200))
+            fake_cm.__aexit__ = AsyncMock(return_value=False)
+            sess.post = MagicMock(return_value=fake_cm)
             await _inv(hass, "sync_cluster")
             sess.post.side_effect = RuntimeError("post err")
             await _inv(hass, "sync_integrations")
-            assert sess.post.await_count >= 1
+            assert sess.post.call_count >= 1
         ai_ok = [
             ("execute_ai_task", {"prompt": "hi", "auto_compact_threshold_pct": 75}),
             ("analyze_camera", {"camera_entity_id": "camera.front"}),
