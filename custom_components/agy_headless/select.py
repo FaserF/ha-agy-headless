@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -80,11 +81,20 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
             if pool is not None and hasattr(pool, "release_claim") and eid:
                 pool.release_claim(eid)
             raise
+        if isinstance(res, dict) and res.get("ok") is False:
+            if pool is not None and hasattr(pool, "release_claim") and eid:
+                pool.release_claim(eid)
+            raise HomeAssistantError(str(res.get("error") or "Account switch failed"))
         switched_to = str((res or {}).get("active_account") or option).strip() or option
+        quotas_map = cur_data.get("account_quotas") or {}
+        pool_map = pool.export() if pool is not None and hasattr(pool, "export") else {}
+        target_info = quotas_map.get(switched_to) or pool_map.get(switched_to) or {}
         cur_data["active_account"] = switched_to
-        cur_data["quota_exhausted"] = False
-        cur_data["tos_status"] = "ok"
-        cur_data["tos_healthy"] = True
+        for qk in ("gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem"):
+            cur_data[qk] = target_info.get(qk)
+        cur_data["quota_exhausted"] = bool(target_info.get("quota_exhausted", False))
+        cur_data["tos_status"] = str(target_info.get("tos_status") or "ok")
+        cur_data["tos_healthy"] = bool(target_info.get("tos_healthy", True))
         self.coordinator.update_cached_active_account(switched_to, cur_data)
         self.coordinator.emit_account_switched(
             prev_acc, switched_to, "manual_select", cur_data

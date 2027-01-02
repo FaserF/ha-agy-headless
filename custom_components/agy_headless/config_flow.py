@@ -242,12 +242,13 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
         host = str(getattr(discovery_info, "host", "") or "").strip()
         port = int(getattr(discovery_info, "port", 7681) or 7681)
         props = getattr(discovery_info, "properties", None) or {}
-        node_id = str(props.get("node") or host).strip()
+        raw_node = str(props.get("node") or "").strip()
+        node_id = (raw_node or host).strip()
         remote_name = str(
             props.get("remote_name") or node_id or "Antigravity Node"
         ).strip()
         runtime = str(props.get("runtime") or "remote").strip()
-        unique_id = f"zeroconf_{node_id}_{host}".lower()
+        unique_id = f"zeroconf_{raw_node}".lower() if raw_node else f"zeroconf_{host}".lower()
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured(
             updates={CONF_STATUS_URL: f"http://{host}:{port}/status"}
@@ -330,8 +331,18 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
             except CannotConnectError:
                 errors["base"] = "cannot_connect"
             else:
+                updates: dict[str, Any] = {}
+                if new_token:
+                    updates[CONF_API_TOKEN] = new_token
+                    if CONF_API_TOKEN in (reauth_entry.options or {}):
+                        cleaned_opts = {
+                            k: v for k, v in reauth_entry.options.items() if k != CONF_API_TOKEN
+                        }
+                        self.hass.config_entries.async_update_entry(
+                            reauth_entry, options=cleaned_opts
+                        )
                 return self.async_update_reload_and_abort(
-                    reauth_entry, data_updates=cfg
+                    reauth_entry, data_updates=updates
                 )
 
         return self.async_show_form(
@@ -388,6 +399,13 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
                     CONF_STATUS_URL: status_url,
                     CONF_API_TOKEN: api_token,
                 }
+                existing_opts = reconfigure_entry.options or {}
+                shadowed = set(updates.keys()) & set(existing_opts.keys())
+                if shadowed:
+                    self.hass.config_entries.async_update_entry(
+                        reconfigure_entry,
+                        options={k: v for k, v in existing_opts.items() if k not in shadowed},
+                    )
                 return self.async_update_reload_and_abort(
                     reconfigure_entry, data_updates=updates
                 )

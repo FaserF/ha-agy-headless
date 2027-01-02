@@ -132,23 +132,44 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
             )
         )
         if not candidate:
-            fallback_pool = [a for a in accounts if a.lower() != cur.lower() and a.lower() not in peer_active]
-            candidate = fallback_pool[0] if fallback_pool else (
-                accounts[(accounts.index(cur) + 1) % len(accounts)]
-                if cur in accounts
-                else accounts[0]
-            )
+            pool_snap = pool.export() if hasattr(pool, "export") else {}
+            manual_excl_l = {e.lower() for e in manual_excl}
+            excl_set_l = {e.lower() for e in (manual_excl | claimed)}
+            fallback_pool = [
+                a
+                for a in accounts
+                if a.lower() != cur.lower()
+                and a.lower() not in excl_set_l
+                and bool((pool_snap.get(a) or {}).get("tos_healthy", True))
+                and not bool((pool_snap.get(a) or {}).get("quota_exhausted", False))
+            ]
+            if not fallback_pool:
+                fallback_pool = [
+                    a
+                    for a in accounts
+                    if a.lower() != cur.lower()
+                    and a.lower() not in manual_excl_l
+                    and bool((pool_snap.get(a) or {}).get("tos_healthy", True))
+                    and not bool((pool_snap.get(a) or {}).get("quota_exhausted", False))
+                ]
+            if not fallback_pool:
+                raise HomeAssistantError("No eligible non-excluded account available")
+            candidate = fallback_pool[0]
         if hasattr(pool, "claim_account") and entry_id:
             pool.claim_account(candidate, entry_id, ttl=300.0)
         try:
             try:
-                await self._runtime.client.async_switch_account(candidate, reason="manual_button")
+                res = await self._runtime.client.async_switch_account(candidate, reason="manual_button")
             except TypeError:
-                await self._runtime.client.async_switch_account(candidate)
+                res = await self._runtime.client.async_switch_account(candidate)
         except Exception:
             if hasattr(pool, "release_claim") and entry_id:
                 pool.release_claim(entry_id)
             raise
+        if isinstance(res, dict) and res.get("ok") is False:
+            if hasattr(pool, "release_claim") and entry_id:
+                pool.release_claim(entry_id)
+            raise HomeAssistantError(str(res.get("error") or "Account switch failed"))
         qc.emit_account_switched(cur, candidate, "manual_button", data)
         await qc.async_force_refresh()
 
@@ -170,7 +191,9 @@ class AgyResumeTaskButton(ButtonEntity):
         conv_id = (self._runtime.health_coordinator.data or {}).get(
             "unfinished_task_id"
         )
-        await self._runtime.client.async_resume_task(conversation_id=conv_id)
+        res = await self._runtime.client.async_resume_task(conversation_id=conv_id)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise HomeAssistantError(str(res.get("error") or "Resume task failed"))
         await self._runtime.health_coordinator.async_refresh()
 
 

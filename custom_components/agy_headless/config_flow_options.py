@@ -392,7 +392,8 @@ class AgyHeadlessOptionsFlow(BaseOptionsFlow):
     ) -> ConfigFlowResult:
         """Manage intervals, cooldowns, endpoints, and free-tier settings."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=_clamp_settings(user_input))
+            merged = {**self.config_entry.options, **user_input}
+            return self.async_create_entry(title="", data=_clamp_settings(merged))
         defaults = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(
             step_id="settings", data_schema=cast(Any, _options_schema(defaults))

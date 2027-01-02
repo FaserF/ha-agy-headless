@@ -35,6 +35,36 @@ __all__ = [
 ]
 
 
+def _compact_subagent_stats(raw_sub: Any) -> dict[str, Any]:
+    """Compact subagent stats safely without failing on malformed numbers."""
+    if not isinstance(raw_sub, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in list(raw_sub.items())[:8]:
+        if isinstance(v, dict):
+            if not any(
+                fld in v
+                for fld in ("calls", "total_tokens", "totalTokens", "cost_usd", "costUsd")
+            ):
+                continue
+            try:
+                calls = int(v.get("calls") or 0)
+            except (TypeError, ValueError):
+                calls = 0
+            try:
+                tokens = int(v.get("total_tokens") or v.get("totalTokens") or 0)
+            except (TypeError, ValueError):
+                tokens = 0
+            try:
+                cost = round(float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4)
+            except (TypeError, ValueError):
+                cost = 0.0
+            out[str(k)] = {"calls": calls, "total_tokens": tokens, "cost_usd": cost}
+        elif isinstance(v, (int, float, str, bool)):
+            out[str(k)] = v
+    return out
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -270,24 +300,7 @@ class AgyHeadlessSensor(
                 "longest_streak_days": int(data.get("longest_streak_days") or 0),
                 "tool_calls_total": int(data.get("tool_calls_total") or 0),
                 "errors_total": int(data.get("errors_total") or 0),
-                "subagent_stats": {
-                    str(k): (
-                        {
-                            "calls": int(v.get("calls") or 0),
-                            "total_tokens": int(
-                                v.get("total_tokens") or v.get("totalTokens") or 0
-                            ),
-                            "cost_usd": round(
-                                float(v.get("cost_usd") or v.get("costUsd") or 0.0), 4
-                            ),
-                        }
-                        if isinstance(v, dict)
-                        else v
-                    )
-                    for k, v in list((data.get("subagent_stats") or {}).items())[:8]
-                }
-                if isinstance(data.get("subagent_stats"), dict)
-                else {},
+                "subagent_stats": _compact_subagent_stats(data.get("subagent_stats")),
             }
         if self.entity_description.key in {"prompt_cache_hit", "cache_hit_rate"}:
             raw = {
@@ -368,21 +381,11 @@ class AgyHeadlessSensor(
                 "top_projects": _trim_top_items(data.get("top_projects"), 5),
             }
         if self.entity_description.key == "today_tokens":
-            raw_sub = data.get("subagent_stats")
-            subagent_stats = (
-                {
-                    str(k): v
-                    for k, v in raw_sub.items()
-                    if isinstance(v, (int, float, str, bool))
-                }
-                if isinstance(raw_sub, dict)
-                else {}
-            )
             return {
                 "usage_7d": _compact_usage_bucket(data.get("usage_7d")),
                 "usage_30d": _compact_usage_bucket(data.get("usage_30d")),
                 "top_models": _trim_top_items(data.get("top_models"), 5),
                 "top_projects": _trim_top_items(data.get("top_projects"), 5),
-                "subagent_stats": subagent_stats,
+                "subagent_stats": _compact_subagent_stats(data.get("subagent_stats")),
             }
         return None
