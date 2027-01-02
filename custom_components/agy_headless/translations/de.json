@@ -7,7 +7,7 @@
         "data": {
           "name": "Instanzname",
           "instance_type": "Instanztyp (addon oder remote)",
-          "addon_slug": "Supervisor Add-on Slug",
+          "addon_slug": "Supervisor-Add-on-Slug",
           "status_url": "Remote Status-URL (optional fuer Add-on)",
           "api_token": "Bearer API-Token (optional)",
           "enable_quota_probe": "Quota- & ToS-Ueberwachung aktivieren",
@@ -86,7 +86,7 @@
         "description": "{terminal_hint}\n\nAlternativ kannst du ein gueltiges `antigravity-oauth-token` JSON einfuegen oder dein API-Token aktualisieren.",
         "data": {
           "api_token": "Bearer API-Token (optional)",
-          "oauth_json": "OAuth Token JSON (optional)"
+          "oauth_json": "OAuth-Token-JSON (optional)"
         },
         "data_description": {
           "api_token": "Aktualisiertes Bearer-Token fuer die Authentifizierung an der Instanz (optional).",
@@ -124,7 +124,7 @@
         "description": "Aktualisiere die Verbindungsdaten dieser Instanz, ohne bestehende Entitaeten zu entfernen.",
         "data": {
           "instance_type": "Instanztyp (addon oder remote)",
-          "addon_slug": "Supervisor Add-on Slug",
+          "addon_slug": "Supervisor-Add-on-Slug",
           "status_url": "Remote Status-URL (optional fuer Add-on)",
           "api_token": "Bearer API-Token (optional)"
         },
@@ -174,7 +174,7 @@
         },
         "sections": {
           "github_api": {
-            "name": "GitHub API (Optional)",
+            "name": "GitHub-API (optional)",
             "description": "Optionaler GitHub-API-Token für höhere Limits (5.000 Anfr./h). Wenn HA Sentinel installiert und mit GitHub verbunden ist, wird es automatisch genutzt.",
             "data": {
               "github_token": "GitHub Personal Access Token (optionales Override)"
@@ -224,7 +224,13 @@
           "quota_reset_watcher_enabled": "Quota-Reset-Watcher aktivieren",
           "quota_reset_interval_hours": "Quota-Reset-Pruefintervall (Stunden)",
           "quota_reset_include_free": "Free-Tier-Konten im Reset-Watcher beruecksichtigen",
-          "quota_reset_provider": "Anbieter fuer Quota-Reset-Watcher"
+          "quota_reset_provider": "Anbieter fuer Quota-Reset-Watcher",
+          "node_priority": "Node-Wechselpriorität",
+          "auto_resume_compact": "Vor Fortsetzen automatisch komprimieren",
+          "auto_resume_compact_kb": "Auto-Komprimierungs-Schwellenwert beim Fortsetzen (KB)",
+          "tos_recheck_enabled": "Automatische ToS-Nachprüfung aktivieren",
+          "claude_fallback_gemini_threshold_pct": "Claude-Fallback Gemini-Schwellenwert (%)",
+          "claude_fallback_model": "Claude-Fallback-Modell"
         },
         "data_description": {
           "status_url": "HTTP-Endpunkt mit /status-JSON fuer Remote-Instanzen (optional fuer lokales Add-on).",
@@ -263,7 +269,13 @@
           "quota_reset_watcher_enabled": "Ueberwacht externe Quota-Reset-Hinweise und aktualisiert geeignete Konten.",
           "quota_reset_interval_hours": "Stunden zwischen den Pruefungen des Quota-Reset-Watchers (1-48).",
           "quota_reset_include_free": "Bezieht Free-Tier-Konten in die Quota-Reset-Pruefung ein.",
-          "quota_reset_provider": "Datenquelle fuer Quota-Reset-Pruefungen (auto, agyresets oder geminireset)."
+          "quota_reset_provider": "Datenquelle fuer Quota-Reset-Pruefungen (auto, agyresets oder geminireset).",
+          "node_priority": "Prioritätsstufe für Kontozuweisung und Failover (high, normal oder low).",
+          "auto_resume_compact": "Große Sitzungen vor dem Fortsetzen nach Kontowechsel automatisch komprimieren.",
+          "auto_resume_compact_kb": "Transkriptgröße (KB), ab der beim Fortsetzen automatisch komprimiert wird.",
+          "tos_recheck_enabled": "ToS-markierte Konten regelmäßig prüfen und freigegebene reaktivieren.",
+          "claude_fallback_gemini_threshold_pct": "Zu Claude wechseln, wenn die Gemini-Quote unter diesen Prozentwert fällt.",
+          "claude_fallback_model": "Modell-Override für den Wechsel in das Claude-Kontingent."
         }
       },
       "integrations": {
@@ -336,7 +348,7 @@
             "title": "{node} erneut anmelden",
             "description": "{terminal_hint}",
             "data": {
-              "oauth_json": "OAuth Token JSON (optional)"
+              "oauth_json": "OAuth-Token-JSON (optional)"
             },
             "data_description": {
               "oauth_json": "Aktualisiertes OAuth-JSON einfügen, um die Authentifizierung wiederherzustellen."

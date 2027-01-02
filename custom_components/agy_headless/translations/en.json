@@ -224,7 +224,13 @@
           "quota_reset_watcher_enabled": "Enable Quota Reset Watcher",
           "quota_reset_interval_hours": "Quota Reset Check Interval (hours)",
           "quota_reset_include_free": "Include Free-Tier Accounts in Reset Watcher",
-          "quota_reset_provider": "Quota Reset Watcher Provider"
+          "quota_reset_provider": "Quota Reset Watcher Provider",
+          "node_priority": "Node Switching Priority",
+          "auto_resume_compact": "Auto-Compact Before Resume",
+          "auto_resume_compact_kb": "Auto-Compact Resume Threshold (KB)",
+          "tos_recheck_enabled": "Enable Automatic ToS Recheck",
+          "claude_fallback_gemini_threshold_pct": "Claude Fallback Gemini Threshold (%)",
+          "claude_fallback_model": "Claude Fallback Model"
         },
         "data_description": {
           "status_url": "HTTP endpoint returning /status JSON for remote instances (optional for local add-on).",
@@ -263,7 +269,13 @@
           "quota_reset_watcher_enabled": "Monitor external quota reset announcements and refresh eligible accounts.",
           "quota_reset_interval_hours": "Hours between quota reset watcher checks (1-48).",
           "quota_reset_include_free": "Include free-tier accounts when evaluating quota reset checks.",
-          "quota_reset_provider": "Source provider used to check quota reset status (auto, agyresets, or geminireset)."
+          "quota_reset_provider": "Source provider used to check quota reset status (auto, agyresets, or geminireset).",
+          "node_priority": "Priority tier for account allocation and failover (high, normal, or low).",
+          "auto_resume_compact": "Automatically compact oversized sessions before resuming after an account switch.",
+          "auto_resume_compact_kb": "Session transcript size threshold (KB) triggering auto-compact on resume.",
+          "tos_recheck_enabled": "Periodically recheck ToS-flagged accounts and reactivate cleared ones.",
+          "claude_fallback_gemini_threshold_pct": "Switch to Claude fallback when Gemini quota drops below this percentage.",
+          "claude_fallback_model": "Model override used when falling back to the Claude quota pool."
         }
       },
       "integrations": {
