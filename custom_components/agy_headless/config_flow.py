@@ -276,6 +276,9 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
                 user_input.get(CONF_CLUSTER_ENABLED, False)
             )
             data.pop("runtime", None)
+            from .config_flow_options import _clamp_settings
+
+            data = _clamp_settings(data)
             return self.async_create_entry(title=data[CONF_NAME], data=data)
         return self.async_show_form(
             step_id="zeroconf_confirm",

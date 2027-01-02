@@ -265,3 +265,39 @@ async def test_options_step_accounts_reports_error_when_runtime_missing() -> Non
         res = await flow.async_step_accounts({"login_oauth_json": "{}"})
     assert res["type"] == "form"
     assert res["errors"]["base"] == "cannot_connect"
+
+
+@pytest.mark.asyncio
+async def test_select_alias_reclaim_and_available_plus_supervisor_interval() -> None:
+    pool = AccountPoolCache()
+    pool.merge_accounts(
+        {
+            "alias@example.com": {"tos_healthy": True, "gemini_rem": 50.0, "eligible": True},
+            "real@example.com": {"tos_healthy": True, "gemini_rem": 91.0, "eligible": True},
+        }
+    )
+    qc = SimpleNamespace(
+        _entry_id="e1",
+        _account_pool=pool,
+        last_update_success=False,
+        data={"active_account": "a@example.com", "account_quotas": {}},
+        update_cached_active_account=MagicMock(),
+        emit_account_switched=MagicMock(),
+        async_set_updated_data=MagicMock(),
+    )
+    cli = SimpleNamespace(async_switch_account=AsyncMock(return_value={"ok": True, "active_account": "real@example.com"}))
+    ent = AgyAccountSelectEntity(SimpleNamespace(quota_coordinator=qc, client=cli, device_info={}), "e1")  # type: ignore[arg-type]
+    assert ent.available is True
+    await ent.async_select_option("alias@example.com")
+    assert "real@example.com" in pool.claimed_by_others("e2")
+
+    entry = SimpleNamespace(entry_id="e1", data={}, options={"supervisor_enabled": True, "supervisor_interval_seconds": 300})
+    hass = SimpleNamespace(
+        data={DOMAIN: {}},
+        config_entries=SimpleNamespace(async_entries=lambda _d: [entry], async_get_entry=lambda _e: entry),
+    )
+    with patch.object(frame, "report_usage", lambda *_a, **_k: None):
+        sup = AgyFleetSupervisorCoordinator(hass)  # type: ignore[arg-type]
+    entry.options["supervisor_interval_seconds"] = 45
+    await sup.async_run_tick(dry_run=True)
+    assert sup.update_interval.total_seconds() == 45.0

@@ -40,6 +40,11 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
         self._attr_device_info = runtime.device_info
 
     @property
+    def available(self) -> bool:
+        """Keep entity available whenever cached coordinator data exists."""
+        return bool(super().available or self.coordinator.data)
+
+    @property
     def options(self) -> list[str]:
         """Return configured non-banned accounts."""
         data = self.coordinator.data or {}
@@ -86,6 +91,13 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
                 pool.release_claim(eid)
             raise HomeAssistantError(str(res.get("error") or "Account switch failed"))
         switched_to = str((res or {}).get("active_account") or option).strip() or option
+        if (
+            switched_to.lower() != option.lower()
+            and pool is not None
+            and hasattr(pool, "claim_account")
+            and eid
+        ):
+            pool.claim_account(switched_to, eid, ttl=300.0)
         quotas_map = cur_data.get("account_quotas") or {}
         pool_map = pool.export() if pool is not None and hasattr(pool, "export") else {}
         sw_l = switched_to.lower()

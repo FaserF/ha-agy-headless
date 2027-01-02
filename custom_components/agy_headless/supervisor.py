@@ -102,6 +102,13 @@ class AgyFleetSupervisorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_run_tick(self, *, dry_run: bool = False) -> dict[str, Any]:
         """Run one supervision cycle across all agy_headless and paseo nodes."""
         global_cfg = get_supervisor_config(self.hass)
+        desired_interval = timedelta(
+            seconds=max(
+                30, min(1800, int(global_cfg.get(CONF_SUPERVISOR_INTERVAL_SECONDS, 120)))
+            )
+        )
+        if getattr(self, "update_interval", None) != desired_interval:
+            self.update_interval = desired_interval
         self.retry_tracker.max_retries = max(
             0, int(global_cfg.get(CONF_MAX_AUTO_RETRIES, DEFAULT_MAX_AUTO_RETRIES))
         )
