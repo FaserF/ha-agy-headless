@@ -27,6 +27,11 @@ from custom_components.agy_headless.const import (
 from custom_components.agy_headless.select import AgyAccountSelectEntity
 from custom_components.agy_headless.sensor import _compact_subagent_stats
 from custom_components.agy_headless.supervisor import AgyFleetSupervisorCoordinator
+from custom_components.agy_headless.switch import (
+    AgyAutoResumeEntity,
+    AgyVectorSyncSwitchEntity,
+)
+from custom_components.agy_headless.update_headless import AgyHeadlessUpdateEntity
 
 
 @pytest.mark.asyncio
@@ -218,3 +223,45 @@ async def test_select_checks_ok_false_and_replaces_stale_quota() -> None:
     assert updated["active_account"] == "b@example.com"
     assert updated["gemini_rem"] == 42.0
     assert updated["claude_rem"] == 77.0
+
+
+@pytest.mark.asyncio
+async def test_switch_ok_false_raises_and_headless_clamps_version() -> None:
+    entry = SimpleNamespace(entry_id="e1", data={}, options={})
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_update_entry=MagicMock()))
+    qc = SimpleNamespace(data={}, auto_resume_enabled=False, auto_resume_override=None)
+    hc = SimpleNamespace(data={"app_version": "2.0.0"}, async_request_refresh=AsyncMock())
+    cli = SimpleNamespace(
+        async_set_auto_resume=AsyncMock(return_value={"ok": False, "error": "ar_fail"}),
+        async_set_vector_sync=AsyncMock(return_value={"ok": False, "error": "vs_fail"}),
+    )
+    rt = SimpleNamespace(quota_coordinator=qc, health_coordinator=hc, client=cli, device_info={})
+
+    ar = AgyAutoResumeEntity(hass, entry, rt)  # type: ignore[arg-type]
+    with pytest.raises(HomeAssistantError, match="ar_fail"):
+        await ar.async_turn_on()
+    hass.config_entries.async_update_entry.assert_not_called()
+
+    vs = AgyVectorSyncSwitchEntity(hass, entry, rt)  # type: ignore[arg-type]
+    with pytest.raises(HomeAssistantError, match="vs_fail"):
+        await vs.async_turn_on()
+    hass.config_entries.async_update_entry.assert_not_called()
+
+    upd = AgyHeadlessUpdateEntity(rt, "e1")  # type: ignore[arg-type]
+    upd._latest_version = "1.5.0"
+    assert upd.latest_version == "2.0.0"
+
+
+@pytest.mark.asyncio
+async def test_options_step_accounts_reports_error_when_runtime_missing() -> None:
+    entry = SimpleNamespace(entry_id="e1", data={"instance_type": "remote"}, options={})
+    flow = AgyHeadlessOptionsFlow(entry)  # type: ignore[arg-type]
+    flow.hass = SimpleNamespace(data={DOMAIN: {}})  # type: ignore[assignment]
+    with patch.object(
+        AgyHeadlessOptionsFlow,
+        "config_entry",
+        new_callable=lambda: property(lambda _self: entry),
+    ):
+        res = await flow.async_step_accounts({"login_oauth_json": "{}"})
+    assert res["type"] == "form"
+    assert res["errors"]["base"] == "cannot_connect"

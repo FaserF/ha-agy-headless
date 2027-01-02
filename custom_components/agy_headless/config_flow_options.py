@@ -111,7 +111,7 @@ def _format_terminal_hint(data: dict[str, Any]) -> str:
     return _impl(data)
 
 
-def _discover_companion_integrations(hass: Any) -> dict[str, dict[str, Any]]:
+def _discover_companion_integrations(hass: Any) -> dict[str, Any]:
     from .config_flow import _discover_companion_integrations as _impl
 
     return _impl(hass)
@@ -407,7 +407,9 @@ class AgyHeadlessOptionsFlow(BaseOptionsFlow):
         runtime = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
         cfg = {**self.config_entry.data, **self.config_entry.options}
         terminal_hint = _format_terminal_hint(cfg)
-        if user_input is not None and runtime is not None:
+        if user_input is not None and runtime is None:
+            errors["base"] = "cannot_connect"
+        elif user_input is not None and runtime is not None:
             oauth_json = str(user_input.get("login_oauth_json") or "").strip()
             logout_acc = str(user_input.get("logout_account") or "").strip()
             try:

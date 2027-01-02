@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -139,8 +140,10 @@ class AgyAutoResumeEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable auto-resume."""
+        res = await self._runtime.client.async_set_auto_resume(True)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise HomeAssistantError(str(res.get("error") or "Switch update failed"))
         self._runtime.quota_coordinator.auto_resume_override = True
-        await self._runtime.client.async_set_auto_resume(True)
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_AUTO_RESUME: True}
         )
@@ -148,8 +151,10 @@ class AgyAutoResumeEntity(CoordinatorEntity[AgyQuotaCoordinator], SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable auto-resume."""
+        res = await self._runtime.client.async_set_auto_resume(False)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise HomeAssistantError(str(res.get("error") or "Switch update failed"))
         self._runtime.quota_coordinator.auto_resume_override = False
-        await self._runtime.client.async_set_auto_resume(False)
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_AUTO_RESUME: False}
         )
@@ -183,7 +188,9 @@ class AgyVectorSyncSwitchEntity(CoordinatorEntity[AgyHealthCoordinator], SwitchE
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable opt-in vector memory sync."""
-        await self._runtime.client.async_set_vector_sync(True)
+        res = await self._runtime.client.async_set_vector_sync(True)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise HomeAssistantError(str(res.get("error") or "Switch update failed"))
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_VECTOR_SYNC: True}
         )
@@ -192,7 +199,9 @@ class AgyVectorSyncSwitchEntity(CoordinatorEntity[AgyHealthCoordinator], SwitchE
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable opt-in vector memory sync."""
-        await self._runtime.client.async_set_vector_sync(False)
+        res = await self._runtime.client.async_set_vector_sync(False)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise HomeAssistantError(str(res.get("error") or "Switch update failed"))
         self._hass.config_entries.async_update_entry(
             self._entry, options={**self._entry.options, CONF_VECTOR_SYNC: False}
         )
