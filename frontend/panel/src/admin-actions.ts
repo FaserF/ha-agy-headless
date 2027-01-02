@@ -91,7 +91,7 @@ export async function saveAdminSettings(host: AdminHost, patch: Record<string, u
       patch,
     });
     host._msg = "Node settings updated.";
-    if ("cluster_enabled" in patch) await host._load(true);
+    if ("cluster_enabled" in patch || "is_primary_node" in patch) await host._load(true);
     await loadAdminSettings(host, target);
   } catch (err) {
     host._err = `Update failed: ${err instanceof Error ? err.message : String(err)}`;

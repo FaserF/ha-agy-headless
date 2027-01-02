@@ -40,6 +40,7 @@ export function renderInstanceSwitcher(host: any) {
             @click=${() => {
               host._selectedEntryId = i.entry_id;
               if (host._tab === "quotapool") void host._loadQuotaNap("status");
+              else if (host._tab === "admin") void host._loadAdminSettings(i.entry_id);
             }}
           >
             ${i.healthy ? "●" : "○"} ${i.name}

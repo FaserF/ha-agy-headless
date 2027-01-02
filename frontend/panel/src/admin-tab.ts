@@ -96,23 +96,6 @@ export function renderAdminTab(opts: AdminTabOptions): TemplateResult {
           </div>`
         : nothing}
 
-      ${opts.providersStatus?.providers
-        ? html`<div class="ha-glass-card ha-row-wrap">
-            <span class="agy-fs-xs agy-fw-600">Providers:</span>
-            ${Object.entries(opts.providersStatus.providers as Record<string, any>).map(([key, info]) => {
-              const status = String(info?.status || "unknown");
-              const tone = status === "online" ? "pos" : status === "sleeping_on_demand" ? "warn" : "neg";
-              return renderStatusPill(`${key}: ${status}`, tone);
-            })}
-            ${opts.providersStatus.proxyUp !== undefined
-              ? renderStatusPill(
-                  `proxy: ${opts.providersStatus.proxyUp ? "up" : "down"}`,
-                  opts.providersStatus.proxyUp ? "pos" : "neg",
-                )
-              : nothing}
-          </div>`
-        : nothing}
-
       <div class="pool-grid">
         <div class="ha-glass-card">
           <div class="ha-hero-eyebrow">Identity & Rename</div>

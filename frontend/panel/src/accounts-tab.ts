@@ -271,7 +271,8 @@ export function renderAccountsTab(opts: AccountsTabOptions): TemplateResult {
                           `
                         : nothing}
                       ${tosBanned && opts.onRecheckTos
-                        ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRecheckTos?.(acc.email, false)}>${renderBusyButtonLabel(opts.busy, "Check ToS", "Checking…")}</button>`
+                        ? html`<button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRecheckTos?.(acc.email, false)}>${renderBusyButtonLabel(opts.busy, "Check ToS", "Checking…")}</button>
+                            <button class="ha-ui-btn sm" ?disabled=${opts.busy} @click=${() => opts.onRecheckTos?.(acc.email, true)}>Unban</button>`
                         : nothing}
                       ${opts.onSwitchAccount
                         ? html`

@@ -11870,7 +11870,7 @@ Z([A({ attribute: !1 })], Q.prototype, "hass", void 0), Z([j()], Q.prototype, "_
 var e2 = {
 	name: "Antigravity Headless",
 	domain: "agy_headless",
-	version: "1.8.2-dev0",
+	version: "1.8.6-dev0",
 	githubRepo: "",
 	documentation: "https://faserf.github.io/ha-agy-headless/",
 	issueTracker: "https://github.com/FaserF/ha-agy-headless/issues",
@@ -11907,7 +11907,7 @@ var e2 = {
 		{
 			id: "prerequisites",
 			title: "📋 Prerequisites",
-			html: "<ul>\n<li>Home Assistant <code>2024.12.0+</code></li>\n<li>HACS / Home Assistant Marketplace (recommended) or manual copy</li>\n</ul>"
+			html: "<ul>\n<li>Home Assistant <code>2026.12.0+</code></li>\n<li>HACS / Home Assistant Marketplace (recommended) or manual copy</li>\n</ul>"
 		},
 		{
 			id: "quickstart",
@@ -12152,7 +12152,13 @@ var e2 = {
 					quota_reset_watcher_enabled: "Enable Quota Reset Watcher",
 					quota_reset_interval_hours: "Quota Reset Check Interval (hours)",
 					quota_reset_include_free: "Include Free-Tier Accounts in Reset Watcher",
-					quota_reset_provider: "Quota Reset Watcher Provider"
+					quota_reset_provider: "Quota Reset Watcher Provider",
+					node_priority: "Node Switching Priority",
+					auto_resume_compact: "Auto-Compact Before Resume",
+					auto_resume_compact_kb: "Auto-Compact Resume Threshold (KB)",
+					tos_recheck_enabled: "Enable Automatic ToS Recheck",
+					claude_fallback_gemini_threshold_pct: "Claude Fallback Gemini Threshold (%)",
+					claude_fallback_model: "Claude Fallback Model"
 				},
 				dataDescriptions: {
 					status_url: "HTTP endpoint returning /status JSON for remote instances (optional for local add-on).",
@@ -12191,7 +12197,13 @@ var e2 = {
 					quota_reset_watcher_enabled: "Monitor external quota reset announcements and refresh eligible accounts.",
 					quota_reset_interval_hours: "Hours between quota reset watcher checks (1-48).",
 					quota_reset_include_free: "Include free-tier accounts when evaluating quota reset checks.",
-					quota_reset_provider: "Source provider used to check quota reset status (auto, agyresets, or geminireset)."
+					quota_reset_provider: "Source provider used to check quota reset status (auto, agyresets, or geminireset).",
+					node_priority: "Priority tier for account allocation and failover (high, normal, or low).",
+					auto_resume_compact: "Automatically compact oversized sessions before resuming after an account switch.",
+					auto_resume_compact_kb: "Session transcript size threshold (KB) triggering auto-compact on resume.",
+					tos_recheck_enabled: "Periodically recheck ToS-flagged accounts and reactivate cleared ones.",
+					claude_fallback_gemini_threshold_pct: "Switch to Claude fallback when Gemini quota drops below this percentage.",
+					claude_fallback_model: "Model override used when falling back to the Claude quota pool."
 				},
 				title: "Polling & Endpoint Settings"
 			},
@@ -12296,6 +12308,12 @@ var e2 = {
 			quota_reset_interval_hours: "Quota Reset Check Interval (hours)",
 			quota_reset_include_free: "Include Free-Tier Accounts in Reset Watcher",
 			quota_reset_provider: "Quota Reset Watcher Provider",
+			node_priority: "Node Switching Priority",
+			auto_resume_compact: "Auto-Compact Before Resume",
+			auto_resume_compact_kb: "Auto-Compact Resume Threshold (KB)",
+			tos_recheck_enabled: "Enable Automatic ToS Recheck",
+			claude_fallback_gemini_threshold_pct: "Claude Fallback Gemini Threshold (%)",
+			claude_fallback_model: "Claude Fallback Model",
 			auto_sync_integrations: "Auto-Sync Companion Configs on Startup",
 			mcphub_enabled: "Enable ha-mcphub Sync",
 			mcphub_url: "MCPHub API URL",
@@ -12358,6 +12376,12 @@ var e2 = {
 			quota_reset_interval_hours: "Hours between quota reset watcher checks (1-48).",
 			quota_reset_include_free: "Include free-tier accounts when evaluating quota reset checks.",
 			quota_reset_provider: "Source provider used to check quota reset status (auto, agyresets, or geminireset).",
+			node_priority: "Priority tier for account allocation and failover (high, normal, or low).",
+			auto_resume_compact: "Automatically compact oversized sessions before resuming after an account switch.",
+			auto_resume_compact_kb: "Session transcript size threshold (KB) triggering auto-compact on resume.",
+			tos_recheck_enabled: "Periodically recheck ToS-flagged accounts and reactivate cleared ones.",
+			claude_fallback_gemini_threshold_pct: "Switch to Claude fallback when Gemini quota drops below this percentage.",
+			claude_fallback_model: "Model override used when falling back to the Claude quota pool.",
 			auto_sync_integrations: "Automatically synchronize MCPHub and Paseo companion settings on startup.",
 			mcphub_enabled: "Enable syncing MCP server configuration with ha-mcphub.",
 			mcphub_url: "Base API URL of your MCPHub instance.",
@@ -12440,7 +12464,7 @@ async function i2(e, t, n) {
 				type: "agy_headless/node_settings_set",
 				entry_id: r,
 				patch: t
-			}), e._msg = "Node settings updated.", "cluster_enabled" in t && await e._load(!0), await n2(e, r);
+			}), e._msg = "Node settings updated.", ("cluster_enabled" in t || "is_primary_node" in t) && await e._load(!0), await n2(e, r);
 		} catch (t) {
 			e._err = `Update failed: ${t instanceof Error ? t.message : String(t)}`;
 		} finally {
@@ -13155,15 +13179,6 @@ function o3(e) {
       ${e.error ? w`<div class="ha-glass-card ha-card-danger">
             <strong class="ha-text-neg agy-fs-sm">Settings error:</strong>
             <span class="agy-fs-sm agy-ml-6">${e.error}</span>
-          </div>` : E}
-
-      ${e.providersStatus?.providers ? w`<div class="ha-glass-card ha-row-wrap">
-            <span class="agy-fs-xs agy-fw-600">Providers:</span>
-            ${Object.entries(e.providersStatus.providers).map(([e, t]) => {
-		let n = String(t?.status || "unknown"), r = n === "online" ? "pos" : n === "sleeping_on_demand" ? "warn" : "neg";
-		return L(`${e}: ${n}`, r);
-	})}
-            ${e.providersStatus.proxyUp === void 0 ? E : L(`proxy: ${e.providersStatus.proxyUp ? "up" : "down"}`, e.providersStatus.proxyUp ? "pos" : "neg")}
           </div>` : E}
 
       <div class="pool-grid">
@@ -14532,7 +14547,8 @@ function g6(e) {
                               <option value="free">Free</option>
                             </select>
                           ` : E}
-                      ${n && e.onRecheckTos ? w`<button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !1)}>${r4(e.busy, "Check ToS", "Checking…")}</button>` : E}
+                      ${n && e.onRecheckTos ? w`<button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !1)}>${r4(e.busy, "Check ToS", "Checking…")}</button>
+                            <button class="ha-ui-btn sm" ?disabled=${e.busy} @click=${() => e.onRecheckTos?.(t.email, !0)}>Unban</button>` : E}
                       ${e.onSwitchAccount ? w`
                             <button
                               class="ha-ui-btn sm ${t.active ? "" : "primary"}"
@@ -14961,7 +14977,7 @@ function rb(e) {
           <button
             class="ha-chip ${e._activeInst?.entry_id === t.entry_id ? "active" : ""}"
             @click=${() => {
-			e._selectedEntryId = t.entry_id, e._tab === "quotapool" && e._loadQuotaNap("status");
+			e._selectedEntryId = t.entry_id, e._tab === "quotapool" ? e._loadQuotaNap("status") : e._tab === "admin" && e._loadAdminSettings(t.entry_id);
 		}}
           >
             ${t.healthy ? "●" : "○"} ${t.name}
