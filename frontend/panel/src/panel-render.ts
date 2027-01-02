@@ -32,7 +32,9 @@ export function renderInstanceSwitcher(host: any) {
       ${list.map(
         (i: any) => html`
           <button
-            class="ha-chip ${host._activeInst?.entry_id === i.entry_id ?"active" : ""}"
+            role="tab"
+            aria-selected=${host._activeInst?.entry_id === i.entry_id ? "true" : "false"}
+            class="ha-chip ${host._activeInst?.entry_id === i.entry_id ? "active" : ""}"
             @click=${() => {
               host._selectedEntryId = i.entry_id;
               if (host._tab === "quotapool") {
@@ -336,8 +338,13 @@ export function renderPanel(host: any) {
                         else host._adminMcpTarget = value;
                       },
                       onAddMcp: () => {
+                        const name = host._adminMcpName.trim();
                         const target = host._adminMcpTarget.trim();
-                        void host._runAdminAction("mcp_add", { name: host._adminMcpName.trim(), type: host._adminMcpType, target }, inst?.entry_id);
+                        if (!name || !target) {
+                          host._err = "MCP server name and target are required.";
+                          return;
+                        }
+                        void host._runAdminAction("mcp_add", { name, type: host._adminMcpType, target }, inst?.entry_id);
                         host._adminMcpName = "";
                         host._adminMcpTarget = "";
                       },
@@ -423,6 +430,7 @@ export function renderPanel(host: any) {
         }
         if (id === "admin") void host._loadAdminSettings();
         if (id === "chat" && host._chatSubTab === "builtin") void host._loadSessions();
+        if (id === "chat" && host._chatSubTab === "fleet") void host._loadFleetSessions();
       },
       "Antigravity sections",
       {

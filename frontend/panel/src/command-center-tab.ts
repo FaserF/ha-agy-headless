@@ -72,7 +72,7 @@ export function filterFleetSessions(
     }
     if (triageFilter === "done" && s.triage_state !== "done") return false;
     if (sourceFilter !== "all" && s.source !== sourceFilter) return false;
-    if (node && s.node_name.toLowerCase() !== node && s.project.toLowerCase() !== node) return false;
+    if (node && s.node_name.toLowerCase() !== node) return false;
     if (q) {
       const hay = `${s.title} ${s.summary_1l} ${s.project} ${s.node_name} ${s.source}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -85,7 +85,10 @@ export function renderCommandCenterTab(opts: CommandCenterOptions): TemplateResu
   const c = opts.counts;
   const attentionCount = c.needs_input + c.waiting_approval + c.blocked_quota + c.error;
   const swarmCount = opts.sessions.filter(
-    (s) => s.source === "swarm" || Boolean(s.swarm_role) || (s.child_session_ids?.length ?? 0) > 0,
+    (s) =>
+      !s.archived &&
+      s.triage_state !== "archived" &&
+      (s.source === "swarm" || Boolean(s.swarm_role) || (s.child_session_ids?.length ?? 0) > 0),
   ).length;
   const nodes = Array.from(new Set(opts.sessions.map((s) => s.node_name).filter(Boolean))).sort();
   const filtered = filterFleetSessions(

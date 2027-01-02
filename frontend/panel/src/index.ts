@@ -138,6 +138,7 @@ export class AgyHeadlessPanel extends LitElement {
   @state() private _oauthBusy = false;
   private _scrollChrome?: ScrollChromeController;
   private _silentRefresh?: SilentRefreshController;
+  private _speechRec?: any;
   private readonly _onKeyDown = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
@@ -231,6 +232,8 @@ export class AgyHeadlessPanel extends LitElement {
     }
     this._scrollChrome?.detach();
     this._silentRefresh?.stop();
+    try { this._speechRec?.abort?.(); } catch { /* noop */ }
+    this._speechRec = undefined;
     this._fleetUnsub?.();
     this._fleetUnsub = undefined;
     this._stateUnsub?.();
@@ -270,18 +273,30 @@ export class AgyHeadlessPanel extends LitElement {
     this._expandedSwarms = next;
   }
   private _voiceDictate(): void {
+    if (this._dictating && this._speechRec) {
+      try { this._speechRec.stop?.(); } catch { /* noop */ }
+      this._dictating = false;
+      this._speechRec = undefined;
+      return;
+    }
     const SR = (globalThis.window as any)?.SpeechRecognition || (globalThis.window as any)?.webkitSpeechRecognition;
     if (!SR) return;
     const rec = new SR();
     rec.lang = navigator.language || "en-US";
+    this._speechRec = rec;
     this._dictating = true;
     rec.onresult = (ev: any) => {
       const txt = ev?.results?.[0]?.[0]?.transcript || "";
       if (txt) this._chatDraft = this._chatDraft ? `${this._chatDraft} ${txt}` : txt;
     };
-    rec.onend = () => (this._dictating = false);
-    rec.onerror = () => (this._dictating = false);
-    rec.start();
+    rec.onend = () => { this._dictating = false; this._speechRec = undefined; };
+    rec.onerror = () => { this._dictating = false; this._speechRec = undefined; };
+    try {
+      rec.start();
+    } catch {
+      this._dictating = false;
+      this._speechRec = undefined;
+    }
   }
   private _loadSessions(queryOverride?: string): Promise<void> { return loadSessions(this, queryOverride); }
   private _selectSession(id: string, source?: string): Promise<void> { return selectSession(this, id, source); }

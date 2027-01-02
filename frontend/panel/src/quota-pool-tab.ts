@@ -82,7 +82,7 @@ export function renderQuotaPoolTab(opts: QuotaPoolTabOptions): TemplateResult {
           ${opts.onAddAccount
             ? html`<button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onAddAccount}>+ Add Account</button>`
             : nothing}
-          <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${() => opts.onQuotaAction("poll")}>Poll</button>
+          <button class="ha-ui-btn" ?disabled=${opts.busy || opts.quotanapLoading} @click=${() => opts.onQuotaAction("poll")}>Poll</button>
           <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onRefreshQuota}>Refresh</button>
         `,
       })}

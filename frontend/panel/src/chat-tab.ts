@@ -147,7 +147,7 @@ export function renderChatTab(opts: ChatTabOptions): TemplateResult {
         headerActions: html`
           <div class="ha-btn-row">
             ${opts.activeSessionId && opts.onCompactSession
-              ? html`<button class="ha-ui-btn sm" @click=${() => opts.onCompactSession?.(opts.activeSessionId)}>
+              ? html`<button class="ha-ui-btn sm" ?disabled=${opts.sending || opts.readOnlyActive} @click=${() => opts.onCompactSession?.(opts.activeSessionId)}>
                   Compact Context
                 </button>`
               : nothing}

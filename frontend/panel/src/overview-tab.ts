@@ -118,6 +118,7 @@ function renderActiveAccountQuotaCard(
           pct: c5,
           blocked: tosBanned,
           exhausted: !tosBanned && c5 !== null && c5 <= 0.01,
+          resetText: fmtFutureCountdown("resets in", activeAcc?.claude_reset),
         },
       ])}
     </div>
@@ -212,8 +213,8 @@ export function renderOverviewTab(opts: OverviewTabOptions): TemplateResult {
             <div class="ha-hero-sub">Model, execution mode, CLI update & quick actions (Ctrl+K)</div>
           </div>
           <div class="ha-row-wrap">
-            <button class="ha-ui-btn" ?disabled=${opts.busy} @click=${opts.onSyncModels}>Sync Models</button>
-            <button class="ha-ui-btn primary" ?disabled=${opts.busy} @click=${opts.onForceUpdate}>Force Update agy</button>
+            <button class="ha-ui-btn" ?disabled=${opts.busy || !inst.healthy} @click=${opts.onSyncModels}>Sync Models</button>
+            <button class="ha-ui-btn primary" ?disabled=${opts.busy || !inst.healthy} @click=${opts.onForceUpdate}>Force Update agy</button>
           </div>
         </div>
         <div class="ha-kpi-grid agy-mb-0">

@@ -13616,11 +13616,11 @@ function t6(e, t, n, r, i) {
 		if (t === "archived") {
 			if (!e.archived && e.triage_state !== "archived") return !1;
 		} else if (e.archived || e.triage_state === "archived") return !1;
-		return !(t === "needs_attention" && !_3(e.triage_state) || t === "running" && e.triage_state !== "running" || t === "swarms" && e.source !== "swarm" && !e.swarm_role && (e.child_session_ids?.length ?? 0) === 0 || t === "done" && e.triage_state !== "done" || n !== "all" && e.source !== n || o && e.node_name.toLowerCase() !== o && e.project.toLowerCase() !== o || a && !`${e.title} ${e.summary_1l} ${e.project} ${e.node_name} ${e.source}`.toLowerCase().includes(a));
+		return !(t === "needs_attention" && !_3(e.triage_state) || t === "running" && e.triage_state !== "running" || t === "swarms" && e.source !== "swarm" && !e.swarm_role && (e.child_session_ids?.length ?? 0) === 0 || t === "done" && e.triage_state !== "done" || n !== "all" && e.source !== n || o && e.node_name.toLowerCase() !== o || a && !`${e.title} ${e.summary_1l} ${e.project} ${e.node_name} ${e.source}`.toLowerCase().includes(a));
 	});
 }
 function n6(e) {
-	let t = e.counts, n = t.needs_input + t.waiting_approval + t.blocked_quota + t.error, r = e.sessions.filter((e) => e.source === "swarm" || !!e.swarm_role || (e.child_session_ids?.length ?? 0) > 0).length, i = Array.from(new Set(e.sessions.map((e) => e.node_name).filter(Boolean))).sort(), a = t6(e.sessions, e.triageFilter, e.sourceFilter, e.nodeFilter, e.search), o = new Map(e.sessions.map((e) => [e.session_id, e])), s = a.filter((e) => !e.parent_session_id || !o.has(e.parent_session_id)), c = e.sessions.find((t) => t.session_id === e.activeSessionId), l = globalThis.window !== void 0 && ("SpeechRecognition" in globalThis.window || "webkitSpeechRecognition" in globalThis.window);
+	let t = e.counts, n = t.needs_input + t.waiting_approval + t.blocked_quota + t.error, r = e.sessions.filter((e) => !e.archived && e.triage_state !== "archived" && (e.source === "swarm" || !!e.swarm_role || (e.child_session_ids?.length ?? 0) > 0)).length, i = Array.from(new Set(e.sessions.map((e) => e.node_name).filter(Boolean))).sort(), a = t6(e.sessions, e.triageFilter, e.sourceFilter, e.nodeFilter, e.search), o = new Map(e.sessions.map((e) => [e.session_id, e])), s = a.filter((e) => !e.parent_session_id || !o.has(e.parent_session_id)), c = e.sessions.find((t) => t.session_id === e.activeSessionId), l = globalThis.window !== void 0 && ("SpeechRecognition" in globalThis.window || "webkitSpeechRecognition" in globalThis.window);
 	return w`
     <section class="cc-root ha-tab-enter" aria-label="Fleet Command Center">
       <div class="cc-hero-strip" role="tablist" aria-label="Session triage filters">
@@ -13994,7 +13994,7 @@ function c6(e) {
 		headerSubtitle: r?.group ? `${r.group}${r.stepCount ? ` · ${r.stepCount} steps` : ""}` : "Direct native Antigravity workspace dispatch",
 		headerActions: w`
           <div class="ha-btn-row">
-            ${e.activeSessionId && e.onCompactSession ? w`<button class="ha-ui-btn sm" @click=${() => e.onCompactSession?.(e.activeSessionId)}>
+            ${e.activeSessionId && e.onCompactSession ? w`<button class="ha-ui-btn sm" ?disabled=${e.sending || e.readOnlyActive} @click=${() => e.onCompactSession?.(e.activeSessionId)}>
                   Compact Context
                 </button>` : E}
             ${L(t.healthy ? "Connected" : "Offline", t.healthy ? "pos" : "neg")}
@@ -14277,7 +14277,8 @@ function m6(e, t, n) {
 			label: "Claude 5h",
 			pct: l,
 			blocked: i,
-			exhausted: !i && l !== null && l <= .01
+			exhausted: !i && l !== null && l <= .01,
+			resetText: a2("resets in", t?.claude_reset)
 		}
 	])}
     </div>
@@ -14338,8 +14339,8 @@ function h6(e) {
             <div class="ha-hero-sub">Model, execution mode, CLI update & quick actions (Ctrl+K)</div>
           </div>
           <div class="ha-row-wrap">
-            <button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onSyncModels}>Sync Models</button>
-            <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onForceUpdate}>Force Update agy</button>
+            <button class="ha-ui-btn" ?disabled=${e.busy || !t.healthy} @click=${e.onSyncModels}>Sync Models</button>
+            <button class="ha-ui-btn primary" ?disabled=${e.busy || !t.healthy} @click=${e.onForceUpdate}>Force Update agy</button>
           </div>
         </div>
         <div class="ha-kpi-grid agy-mb-0">
@@ -14896,7 +14897,7 @@ function nb(e) {
 		badge: L(`Quota ${o.toUpperCase()}`, s),
 		actions: w`
           ${e.onAddAccount ? w`<button class="ha-ui-btn" ?disabled=${e.busy} @click=${e.onAddAccount}>+ Add Account</button>` : E}
-          <button class="ha-ui-btn" ?disabled=${e.busy} @click=${() => e.onQuotaAction("poll")}>Poll</button>
+          <button class="ha-ui-btn" ?disabled=${e.busy || e.quotanapLoading} @click=${() => e.onQuotaAction("poll")}>Poll</button>
           <button class="ha-ui-btn primary" ?disabled=${e.busy} @click=${e.onRefreshQuota}>Refresh</button>
         `
 	})}
@@ -14998,6 +14999,8 @@ function rb(e) {
     <div class="instance-bar" role="tablist" aria-label="Fleet Instances">
       ${t.map((t) => w`
           <button
+            role="tab"
+            aria-selected=${e._activeInst?.entry_id === t.entry_id ? "true" : "false"}
             class="ha-chip ${e._activeInst?.entry_id === t.entry_id ? "active" : ""}"
             @click=${() => {
 		e._selectedEntryId = t.entry_id, e._tab === "quotapool" ? (e._loadQuotaNap("status"), e._loadUsage()) : e._tab === "admin" ? e._loadAdminSettings(t.entry_id) : e._tab === "chat" && e._chatSubTab === "builtin" && (e._activeSessionId = "", e._messages = [], e._readOnlyActive = !1, e._loadSessions());
@@ -15332,12 +15335,12 @@ function ob(e) {
 			t === "name" ? e._adminMcpName = n : t === "type" ? e._adminMcpType = n === "stdio" ? "stdio" : "http" : e._adminMcpTarget = n;
 		},
 		onAddMcp: () => {
-			let n = e._adminMcpTarget.trim();
-			e._runAdminAction("mcp_add", {
-				name: e._adminMcpName.trim(),
+			let n = e._adminMcpName.trim(), r = e._adminMcpTarget.trim();
+			!n || !r ? e._err = "MCP server name and target are required." : (e._runAdminAction("mcp_add", {
+				name: n,
 				type: e._adminMcpType,
-				target: n
-			}, t?.entry_id), e._adminMcpName = "", e._adminMcpTarget = "";
+				target: r
+			}, t?.entry_id), e._adminMcpName = "", e._adminMcpTarget = "");
 		},
 		onOsCheck: (t) => void e._checkOsUpdates(t),
 		onOsInstall: (t) => void e._installOsUpdates(t),
@@ -15416,7 +15419,7 @@ function ob(e) {
                     `}
     </div>
     ${so(o, e._tab === "system" ? "overview" : e._tab, (t) => {
-		e._tab = t, e._scrollChrome?.reveal(), t === "quotapool" && (e._loadQuotaNap("status"), e._loadUsage()), t === "admin" && e._loadAdminSettings(), t === "chat" && e._chatSubTab === "builtin" && e._loadSessions();
+		e._tab = t, e._scrollChrome?.reveal(), t === "quotapool" && (e._loadQuotaNap("status"), e._loadUsage()), t === "admin" && e._loadAdminSettings(), t === "chat" && e._chatSubTab === "builtin" && e._loadSessions(), t === "chat" && e._chatSubTab === "fleet" && e._loadFleetSessions();
 	}, "Antigravity sections", {
 		active: e._tab === "system",
 		label: "Config & About",
@@ -16205,7 +16208,11 @@ var m8 = [
 		}), this._silentRefresh.start();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this._disposed = !0, globalThis.window?.removeEventListener("keydown", this._onKeyDown), this._searchTimer &&= (globalThis.clearTimeout(this._searchTimer), void 0), this._scrollChrome?.detach(), this._silentRefresh?.stop(), this._fleetUnsub?.(), this._fleetUnsub = void 0, this._stateUnsub?.(), this._stateUnsub = void 0, this._toastTimer.clear(), m2(this, null);
+		super.disconnectedCallback(), this._disposed = !0, globalThis.window?.removeEventListener("keydown", this._onKeyDown), this._searchTimer &&= (globalThis.clearTimeout(this._searchTimer), void 0), this._scrollChrome?.detach(), this._silentRefresh?.stop();
+		try {
+			this._speechRec?.abort?.();
+		} catch {}
+		this._speechRec = void 0, this._fleetUnsub?.(), this._fleetUnsub = void 0, this._stateUnsub?.(), this._stateUnsub = void 0, this._toastTimer.clear(), m2(this, null);
 	}
 	willUpdate(e) {
 		e.has("hass") && this.hass && this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading && this._loadConfig(this._preferredEntryId), e.has("hass") && this.hass && !this._initialLoadAttempted && !this._snap && !this._busy && (this._initialLoadAttempted = !0, this._load(!1), this._loadFleetSessions(), ub(this), p4(this));
@@ -16235,13 +16242,29 @@ var m8 = [
 		t.has(e) ? t.delete(e) : t.add(e), this._expandedSwarms = t;
 	}
 	_voiceDictate() {
+		if (this._dictating && this._speechRec) {
+			try {
+				this._speechRec.stop?.();
+			} catch {}
+			this._dictating = !1, this._speechRec = void 0;
+			return;
+		}
 		let e = globalThis.window?.SpeechRecognition || globalThis.window?.webkitSpeechRecognition;
 		if (!e) return;
 		let t = new e();
-		t.lang = navigator.language || "en-US", this._dictating = !0, t.onresult = (e) => {
+		t.lang = navigator.language || "en-US", this._speechRec = t, this._dictating = !0, t.onresult = (e) => {
 			let t = e?.results?.[0]?.[0]?.transcript || "";
 			t && (this._chatDraft = this._chatDraft ? `${this._chatDraft} ${t}` : t);
-		}, t.onend = () => this._dictating = !1, t.onerror = () => this._dictating = !1, t.start();
+		}, t.onend = () => {
+			this._dictating = !1, this._speechRec = void 0;
+		}, t.onerror = () => {
+			this._dictating = !1, this._speechRec = void 0;
+		};
+		try {
+			t.start();
+		} catch {
+			this._dictating = !1, this._speechRec = void 0;
+		}
 	}
 	_loadSessions(e) {
 		return mb(this, e);
