@@ -1,6 +1,6 @@
-# Fleet MCP Server (`/api/agy_headless/mcp`)
+# Fleet MCP Server
 
-`ha-agy-headless` exposes an **opt-in** stateless Streamable HTTP MCP server (`faserf-ha-templates`, JSON-RPC 2.0) aggregating all configured Antigravity nodes into a single fleet control plane.
+`ha-agy-headless` exposes an **opt-in** stateless Streamable HTTP MCP server at `/api/agy_headless/mcp` (`faserf-ha-templates`, JSON-RPC 2.0) aggregating all configured Antigravity nodes into a single fleet control plane.
 
 ## Configuration (Opt-In)
 
