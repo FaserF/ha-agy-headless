@@ -98,6 +98,8 @@ def _make_entry(entry_id: str) -> SimpleNamespace:
 def _make_image_entity(hass: SimpleNamespace, entry_id: str) -> image.AgyLatestGeneratedImage:
     rt = SimpleNamespace(device_info={"identifiers": {(DOMAIN, entry_id)}})
     ent = image.AgyLatestGeneratedImage(hass, _make_entry(entry_id), rt)  # type: ignore[arg-type]
+    ent.hass = hass  # type: ignore[assignment]
+    ent.entity_id = f"image.{entry_id}_latest_generated_image"
     ent.async_write_ha_state = MagicMock()  # type: ignore[method-assign]
     hass.data[DOMAIN][f"_image_entity_{entry_id}"] = ent
     return ent

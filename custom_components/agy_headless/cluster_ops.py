@@ -252,7 +252,8 @@ async def async_rebalance_cluster(hass: HomeAssistant) -> dict[str, Any]:
             ).strip()
             if _last_acc:
                 claimed_accounts.add(_last_acc.lower())
-                if hasattr(_pool := getattr(_qc, "_account_pool", None), "family_siblings"):
+                _pool = getattr(_qc, "_account_pool", None)
+                if _pool is not None and hasattr(_pool, "family_siblings"):
                     claimed_families |= {s.lower() for s in _pool.family_siblings(_last_acc)}
 
     for entry_id, rt in ordered:

@@ -43,7 +43,8 @@ class AgyLatestGeneratedImage(ImageEntity):
         if content_type:
             self._attr_content_type = content_type
         self._attr_image_last_updated = datetime.now(UTC)
-        self.async_write_ha_state()
+        if self.hass is not None and self.entity_id:
+            self.async_write_ha_state()
 
     async def async_image(self) -> bytes | None:
         return self._image_bytes

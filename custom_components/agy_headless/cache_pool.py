@@ -113,8 +113,8 @@ class AccountPoolCache(AccountPoolFamilyMixin):
                 not in _NON_TOS_STATUSES
             )
             if incoming_tos_ban:
-                unban_sources = getattr(self, "_recent_unbans", None)
-                if unban_sources:
+                unban_sources: set[str] | None = getattr(self, "_recent_unbans", None)
+                if isinstance(unban_sources, set):
                     unban_sources.discard(email.lower())
             for k, v in info.items():
                 if k == "last_checked":
@@ -143,9 +143,11 @@ class AccountPoolCache(AccountPoolFamilyMixin):
                 merged.update({"tos_healthy": False, "tos_status": prev.get("tos_status") or "tos_violation", "eligible": False, "quota_exhausted": True, "gemini_rem": 0.0})
             elif incoming_unbanned:
                 merged.update({"tos_healthy": True, "tos_status": "ok" if inc_st == "ok" else "unbanned", "tos_source_account": None, "tos_appeal_url": None, "tos_reason_detail": None, "tos_next_recheck_ts": None, "tos_recheck_count": 0, "tos_confirmed_ban": False, "quota_exhausted": bool(info.get("quota_exhausted", False))})
-                unban_sources: set[str] = getattr(self, "_recent_unbans", set())
-                unban_sources.add(email.lower())
-                self._recent_unbans = unban_sources
+                recent_unbans = getattr(self, "_recent_unbans", None)
+                if not isinstance(recent_unbans, set):
+                    recent_unbans = set()
+                recent_unbans.add(email.lower())
+                self._recent_unbans = recent_unbans
 
             if (
                 info.get("gemini_rem") is None

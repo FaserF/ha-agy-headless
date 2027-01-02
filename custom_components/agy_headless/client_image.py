@@ -16,6 +16,14 @@ _MAX_IMAGE_BYTES = 20 * 1024 * 1024  # 20 MiB safety cap
 _BASE64_KEYS = ("image_base64", "b64_json", "image", "data")
 
 
+async def _read_bounded(resp: Any, limit: int = _MAX_IMAGE_BYTES) -> bytes:
+    """Read up to limit + 1 bytes from resp.content when available to prevent OOM."""
+    content = getattr(resp, "content", None)
+    if content is not None and callable(getattr(content, "read", None)):
+        return bytes(await content.read(limit + 1))
+    return bytes(await resp.read())
+
+
 def detect_image_content_type(data: bytes, fallback: str = "image/png") -> str:
     """Detect common image MIME types from magic bytes."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -125,11 +133,14 @@ class AgyHeadlessImageMixin:
             async with self._session.get(image_url, allow_redirects=False) as resp:
                 if resp.status >= 400 or resp.status in (301, 302, 303, 307, 308):
                     return None
-                raw = await resp.read()
+                raw = await _read_bounded(resp)
                 if not raw or len(raw) > _MAX_IMAGE_BYTES:
                     return None
                 header_mime = _normalize_mime(resp.headers.get("Content-Type"))
-                ct = header_mime or detect_image_content_type(raw)
+                magic_mime = detect_image_content_type(raw, fallback="")
+                ct = header_mime or magic_mime
+                if not ct:
+                    return None
                 return raw, ct
 
     async def async_generate_image(
@@ -176,7 +187,7 @@ class AgyHeadlessImageMixin:
                         )
                     header_mime = _normalize_mime(resp.headers.get("Content-Type"))
                     if resp.status < 400 and header_mime:
-                        raw = await resp.read()
+                        raw = await _read_bounded(resp)
                         if not raw:
                             return {"ok": False, "error": "empty_image"}
                         if len(raw) > _MAX_IMAGE_BYTES:
@@ -196,6 +207,7 @@ class AgyHeadlessImageMixin:
                     body = data if isinstance(data, dict) else {}
                     if resp.status >= 400:
                         return {
+                            **body,
                             "ok": False,
                             "status": resp.status,
                             "error": str(
@@ -203,10 +215,9 @@ class AgyHeadlessImageMixin:
                                 or body.get("detail")
                                 or f"HTTP {resp.status}"
                             ),
-                            **body,
                         }
                     if body.get("ok") is False:
-                        return {"ok": False, **body}
+                        return {**body, "ok": False}
                     decoded = decode_image_payload(body)
                     if decoded is not None:
                         raw, ct = decoded

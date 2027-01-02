@@ -110,15 +110,19 @@ async def _async_get_account_pool(
     hass: HomeAssistant,
 ) -> tuple[AccountPoolCache, Store[dict[str, Any]]]:
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if "_account_pool" not in domain_data:
-        store: Store[dict[str, Any]] = Store(
-            hass, POOL_STORAGE_VERSION, POOL_STORAGE_KEY
-        )
-        loaded = await store.async_load()
-        domain_data["_account_pool"] = AccountPoolCache(
-            loaded if isinstance(loaded, dict) else None
-        )
-        domain_data["_account_pool_store"] = store
+    init_lock: asyncio.Lock = domain_data.setdefault(
+        "_account_pool_init_lock", asyncio.Lock()
+    )
+    async with init_lock:
+        if "_account_pool" not in domain_data:
+            store: Store[dict[str, Any]] = Store(
+                hass, POOL_STORAGE_VERSION, POOL_STORAGE_KEY
+            )
+            loaded = await store.async_load()
+            domain_data["_account_pool"] = AccountPoolCache(
+                loaded if isinstance(loaded, dict) else None
+            )
+            domain_data["_account_pool_store"] = store
     return domain_data["_account_pool"], domain_data["_account_pool_store"]
 
 
@@ -126,17 +130,21 @@ async def _async_get_github_cache(
     hass: HomeAssistant,
 ) -> tuple[GitHubReleaseCache, Store[dict[str, Any]], asyncio.Lock]:
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if "_github_release_cache" not in domain_data:
-        store: Store[dict[str, Any]] = Store(
-            hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY
-        )
-        loaded = await store.async_load()
-        domain_data["_github_release_cache"] = GitHubReleaseCache(
-            loaded if isinstance(loaded, dict) else None
-        )
-        domain_data["_github_release_store"] = store
-    if "_github_release_lock" not in domain_data:
-        domain_data["_github_release_lock"] = asyncio.Lock()
+    init_lock: asyncio.Lock = domain_data.setdefault(
+        "_github_release_init_lock", asyncio.Lock()
+    )
+    async with init_lock:
+        if "_github_release_cache" not in domain_data:
+            store: Store[dict[str, Any]] = Store(
+                hass, GITHUB_STORAGE_VERSION, GITHUB_STORAGE_KEY
+            )
+            loaded = await store.async_load()
+            domain_data["_github_release_cache"] = GitHubReleaseCache(
+                loaded if isinstance(loaded, dict) else None
+            )
+            domain_data["_github_release_store"] = store
+        if "_github_release_lock" not in domain_data:
+            domain_data["_github_release_lock"] = asyncio.Lock()
     return (
         domain_data["_github_release_cache"],
         domain_data["_github_release_store"],

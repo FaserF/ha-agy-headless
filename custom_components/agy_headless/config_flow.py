@@ -402,7 +402,7 @@ class AgyHeadlessConfigFlow(BaseConfigFlow, domain=DOMAIN):
                     CONF_STATUS_URL: status_url,
                     CONF_API_TOKEN: api_token,
                 }
-                existing_opts = reconfigure_entry.options or {}
+                existing_opts: dict[str, Any] = dict(reconfigure_entry.options or {})
                 shadowed = set(updates.keys()) & set(existing_opts.keys())
                 if shadowed:
                     self.hass.config_entries.async_update_entry(

@@ -216,7 +216,8 @@ class McpServerCore:
         method = req.get("method")
         req_id = req.get("id")
         is_notification = "id" not in req or req_id is None
-        params = req.get("params") if isinstance(req.get("params"), dict) else {}
+        raw_params = req.get("params")
+        params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
 
         if not isinstance(method, str):
             return _jsonrpc_error(req_id, -32600, "Invalid Request: missing method")

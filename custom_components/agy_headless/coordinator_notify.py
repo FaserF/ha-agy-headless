@@ -25,9 +25,9 @@ class CoordinatorNotifyMixin:
 
     hass: HomeAssistant
     _entry_id: str
-    _node_name: str
+    _node_name: str | None
     _account_pool: Any
-    data: dict[str, Any] | None
+    data: dict[str, Any]
     _last_active_account: str | None
     _last_tos_healthy: bool | None
     _last_exhausted: bool | None
