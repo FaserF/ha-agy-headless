@@ -26,6 +26,8 @@ export async function sendPrompt(host: { hass?: HassLike; [key: string]: any }):
       });
       if (res?.ok === false) throw new Error(res.error || "Answer failed");
       replyText = String(res?.output || res?.response || "");
+    } else if (activeFleet && activeFleet.source !== "agy") {
+      throw new Error(`Direct reply is unavailable for ${activeFleet.source} session without a pending question.`);
     } else if (activeSid && !host._readOnlyActive && (!activeFleet || activeFleet.source === "agy")) {
       const res = await host.hass.callWS<{ ok?: boolean; error?: string; output?: string; response?: string; text?: string }>({
         type: "agy_headless/send_prompt",

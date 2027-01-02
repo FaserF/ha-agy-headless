@@ -88,7 +88,14 @@ class AgyAccountSelectEntity(CoordinatorEntity[AgyQuotaCoordinator], SelectEntit
         switched_to = str((res or {}).get("active_account") or option).strip() or option
         quotas_map = cur_data.get("account_quotas") or {}
         pool_map = pool.export() if pool is not None and hasattr(pool, "export") else {}
-        target_info = quotas_map.get(switched_to) or pool_map.get(switched_to) or {}
+        sw_l = switched_to.lower()
+        target_info = (
+            quotas_map.get(switched_to)
+            or next((v for k, v in quotas_map.items() if str(k).lower() == sw_l), None)
+            or pool_map.get(switched_to)
+            or next((v for k, v in pool_map.items() if str(k).lower() == sw_l), None)
+            or {}
+        )
         cur_data["active_account"] = switched_to
         for qk in ("gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem"):
             cur_data[qk] = target_info.get(qk)

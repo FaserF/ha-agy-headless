@@ -78,6 +78,8 @@ export function fleetSessionLifecycle(
 export { sendPrompt } from "./panel-chat-actions";
 
 export async function selectSession(host: { hass?: HassLike; [key: string]: any }, id: string, source?: string): Promise<void> {
+  const seq = Number(host._sessionLoadSeq || 0) + 1;
+  host._sessionLoadSeq = seq;
   host._activeSessionId = id;
   if (source && source !== "agy") {
     const fleetItem = (host._fleetSessions ?? []).find((s: FleetSessionItem) => s.session_id === id);
@@ -92,6 +94,7 @@ export async function selectSession(host: { hass?: HassLike; [key: string]: any 
   if (!host.hass || !inst || !id) {
     host._messages = [];
     host._readOnlyActive = false;
+    host._historyLoading = false;
     return;
   }
   const meta = host._sessions.find((s: any) => s.id === id);
@@ -109,12 +112,14 @@ export async function selectSession(host: { hass?: HassLike; [key: string]: any 
       session_id: id,
       limit: 200,
     });
+    if (host._sessionLoadSeq !== seq) return;
     host._readOnlyActive = Boolean(res?.read_only ?? meta?.readOnly);
     host._messages = Array.isArray(res?.messages) ? res.messages : [];
   } catch (err) {
+    if (host._sessionLoadSeq !== seq) return;
     host._err = `Failed to load chat history: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
-    host._historyLoading = false;
+    if (host._sessionLoadSeq === seq) host._historyLoading = false;
   }
 }
 

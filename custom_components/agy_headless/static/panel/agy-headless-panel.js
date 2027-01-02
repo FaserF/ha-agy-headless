@@ -15558,7 +15558,8 @@ async function pb(e) {
 			});
 			if (r?.ok === !1) throw Error(r.error || "Answer failed");
 			s = String(r?.output || r?.response || "");
-		} else if (a && !e._readOnlyActive && (!o || o.source === "agy")) {
+		} else if (o && o.source !== "agy") throw Error(`Direct reply is unavailable for ${o.source} session without a pending question.`);
+		else if (a && !e._readOnlyActive && (!o || o.source === "agy")) {
 			let r = await e.hass.callWS({
 				type: "agy_headless/send_prompt",
 				entry_id: o?.node_entry_id || t.entry_id,
@@ -15634,7 +15635,8 @@ function _b(e, t, n, r) {
 	return fb(e, t, n, r, hb);
 }
 async function e8(e, t, n) {
-	if (e._activeSessionId = t, n && n !== "agy") {
+	let r = Number(e._sessionLoadSeq || 0) + 1;
+	if (e._sessionLoadSeq = r, e._activeSessionId = t, n && n !== "agy") {
 		let r = (e._fleetSessions ?? []).find((e) => e.session_id === t);
 		e._readOnlyActive = !0, e._historyLoading = !1, e._messages = r?.summary_1l ? [{
 			id: `f-${t}`,
@@ -15645,25 +15647,27 @@ async function e8(e, t, n) {
 		}] : [];
 		return;
 	}
-	let r = e._activeInst;
-	if (!e.hass || !r || !t) {
-		e._messages = [], e._readOnlyActive = !1;
+	let i = e._activeInst;
+	if (!e.hass || !i || !t) {
+		e._messages = [], e._readOnlyActive = !1, e._historyLoading = !1;
 		return;
 	}
-	let i = e._sessions.find((e) => e.id === t);
-	e._readOnlyActive = !!i?.readOnly, e._historyLoading = !0, e._messages = [];
+	let a = e._sessions.find((e) => e.id === t);
+	e._readOnlyActive = !!a?.readOnly, e._historyLoading = !0, e._messages = [];
 	try {
 		let n = await e.hass.callWS({
 			type: "agy_headless/session_history",
-			entry_id: r.entry_id,
+			entry_id: i.entry_id,
 			session_id: t,
 			limit: 200
 		});
-		e._readOnlyActive = !!(n?.read_only ?? i?.readOnly), e._messages = Array.isArray(n?.messages) ? n.messages : [];
+		if (e._sessionLoadSeq !== r) return;
+		e._readOnlyActive = !!(n?.read_only ?? a?.readOnly), e._messages = Array.isArray(n?.messages) ? n.messages : [];
 	} catch (t) {
+		if (e._sessionLoadSeq !== r) return;
 		e._err = `Failed to load chat history: ${t instanceof Error ? t.message : String(t)}`;
 	} finally {
-		e._historyLoading = !1;
+		e._sessionLoadSeq === r && (e._historyLoading = !1);
 	}
 }
 async function t8(e, t, n, r) {

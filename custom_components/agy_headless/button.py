@@ -132,26 +132,27 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
             )
         )
         if not candidate:
+            from .cache_pool_scoring import is_free_tier, is_token_dead
+
             pool_snap = pool.export() if hasattr(pool, "export") else {}
             manual_excl_l = {e.lower() for e in manual_excl}
             excl_set_l = {e.lower() for e in (manual_excl | claimed)}
-            fallback_pool = [
-                a
-                for a in accounts
-                if a.lower() != cur.lower()
-                and a.lower() not in excl_set_l
-                and bool((pool_snap.get(a) or {}).get("tos_healthy", True))
-                and not bool((pool_snap.get(a) or {}).get("quota_exhausted", False))
-            ]
+
+            def _ok_acc(em: str, blocked: set[str]) -> bool:
+                info = pool_snap.get(em) or {}
+                return (
+                    em.lower() != cur.lower()
+                    and em.lower() not in blocked
+                    and bool(info.get("tos_healthy", True))
+                    and bool(info.get("eligible", True))
+                    and not bool(info.get("quota_exhausted", False))
+                    and not is_token_dead(info)
+                    and not (paid_only and is_free_tier(info))
+                )
+
+            fallback_pool = [a for a in accounts if _ok_acc(a, excl_set_l)]
             if not fallback_pool:
-                fallback_pool = [
-                    a
-                    for a in accounts
-                    if a.lower() != cur.lower()
-                    and a.lower() not in manual_excl_l
-                    and bool((pool_snap.get(a) or {}).get("tos_healthy", True))
-                    and not bool((pool_snap.get(a) or {}).get("quota_exhausted", False))
-                ]
+                fallback_pool = [a for a in accounts if _ok_acc(a, manual_excl_l)]
             if not fallback_pool:
                 raise HomeAssistantError("No eligible non-excluded account available")
             candidate = fallback_pool[0]
@@ -170,7 +171,12 @@ class AgySwitchAccountButton(CoordinatorEntity[AgyQuotaCoordinator], ButtonEntit
             if hasattr(pool, "release_claim") and entry_id:
                 pool.release_claim(entry_id)
             raise HomeAssistantError(str(res.get("error") or "Account switch failed"))
-        qc.emit_account_switched(cur, candidate, "manual_button", data)
+        actual = str((res or {}).get("active_account") or candidate).strip() or candidate
+        if cur and actual.lower() == cur.lower():
+            if hasattr(pool, "release_claim") and entry_id:
+                pool.release_claim(entry_id)
+            raise HomeAssistantError(f"Account switch did not change active account ({cur})")
+        qc.emit_account_switched(cur, actual, "manual_button", data)
         await qc.async_force_refresh()
 
 

@@ -229,3 +229,18 @@ async def test_rotate_account_releases_claim_when_switch_returns_ok_false() -> N
     res = await handlers[f"{DOMAIN}.rotate_account"](SimpleNamespace(data={"entry_id": "e1", "account": "b@example.com"}))
     assert res["ok"] is False
     assert pool.claimed_by_others("e2") == set()
+
+    # Fallback exception after TypeError must also release claim.
+    calls = 0
+
+    async def _type_err_then_boom(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise TypeError("unexpected kwarg")
+        raise RuntimeError("fallback boom")
+
+    cli.async_switch_account = _type_err_then_boom
+    with pytest.raises(RuntimeError, match="fallback boom"):
+        await handlers[f"{DOMAIN}.rotate_account"](SimpleNamespace(data={"entry_id": "e1", "account": "b@example.com"}))
+    assert pool.claimed_by_others("e2") == set()
