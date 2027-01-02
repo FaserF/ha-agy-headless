@@ -370,7 +370,10 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
             )
         active = str(data.get("active_account") or "").strip()
         pool_info = (self._account_pool.export().get(active) or {}) if active else {}
-        for key in ("subscription", "gemini_rem", "claude_rem", "gemini_reset", "claude_reset", "gemini_weekly_reset", "claude_weekly_reset"):
+        for key in (
+            "subscription", "gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem",
+            "gemini_reset", "claude_reset", "gemini_weekly_reset", "claude_weekly_reset",
+        ):
             if data.get(key) is None:
                 val = pool_info.get(key) if pool_info.get(key) is not None else prev.get(key)
                 if val is not None:
@@ -408,10 +411,11 @@ class AgyQuotaCoordinator(AutoSwitchMixin, DataUpdateCoordinator[dict[str, Any]]
         self._bypass_next_cache = False
         if not bypass:
             cached = self._cache.get_valid("quota", self.quota_interval)
-            if cached is not None and cached.get("tos_status") == "rate_limited":
+            if cached is not None and cached.get("tos_status") in {"rate_limited", "error"}:
                 out = {**cached, **self._account_pool.summary()}
                 self._preserve_snapshot_fields(out)
-                await self._maybe_auto_switch(out)
+                if cached.get("tos_status") == "rate_limited":
+                    await self._maybe_auto_switch(out)
                 self._emit_transition_events(out)
                 return out
         try:

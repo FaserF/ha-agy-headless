@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .cache import AccountPoolCache, QuotaCache
-from .cache_pool_scoring import explain_switch_reason, is_token_dead
+from .cache_pool_scoring import explain_switch_reason, is_free_tier, is_token_dead
 from .client import AgyHeadlessClient
 
 try:
@@ -262,13 +262,19 @@ class AutoSwitchMixin:
                 and str(a).strip().lower() not in recent_excluded
             ]
             pool_data = self._account_pool.export()
+            paid_only = not self._allow_free_accounts
             for acc in accounts:
                 acc_info = local_quotas.get(acc) or pool_data.get(acc) or {}
                 if (
                     bool(acc_info.get("tos_healthy", True))
+                    and bool(acc_info.get("eligible", True))
                     and not bool(acc_info.get("quota_exhausted", False))
                     and not is_token_dead(acc_info)
+                    and not (paid_only and is_free_tier(acc_info))
                 ):
+                    g_rem = _norm(acc_info.get("gemini_rem"), acc_info.get("quota_scale"))
+                    if g_rem is not None and g_rem <= 5.0:
+                        continue
                     candidate = acc
                     score_reason = "local_fallback"
                     break
@@ -278,16 +284,6 @@ class AutoSwitchMixin:
         shared_survivor = candidate.lower() in peer_active_emails
         if hasattr(self._account_pool, "claim_account"):
             self._account_pool.claim_account(candidate, self._entry_id, ttl=300.0, now=now)
-        if cur:
-            self._account_pool.mark_account_status(
-                cur,
-                quota_exhausted=True,
-                tos_healthy=bool(data.get("tos_healthy", True)),
-                tos_status=str(data.get("tos_status") or "rate_limited"),
-                now=now,
-            )
-            if self._save_pool_cb:
-                await self._save_pool_cb()
         reason_tag = (
             "tos_violation"
             if not data.get("tos_healthy", True)
@@ -364,6 +360,8 @@ class AutoSwitchMixin:
         if cur:
             self._last_switched_from[cur.lower()] = now
         if cur and actual_to.lower() == cur.lower():
+            if hasattr(self._account_pool, "release_claim"):
+                self._account_pool.release_claim(self._entry_id)
             self._record_switch_diag("error", reason="switch_no_op", target=candidate)
             _LOGGER.warning(
                 "Auto-switch for %s did not change active account (%s); skipping event",
@@ -371,11 +369,17 @@ class AutoSwitchMixin:
                 cur,
             )
             return
-        reason = (
-            "tos_violation"
-            if not data.get("tos_healthy", True)
-            else ("claude_fallback" if chosen_family == "claude" else "quota_exhausted")
-        )
+        if cur and reason_tag != "claude_fallback":
+            self._account_pool.mark_account_status(
+                cur,
+                quota_exhausted=True,
+                tos_healthy=bool(data.get("tos_healthy", True)),
+                tos_status=str(data.get("tos_status") or "rate_limited"),
+                now=now,
+            )
+            if self._save_pool_cb:
+                await self._save_pool_cb()
+        reason = reason_tag
         self._active_model_family = chosen_family
         self._active_model_override = model_override
         self._record_switch_diag(

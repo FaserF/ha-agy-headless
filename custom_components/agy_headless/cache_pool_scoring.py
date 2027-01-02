@@ -170,8 +170,8 @@ def select_best_candidate_with_family(
         c5, cw, c_eff = effective_claude_quota_pcts(info)
         has_g = g5 is not None or gw is not None
         has_c = c5 is not None or cw is not None
-        g_exh = bool(info.get("gemini_exhausted", False)) or (
-            bool(info.get("quota_exhausted", False)) and not (has_c and c_eff > min_pct)
+        g_exh = bool(info.get("gemini_exhausted", False)) or bool(
+            info.get("quota_exhausted", False)
         )
         c_exh = bool(info.get("claude_exhausted", False))
         # Respect explicit ineligible flag unless Claude quota is clearly still usable.

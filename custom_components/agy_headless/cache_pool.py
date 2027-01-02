@@ -256,9 +256,9 @@ class AccountPoolCache:
                 if inf.get("tos_healthy") is False and st not in _NON_TOS_STATUSES:
                     if banned_source is None or ts > banned_source[2]:
                         banned_source = (em, st, ts)
-                has_q = (
-                    inf.get("gemini_rem") is not None
-                    or inf.get("claude_rem") is not None
+                has_q = any(
+                    inf.get(k) is not None
+                    for k in ("gemini_rem", "claude_rem", "gemini_weekly_rem", "claude_weekly_rem")
                 )
                 if has_q and ts >= freshest_ts:
                     freshest_ts = ts
@@ -267,14 +267,19 @@ class AccountPoolCache:
             freshest_exhausted = (
                 bool(freshest_info.get("quota_exhausted")) if freshest_info else False
             )
-            active_ban = banned_source is not None and banned_source[2] >= freshest_ts
+            active_ban = banned_source is not None
 
             unbans: set[str] = getattr(self, "_recent_unbans", set())
             if unbans and any(m.lower() in unbans for m in members):
                 for m in members:
                     minf = self._accounts.get(m)
                     if isinstance(minf, dict) and str(minf.get("tos_status") or "").lower() == "family_tos_ban":
-                        minf.update({"tos_healthy": True, "tos_status": "unbanned", "tos_source_account": None, "quota_exhausted": False})
+                        minf.update({
+                            "tos_healthy": True,
+                            "tos_status": "unbanned",
+                            "tos_source_account": None,
+                            "quota_exhausted": freshest_exhausted,
+                        })
                 active_ban = active_ban and (banned_source is not None and banned_source[0].lower() not in unbans)
             for em in members:
                 if em not in self._accounts:
@@ -286,10 +291,9 @@ class AccountPoolCache:
                 if freshest_info is not None:
                     cur_ts = float(inf.get("last_checked") or 0)
                     for qk in quota_fields:
-                        if cur_ts < freshest_ts or (
-                            inf.get(qk) is None and freshest_info.get(qk) is not None
-                        ):
-                            inf[qk] = freshest_info.get(qk)
+                        fval = freshest_info.get(qk)
+                        if fval is not None and (cur_ts < freshest_ts or inf.get(qk) is None):
+                            inf[qk] = fval
                 if freshest_exhausted and not active_ban:
                     inf["quota_exhausted"] = True
                     inf["eligible"] = False

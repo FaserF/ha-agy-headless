@@ -136,6 +136,13 @@ def _normalize_account_entry(
         "quota_source": info.get("quota_source"),
         "account_id": info.get("account_id") or info.get("id"),
         "alias": info.get("alias"),
+    # Keep explicit active_model/per-family exhaustion flags for smart switching.
+    "gemini_exhausted": bool(info.get("gemini_exhausted", False)),
+    "claude_exhausted": bool(info.get("claude_exhausted", False)),
+    "active_model_family": info.get("active_model_family"),
+    "active_model_override": info.get("active_model_override"),
+    "tier_source": info.get("tier_source"),
+    "tier_updated_at": info.get("tier_updated_at"),
         "auth_method": info.get("auth_method"),
         "gcp_project": info.get("gcp_project"),
         "plan": info.get("plan"),
@@ -395,6 +402,10 @@ def _normalize_quota_payload(
         if usage
         else bool(raw.get("usage_available", False)),
         "hardware": _u("hardware") if isinstance(_u("hardware"), dict) else None,
+        "active_model_family": raw.get("active_model_family"),
+        "active_model_override": raw.get("active_model_override"),
+        "gemini_exhausted": bool(raw.get("gemini_exhausted", False)),
+        "claude_exhausted": bool(raw.get("claude_exhausted", False)),
         "auto_switch_diagnostics": raw.get("auto_switch_diagnostics"),
         "cluster_summary": raw.get("cluster_summary"),
         "agy_auth": raw.get("agy_auth")
