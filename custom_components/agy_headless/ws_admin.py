@@ -96,6 +96,18 @@ async def ws_node_settings_set(
     if rt is None:
         connection.send_error(msg["id"], "not_found", f"Unknown entry_id: {entry_id}")
         return
+    remote_patch = {
+        k: v
+        for k, v in patch.items()
+        if k not in ("cluster_enabled", "is_primary_node")
+    }
+    res: Any = {"ok": True}
+    if remote_patch:
+        try:
+            res = await rt.client.async_update_settings(remote_patch)
+        except AgyHeadlessError as err:
+            connection.send_error(msg["id"], "request_failed", str(err))
+            return
     entry = hass.config_entries.async_get_entry(entry_id)
     if entry is not None and ("cluster_enabled" in patch or "is_primary_node" in patch):
         new_opts = dict(entry.options or {})
@@ -117,21 +129,6 @@ async def ws_node_settings_set(
                             options={**other.options, CONF_IS_PRIMARY_NODE: False},
                         )
         hass.config_entries.async_update_entry(entry, options=new_opts)
-    remote_patch = {
-        k: v
-        for k, v in patch.items()
-        if k not in ("cluster_enabled", "is_primary_node")
-    }
-    if not remote_patch:
-        connection.send_result(
-            msg["id"], {"ok": True, "entry_id": entry_id, "result": {"ok": True}}
-        )
-        return
-    try:
-        res = await rt.client.async_update_settings(remote_patch)
-    except AgyHeadlessError as err:
-        connection.send_error(msg["id"], "request_failed", str(err))
-        return
     connection.send_result(msg["id"], {"ok": True, "entry_id": entry_id, "result": res})
 
 

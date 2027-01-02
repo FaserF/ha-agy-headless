@@ -119,8 +119,9 @@ async def async_register_ai_services(
             pool = getattr(rt.quota_coordinator, "_account_pool", None)
             if not target and pool is not None:
                 active = str((rt.quota_coordinator.data or {}).get("active_account") or "")
+                claimed = pool.claimed_by_others(eid) if hasattr(pool, "claimed_by_others") else set()
                 accts = getattr(pool, "accounts", None) or {}
-                target = next((em for em, info in accts.items() if em != active and isinstance(info, dict) and info.get("tos_healthy", True) and not info.get("quota_exhausted")), "")
+                target = next((em for em, i in accts.items() if em != active and em.lower() not in claimed and isinstance(i, dict) and i.get("tos_healthy", True) and not i.get("quota_exhausted")), "")
             if target and hasattr(rt.client, "async_switch_account"):
                 if pool is not None and hasattr(pool, "claim_account"):
                     pool.claim_account(target, eid, ttl=300.0)
@@ -128,6 +129,10 @@ async def async_register_ai_services(
                     res = await rt.client.async_switch_account(target, reason="service_rotate")
                 except TypeError:
                     res = await rt.client.async_switch_account(target)
+                except Exception:
+                    if pool is not None and hasattr(pool, "release_claim"):
+                        pool.release_claim(eid)
+                    raise
                 await rt.quota_coordinator.async_force_refresh()
                 return {"ok": True, "entry_id": eid, "target": target, "result": res}
             await rt.quota_coordinator.async_force_refresh()
@@ -139,9 +144,7 @@ async def async_register_ai_services(
         keep = max(1, int(call.data.get("keep", 2)))
         for _eid, rt in _iter_runtimes(hass, call.data.get("entry_id")):
             try:
-                res = await rt.client.async_rotate_ha_chat(
-                    project=project, keep=keep, reason="service_call"
-                )
+                res = await rt.client.async_rotate_ha_chat(project=project, keep=keep, reason="service_call")
                 return dict(res) if isinstance(res, dict) else {"ok": True}
             except Exception as err:  # noqa: BLE001
                 return {"ok": False, "error": str(err)}
@@ -494,5 +497,4 @@ async def async_register_ai_services(
         schema=cast(Any, vol.Schema({vol.Optional("entry_id"): cv.string, vol.Optional("force", default=False): cv.boolean, vol.Optional("restart_acp", default=True): cv.boolean})),
     )
     from .services_permissions import async_register_permission_services
-
     await async_register_permission_services(hass, iter_runtimes)

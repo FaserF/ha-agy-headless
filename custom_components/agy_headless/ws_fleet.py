@@ -23,8 +23,9 @@ def _get_tracker(hass: HomeAssistant) -> FleetSessionTracker:
 
 def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
     entries = hass.data.get(DOMAIN, {})
-    if entry_id and entry_id in entries and hasattr(entries[entry_id], "client"):
-        return entries[entry_id]
+    if entry_id:
+        rt = entries.get(entry_id)
+        return rt if rt is not None and hasattr(rt, "client") else None
     for eid, rt in entries.items():
         if not str(eid).startswith("_") and hasattr(rt, "client"):
             return rt
@@ -107,7 +108,12 @@ async def ws_answer_session(
     msg: dict[str, Any],
 ) -> None:
     """Answer, approve, or steer a session across any fleet node."""
+    from urllib.parse import quote
+
     sid = str(msg["session_id"]).strip()
+    if not sid:
+        connection.send_result(msg["id"], {"ok": False, "error": "invalid_session_id"})
+        return
     rt = _resolve_rt(hass, msg.get("entry_id"))
     if rt is None:
         connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
@@ -117,12 +123,17 @@ async def ws_answer_session(
         if key in msg and msg[key] is not None:
             body[key] = msg[key]
     try:
-        res = await rt.client.async_scrum_request("POST", f"api/sessions/{sid}/answer", payload=body)
+        res = await rt.client.async_scrum_request("POST", f"api/sessions/{quote(sid, safe='')}/answer", payload=body)
         if not isinstance(res, dict) or not res.get("ok", True):
-            text = str(body.get("text") or ("Approved." if body.get("approve") else "Rejected."))
-            res = await rt.client.async_run_prompt(text, session_id=sid, model=body.get("model"))
-        hass.bus.async_fire(f"{DOMAIN}_session_resolved", {"session_id": sid, "entry_id": msg.get("entry_id") or ""})
-        connection.send_result(msg["id"], {"ok": True, **(res if isinstance(res, dict) else {})})
+            fallback_text = str(body.get("text") or "").strip()
+            if not fallback_text and "approve" in body:
+                fallback_text = "Approved." if body["approve"] else "Rejected."
+            if fallback_text:
+                res = await rt.client.async_run_prompt(fallback_text, session_id=sid, model=body.get("model"))
+        ok = isinstance(res, dict) and bool(res.get("ok", True))
+        if ok:
+            hass.bus.async_fire(f"{DOMAIN}_session_resolved", {"session_id": sid, "entry_id": msg.get("entry_id") or ""})
+        connection.send_result(msg["id"], {"ok": ok, **(res if isinstance(res, dict) else {})})
     except Exception as err:  # noqa: BLE001
         connection.send_result(msg["id"], {"ok": False, "error": str(err)})
 

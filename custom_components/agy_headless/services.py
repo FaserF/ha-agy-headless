@@ -254,18 +254,22 @@ async def async_register_services(hass: HomeAssistant) -> None:
             if srv.get("api_token"):
                 headers["Authorization"] = f"Bearer {srv['api_token']}"
             try:
-                await session.post(
+                async with session.post(
                     f"{url}/cluster/peers",
                     json={"peers": peers},
                     headers=headers,
                     timeout=aiohttp.ClientTimeout(total=8),
-                )
-                await session.post(
+                ) as resp:
+                    if resp.status >= 400:
+                        _LOGGER.debug("Cluster peers sync HTTP %s for %s", resp.status, srv.get("name"))
+                async with session.post(
                     f"{url}/cluster/sync",
                     json={"trigger_peers": True},
                     headers=headers,
                     timeout=aiohttp.ClientTimeout(total=10),
-                )
+                ) as resp:
+                    if resp.status >= 400:
+                        _LOGGER.debug("Cluster sync HTTP %s for %s", resp.status, srv.get("name"))
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Cluster sync skipped for %s: %s", srv.get("name"), err)
 
@@ -317,12 +321,14 @@ async def async_register_services(hass: HomeAssistant) -> None:
             if srv and srv.get("api_token"):
                 headers["Authorization"] = f"Bearer {srv['api_token']}"
             try:
-                await session.post(
+                async with session.post(
                     f"{base_url}/cluster/integrations-sync",
                     json=payload,
                     headers=headers,
                     timeout=aiohttp.ClientTimeout(total=8),
-                )
+                ) as resp:
+                    if resp.status >= 400:
+                        _LOGGER.debug("Integration sync HTTP %s for %s", resp.status, entry.title)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Integration sync skipped for %s: %s", entry.title, err)
 

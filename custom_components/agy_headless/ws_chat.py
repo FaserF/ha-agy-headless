@@ -15,8 +15,9 @@ from .scrum_cache import async_cached_scrum_get
 
 def _resolve_rt(hass: HomeAssistant, entry_id: str | None) -> Any:
     entries = hass.data.get(DOMAIN, {})
-    if entry_id and entry_id in entries and hasattr(entries[entry_id], "client"):
-        return entries[entry_id]
+    if entry_id:
+        rt = entries.get(entry_id)
+        return rt if rt is not None and hasattr(rt, "client") else None
     for eid, rt in entries.items():
         if not str(eid).startswith("_") and hasattr(rt, "client"):
             return rt
@@ -194,21 +195,27 @@ async def ws_session_action(
     if rt is None:
         connection.send_result(msg["id"], {"ok": False, "error": "no_instance"})
         return
+    from urllib.parse import quote
+
     sid = str(msg["session_id"]).strip()
+    if not sid:
+        connection.send_result(msg["id"], {"ok": False, "error": "invalid_session_id"})
+        return
+    qsid = quote(sid, safe="")
     action = str(msg["action"])
     try:
         if action == "delete":
-            res = await rt.client.async_scrum_request("DELETE", f"api/sessions/{sid}")
+            res = await rt.client.async_scrum_request("DELETE", f"api/sessions/{qsid}")
         elif action == "pin":
             res = await rt.client.async_scrum_request(
                 "PATCH",
-                f"api/sessions/{sid}",
+                f"api/sessions/{qsid}",
                 payload={"pinned": bool(msg.get("pinned"))},
             )
         else:
             res = await rt.client.async_scrum_request(
                 "PATCH",
-                f"api/sessions/{sid}",
+                f"api/sessions/{qsid}",
                 payload={"title": str(msg.get("title") or "")},
             )
         connection.send_result(

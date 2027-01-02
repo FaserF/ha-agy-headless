@@ -465,36 +465,31 @@ class AgyHeadlessActionsMixin(AgyHeadlessAuthActionsMixin, AgyHeadlessFleetOpsMi
                         or body.get("response")
                         or ""
                     ).strip()
-                    return {"ok": body.get("ok", True), "text": text, **body}
+                    return {**body, "ok": body.get("ok", True), "text": text}
         except InvalidAuthError:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             return {"ok": False, "error": str(err)}
+
+    async def _provider_req(self, method: str, path: str, *, payload: dict[str, Any] | None = None, timeout_s: int = 15, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        url, fallback = self._ingress_api_url(path), dict(extra or {})
+        try:
+            async with asyncio.timeout(timeout_s), self._session.request(method, url, headers=self._headers(), json=payload, allow_redirects=False) as resp:
+                if resp.status in (401, 403):
+                    raise InvalidAuthError(f"{path} unauthorized ({resp.status})")
+                if resp.status >= 400:
+                    return {"ok": False, "status": resp.status, **fallback}
+                data = await resp.json()
+                return data if isinstance(data, dict) else {"ok": False, "status": resp.status, **fallback}
+        except InvalidAuthError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            return {"ok": False, "error": str(err), **fallback}
 
     async def async_get_provider_status(self, refresh: bool = False) -> dict[str, Any]:
         """Fetch live or cached provider health (AGX, OmniRoute, Local Qwen)."""
-        url = self._ingress_api_url("api/providers/status?refresh=true" if refresh else "api/providers/status")
-        try:
-            async with asyncio.timeout(15), self._session.get(url, headers=self._headers(), allow_redirects=False) as resp:
-                if resp.status in (401, 403):
-                    raise InvalidAuthError(f"api/providers/status unauthorized ({resp.status})")
-                data = await resp.json() if resp.status < 500 else {}
-                return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
-        except InvalidAuthError:
-            raise
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            return {"ok": False, "error": str(err), "providers": {}}
+        return await self._provider_req("GET", "api/providers/status?refresh=true" if refresh else "api/providers/status", extra={"providers": {}})
 
     async def async_sync_providers(self, *, force: bool = False, restart_acp: bool = True) -> dict[str, Any]:
         """Trigger provider model sync & health probe on the target instance."""
-        url = self._ingress_api_url("api/omniroute/sync-models")
-        try:
-            async with asyncio.timeout(30), self._session.post(url, headers=self._headers(), json={"force": force, "restart_acp": restart_acp}, allow_redirects=False) as resp:
-                if resp.status in (401, 403):
-                    raise InvalidAuthError(f"api/omniroute/sync-models unauthorized ({resp.status})")
-                data = await resp.json() if resp.status < 500 else {}
-                return data if isinstance(data, dict) else {"ok": False, "status": resp.status}
-        except InvalidAuthError:
-            raise
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            return {"ok": False, "error": str(err)}
+        return await self._provider_req("POST", "api/omniroute/sync-models", payload={"force": force, "restart_acp": restart_acp}, timeout_s=30)
